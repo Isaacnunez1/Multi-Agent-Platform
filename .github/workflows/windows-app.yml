@@ -37,6 +37,7 @@ jobs:
         run: |
           $v = if ($env:GITHUB_REF_TYPE -eq 'tag') { $env:GITHUB_REF_NAME.TrimStart('v') } else { "0.1.$env:GITHUB_RUN_NUMBER" }
           $env:MIXTEAM_VERSION = $v
+          "MIXTEAM_VERSION=$v" >> $env:GITHUB_ENV
           $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
           if (-not (Test-Path $iscc)) { choco install innosetup -y --no-progress }
           & $iscc packaging\MixTeam.iss
@@ -49,10 +50,18 @@ jobs:
           name: MixTeam-windows
           path: dist/*
 
+      # Every push (and every v* tag) becomes a release, so the newest installer is always at
+      # https://github.com/<owner>/<repo>/releases/latest
       - name: Publish the release
-        if: github.ref_type == 'tag'
+        if: github.event_name == 'push'
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create $env:GITHUB_REF_NAME (Get-ChildItem dist).FullName --title "MixTeam $env:GITHUB_REF_NAME" --notes "Download MixTeam-Setup-*.exe and run it. Windows may say it protected your PC the first time: click More info, then Run anyway."
+          $tag = "v$env:MIXTEAM_VERSION"
+          $notes = "Download MixTeam-Setup-$env:MIXTEAM_VERSION.exe and run it. The first time, Windows may say it protected your PC: click More info, then Run anyway. Updating keeps your settings and team."
+          if ($env:GITHUB_REF_TYPE -eq 'tag') {
+            gh release create $tag (Get-ChildItem dist).FullName --title "MixTeam $env:MIXTEAM_VERSION" --notes $notes
+          } else {
+            gh release create $tag (Get-ChildItem dist).FullName --target $env:GITHUB_SHA --latest --title "MixTeam $env:MIXTEAM_VERSION" --notes $notes
+          }
