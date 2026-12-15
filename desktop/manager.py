@@ -106,6 +106,7 @@ class Manager:
         self.lock = threading.Lock()
         self.after_turn = None   # called with (your message, ok) when a turn ends
         self.before_turn = None
+        self.plan_bench = lambda: []  # employees resting because their plan is used up
         self.prompt_extras = []  # functions adding situation-specific rules (plan balance, say)  # called with your message when a turn starts
         self.reset_hint = None   # returns when Claude's plan resets (epoch seconds), if known
         self.save_settings = lambda: None
@@ -175,7 +176,7 @@ class Manager:
         if self.log_dir is None:
             self.log_dir = self.runs_dir / time.strftime("%Y%m%d-%H%M%S")
             self.log_dir.mkdir(parents=True, exist_ok=True)
-        benched = [*self.settings.get("bench", []), *self.settings.get("fired", []), *extra_bench]
+        benched = [*self.settings.get("bench", []), *self.settings.get("fired", []), *extra_bench, *self.plan_bench()]
         return [str(ROOT / "mcp_server.py"), "--workspace", str(project), "--team", str(self.team_file),
                 "--log-dir", str(self.log_dir), *[a for name in dict.fromkeys(benched) for a in ("--bench", name)]]
 

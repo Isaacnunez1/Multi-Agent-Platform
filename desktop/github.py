@@ -60,6 +60,21 @@ def repo_name(folder: Path) -> str:
     return name[:90]
 
 
+def accounts_in(status_text: str) -> list[dict]:
+    """Every GitHub account the GitHub app is signed in to, and which one is in use."""
+    out: list[dict] = []
+    for line in status_text.splitlines():
+        m = re.search(r"Logged in to \S+ (?:account|as) (\S+)", line)
+        if m:
+            out.append({"user": m.group(1).strip("()"), "active": None})
+        elif out and "Active account:" in line:
+            out[-1]["active"] = "true" in line.split("Active account:")[1]
+    for i, a in enumerate(out):   # older GitHub app: one account, no "Active account" line
+        if a["active"] is None:
+            a["active"] = i == 0
+    return out
+
+
 class GitHub:
     def __init__(self):
         self.lock = threading.Lock()
@@ -76,8 +91,10 @@ class GitHub:
                 out = _gh("auth", "status", "--hostname", "github.com", timeout=30)
                 text = (out.stdout or "") + (out.stderr or "")
                 info["signed_in"] = out.returncode == 0
+                info["accounts"] = accounts_in(text) if info["signed_in"] else []
+                active = [a["user"] for a in info["accounts"] if a["active"]]
                 m = re.search(r"account (\S+)", text) or re.search(r"as (\S+)", text)
-                info["user"] = m.group(1).strip("()") if (m and info["signed_in"]) else ""
+                info["user"] = active[0] if active else (m.group(1).strip("()") if (m and info["signed_in"]) else "")
             except Exception:
                 pass
         if info["signed_in"] and info["git"] and not self.setup_done:
@@ -165,6 +182,24 @@ class GitHub:
         signins.start("github", [gh, "auth", "login", "--hostname", "github.com", "--git-protocol", "https",
                                  "--web", "--clipboard", "--skip-ssh-key"], "GitHub")
         return "GitHub opens in your browser. Paste the code QoreBit shows you, then approve."
+
+    def switch(self, user: str) -> str:
+        """Uses another GitHub account you've signed in to (e.g. personal instead of work)."""
+        refresh_path()
+        out = _gh("auth", "switch", "--hostname", "github.com", "--user", user, timeout=30)
+        if out.returncode != 0:
+            raise ValueError("Couldn't switch GitHub accounts: " + ((out.stderr or out.stdout or "").strip()[:200]
+                                                               or "try signing in to that account again."))
+        self.setup_done = False   # git pushes follow the account in use
+        return f"QoreBit now uses your GitHub account {user}."
+
+    def sign_out(self, user: str) -> str:
+        refresh_path()
+        out = _gh("auth", "logout", "--hostname", "github.com", "--user", user, timeout=30)
+        if out.returncode != 0:
+            raise ValueError("Couldn't sign out: " + (out.stderr or out.stdout or "").strip()[:200])
+        self.setup_done = False
+        return f"Signed out of {user} on GitHub."
 
     # -- starting from a project that's already on GitHub ----------------------------
     def repos(self) -> list[dict]:

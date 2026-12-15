@@ -48,6 +48,9 @@ def team_file(home: Path | None = None) -> Path:
     home = home or data_dir()
     mine, base = home / "team.toml", home / "team.toml.base"   # base: hash of the copy we made
     bundled = (ROOT / "team.toml").read_bytes()
+    custom = home / "custom_agents.toml"   # employees you made in QoreBit, kept apart so updates keep them
+    if custom.exists():
+        bundled = bundled.rstrip(b"\n") + b"\n" + custom.read_bytes()
     untouched = mine.exists() and base.exists() and \
         base.read_text(encoding="utf-8").strip() == hashlib.sha256(mine.read_bytes()).hexdigest()
     if not mine.exists() or (untouched and mine.read_bytes() != bundled):

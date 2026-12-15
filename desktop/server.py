@@ -24,6 +24,8 @@ from .checkpoints import Checkpoints
 from .history import History
 from . import starters
 from .preview import Preview
+from .schedules import Schedules, PRESETS
+from . import employees, notify
 from .manager import Feed, Manager
 from .usage import Usage
 from .updater import Updater, run_installer_after_exit
@@ -45,7 +47,7 @@ class App:
         self.settings_file = self.home / "settings.json"
         self.settings = {"model": "claude-opus-5-5", "effort": "medium", "project": "", "recent": [], "bench": [],
                          "autosave": True, "autostart": True,
-                         "safe_mode": False, "ask_first": True}
+                         "safe_mode": False, "ask_first": True, "notify_phone": False, "notify_topic": ""}
         if self.settings_file.exists():
             try:
                 self.settings.update(json.loads(self.settings_file.read_text(encoding="utf-8")))
@@ -72,6 +74,10 @@ class App:
         self.turn_before = ""
         self.manager.before_turn = self._before_turn
         self.feed.listeners.append(self._on_event)
+        self.schedules = Schedules(self.home)
+        self.running_job: dict | None = None
+        self.manager.prompt_extras.append(self.plan_balance)
+        self.manager.plan_bench = self.plan_bench
         self.chats.restore(self.settings.get("project", ""), self.manager)
         self.apps_cache: dict | None = None
         self.token = secrets.token_urlsafe(24)
@@ -91,6 +97,58 @@ class App:
                 self.updater.check()
                 self.quit_event.wait(6 * 3600)
         threading.Thread(target=loop, daemon=True).start()
+
+    def start_schedules(self) -> None:
+        """Runs scheduled jobs when they come due (checked every 30 seconds, when the team is free)."""
+        def loop():
+            while not self.quit_event.wait(30):
+                self.run_due_job()
+        threading.Thread(target=loop, daemon=True).start()
+
+    def run_due_job(self, now: float | None = None) -> dict | None:
+        if self.manager.busy:
+            return None
+        job = self.schedules.due(now)
+        if not job:
+            return None
+        try:
+            if job["project"] != self.settings.get("project"):
+                self.set_project(job["project"])
+        except ValueError:
+            return None
+        self.history.add("scheduled", project=job["project"], text=job["text"][:200])
+        self.feed.add("notice", text=f"Scheduled job starting: {job['text'][:120]}")
+        self.running_job = job
+        self.manager.send("(Scheduled job, nobody is watching: don't ask questions, just do it and summarize.) "
+                          + job["text"])
+        return job
+
+    # -- plan balancing: lean on whichever plan has more room left ----------------
+    def _used(self, plan: str) -> float:
+        data = self.usage.snapshot().get(plan) or {}
+        if not data.get("ok"):
+            return 0
+        return max([float(w.get("used", 0)) for w in data.get("windows", [])] or [0])
+
+    def plan_bench(self) -> list[str]:
+        """GPT employees rest once the ChatGPT plan is completely used up."""
+        if self._used("codex") < 99:
+            return []
+        import tomllib
+        try:
+            raw = tomllib.loads(self.team_file.read_text(encoding="utf-8"))
+        except Exception:
+            return []
+        return [a["name"] for a in raw.get("agents", []) if a.get("cli", [""])[:1] == ["codex"]]
+
+    def plan_balance(self) -> str:
+        claude, codex = self._used("claude"), self._used("codex")
+        if claude >= 85 and codex < 85:
+            return (f" The Claude plan is {claude:.0f}% used up: prefer GPT employees for jobs they can do, and "
+                    "save the Claude employees for what really needs them.")
+        if codex >= 85 and claude < 85:
+            return (f" The ChatGPT plan is {codex:.0f}% used up: prefer Claude employees for jobs they can do.")
+        return ""
 
     def _before_turn(self, text: str) -> None:
         self.turn_before = self.checkpoints.snapshot(self.settings.get("project", ""), "Before: " + text[:150])
@@ -139,6 +197,19 @@ class App:
             self._autosave(project, message)
         for m in self.history.new_milestones():
             self.feed.add("milestone", **m)
+        job, self.running_job = self.running_job, None
+        self.notify_done(text, ok, len(files), scheduled=bool(job))
+
+    def notify_done(self, text: str, ok: bool, changed: int, scheduled: bool = False) -> None:
+        if not (self.settings.get("notify_phone") and self.settings.get("notify_topic")):
+            return
+        lead = cfg.personas().get("manager", {}).get("nickname", "Atlas")
+        what = " ".join(text.split())
+        if what.startswith("(Scheduled job"):
+            what = what.split(") ", 1)[-1]
+        title = ("Scheduled job" if scheduled else lead) + (" finished" if ok else " stopped")
+        notify.send(self.settings["notify_topic"], title,
+                    what[:120] + (f" ({changed} file{'s' if changed != 1 else ''} changed)" if changed else ""))
 
     def new_project(self, body: dict) -> dict:
         kind = str(body.get("template", "blank"))
@@ -266,12 +337,28 @@ class App:
             for e in employees:
                 if e["app"] == "claude":
                     e["on_break"], e["plan_break"] = True, True
+        resting = set(self.plan_bench())
+        for e in employees:
+            if e["name"] in resting:
+                e["on_break"], e["plan_break"] = True, True
         employees.sort(key=lambda e: e["on_break"])  # keeps cheapest-first within each group
         return {"employees": employees, "skipped": conf.skipped, "file": str(self.team_file),
                 "manager": cfg.personas().get("manager", {}), "by_app": self.people_by_app(),
-                "fired": sorted(fired), "backup": cfg.personas().get("manager_backup", {}),
+                "fired": sorted(fired), "custom": self.custom_names(), "backup": cfg.personas().get("manager_backup", {}),
                 "leader": "codex" if standin else "claude",
                 "claude_break_until": float(self.settings.get("claude_break_until") or 0) if standin else 0}
+
+    def custom_names(self) -> list[str]:
+        import tomllib
+        f = self.home / "custom_agents.toml"
+        try:
+            return [a["name"] for a in tomllib.loads(f.read_text(encoding="utf-8")).get("agents", [])] if f.exists() else []
+        except Exception:
+            return []
+
+    def reload_team(self) -> None:
+        self.team_file = team_file(self.home)
+        self.manager.team_file = self.team_file
 
     def people_by_app(self) -> dict:
         """Who each AI app brings to the team (installed or not), for the Hire screen."""
@@ -377,6 +464,12 @@ class App:
             for key in ("safe_mode", "ask_first"):
                 if key in body:
                     self.settings[key] = bool(body[key])
+            if "notify_phone" in body:
+                self.settings["notify_phone"] = bool(body["notify_phone"])
+                if self.settings["notify_phone"] and not self.settings.get("notify_topic"):
+                    self.settings["notify_topic"] = notify.new_topic()
+            if body.get("notify_test") and self.settings.get("notify_topic"):
+                notify.send(self.settings["notify_topic"], "QoreBit", "Notifications work. Your team will ping you here.")
             if "autostart" in body:
                 self.settings["autostart"] = bool(body["autostart"])
                 autostart.apply(self.settings["autostart"])
@@ -395,6 +488,12 @@ class App:
         if path == "/api/github/install":
             self.github.install_tools()
             return {"ok": True}
+        if path == "/api/github/switch":
+            return {"message": self.github.switch(str(body.get("user", ""))),
+                    "github": self.github.status(self.settings.get("project"))}
+        if path == "/api/github/signout":
+            return {"message": self.github.sign_out(str(body.get("user", ""))),
+                    "github": self.github.status(self.settings.get("project"))}
         if path == "/api/github/signin":
             return {"message": self.github.sign_in(self.signins)}
         if path == "/api/github/repos":
@@ -470,6 +569,29 @@ class App:
                     "totals": self.history.totals()}
         if path == "/api/report":
             return {"report": self.history.daily_report(force=True)}
+        if path == "/api/schedules":
+            act = body.get("action")
+            if act == "add":
+                self.schedules.add(body, self.settings.get("project", ""))
+            elif act == "remove":
+                self.schedules.remove(str(body.get("id")))
+            elif act == "toggle":
+                self.schedules.toggle(str(body.get("id")), bool(body.get("enabled")))
+            return {"schedules": self.schedules.list(), "presets": PRESETS}
+        if path == "/api/employee/brains":
+            return {"brains": employees.brains(self.team_file)}
+        if path == "/api/employee/create":
+            name = employees.create(self.home, body)
+            self.reload_team()
+            self.history.add("hire", agent=name)
+            return {"name": name, "team": self.team()}
+        if path == "/api/employee/remove":
+            name = str(body.get("name", ""))
+            if name not in self.custom_names():
+                raise ValueError("Only employees you made yourself can be deleted. Fire the others instead.")
+            employees.remove(self.home, name)
+            self.reload_team()
+            return {"team": self.team()}
         if path == "/api/fire":
             return self.fire(body)
         if path == "/api/bench":

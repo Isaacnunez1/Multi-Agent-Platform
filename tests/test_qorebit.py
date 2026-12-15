@@ -298,3 +298,101 @@ def test_preview_finds_and_serves_the_page(tmp_path):
     (app / "package.json").write_text('{"scripts": {"dev": "vite"}}')
     if shutil.which("npm"):
         assert find_runner(app)[1] == "npm run dev" and pv.info(str(app))["kind"] == "server"
+
+
+def test_custom_employees_survive_updates(tmp_path, monkeypatch):
+    import tomllib
+    from desktop import employees, paths
+    bundled = tmp_path / "bundled.toml"
+    bundled.write_text('[[agents]]\nname = "Sonnet"\ncost = 3\nplan = "Claude plan"\nabout = "x"\n'
+                       'cli = ["claude", "-p"]\nstdin = true\n')
+    monkeypatch.setattr(paths, "ROOT", tmp_path)
+    (tmp_path / "team.toml").write_text(bundled.read_text())
+    home = tmp_path / "home"
+    home.mkdir()
+    name = employees.create(home, {"brain": "Sonnet", "nickname": "Leo", "title": "Security expert",
+                                   "about": "Finds security holes. A bit paranoid.", "personality": 'Says "hmm" a lot',
+                                   "look": {"skin": "#f2c6a0", "hair": "spiky", "extras": ["goggles"]}})
+    agents = {a["name"]: a for a in tomllib.loads(paths.team_file(home).read_text())["agents"]}
+    assert name == "Leo" and agents["Leo"]["cli"] == ["claude", "-p"] and agents["Leo"]["look"]["hair"] == "spiky"
+    assert employees.create(home, {"brain": "Sonnet", "nickname": "Leo", "about": "y"}) == "Leo 2"
+    # the app's own team file changes in an update: Leo stays
+    (tmp_path / "team.toml").write_text(bundled.read_text().replace("cost = 3", "cost = 4"))
+    agents = {a["name"]: a for a in tomllib.loads(paths.team_file(home).read_text())["agents"]}
+    assert agents["Sonnet"]["cost"] == 4 and "Leo" in agents
+    employees.remove(home, "Leo")
+    names = [a["name"] for a in tomllib.loads(paths.team_file(home).read_text())["agents"]]
+    assert names == ["Sonnet", "Leo 2"]
+    with pytest.raises(ValueError):
+        employees.remove(home, "Sonnet")
+
+
+def test_schedules_come_due(tmp_path):
+    from datetime import datetime
+    from desktop.schedules import Schedules, next_after
+    job = {"often": "weekdays", "time": "02:30"}
+    fri = datetime(2026, 12, 18, 10, 0)               # a Friday
+    assert next_after(job, fri) == datetime(2026, 12, 21, 2, 30)   # Monday
+    assert next_after({"often": "hourly", "time": "00:15"}, fri) == datetime(2026, 12, 18, 10, 15)
+    assert next_after({"often": "weekly", "time": "09:00", "day": 2}, fri) == datetime(2026, 12, 23, 9, 0)
+    s = Schedules(tmp_path)
+    j = s.add({"preset": "bugs", "often": "daily", "time": "03:00"}, str(tmp_path))
+    j_at = next_after(j, datetime.fromtimestamp(j["created"])).timestamp()
+    assert s.due(j_at - 60) is None
+    assert s.due(j_at + 60)["id"] == j["id"]
+    assert s.due(j_at + 120) is None                   # once
+    s.remove(j["id"])
+    assert s.list() == []
+    with pytest.raises(ValueError):
+        s.add({"text": "x", "often": "sometimes"}, str(tmp_path))
+
+
+def test_scheduled_job_runs_and_plans_balance(tmp_path, monkeypatch):
+    from desktop.server import App
+    from desktop import notify
+    from desktop.schedules import next_after
+    from datetime import datetime
+    app = App(tmp_path / "home")
+    project = tmp_path / "proj"
+    project.mkdir()
+    app.settings["project"] = str(project)
+    sent = []
+    monkeypatch.setattr(app.manager, "send", lambda text: sent.append(text))
+    out = app.post("/api/schedules", {"action": "add", "preset": "bugs", "often": "daily", "time": "04:00"})
+    job = out["schedules"][0]
+    at = next_after(job, datetime.fromtimestamp(job["created"])).timestamp()
+    assert app.run_due_job(at - 5) is None and not sent
+    assert app.run_due_job(at + 5)["id"] == job["id"]
+    assert "Check this project for bugs" in sent[0] and app.history.totals()
+    # notifications go to the private channel only when turned on
+    pinged = []
+    monkeypatch.setattr(notify, "send", lambda *a, **k: pinged.append(a))
+    app.notify_done("make a site", True, 3)
+    assert not pinged
+    app.post("/api/settings", {"notify_phone": True})
+    assert app.settings["notify_topic"].startswith("qorebit-")
+    app.notify_done("make a site", True, 3)
+    assert pinged and pinged[0][2].startswith("make a site (3 files")
+    # plan balancing
+    usage = {"claude": {"ok": True, "windows": [{"used": 90}]}, "codex": {"ok": True, "windows": [{"used": 20}]}}
+    monkeypatch.setattr(app.usage, "snapshot", lambda: usage)
+    assert "prefer GPT" in app.plan_balance() and app.plan_bench() == []
+    usage["codex"]["windows"][0]["used"] = 100
+    resting = app.plan_bench()
+    assert resting and all(n in app.manager.mcp_args(project) for n in resting)
+    assert all(e.get("plan_break") for e in app.team()["employees"] if e["name"] in resting)
+
+
+def test_github_accounts_work_and_personal():
+    from desktop.github import accounts_in
+    two = """github.com
+  ✓ Logged in to github.com account isaac-work (keyring)
+  - Active account: true
+  - Git operations protocol: https
+
+  ✓ Logged in to github.com account isaac-home (keyring)
+  - Active account: false
+"""
+    assert accounts_in(two) == [{"user": "isaac-work", "active": True}, {"user": "isaac-home", "active": False}]
+    assert accounts_in("  ✓ Logged in to github.com as olduser (oauth_token)\n") == [{"user": "olduser", "active": True}]
+    assert accounts_in("You are not logged into any GitHub hosts.") == []

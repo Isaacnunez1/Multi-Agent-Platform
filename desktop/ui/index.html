@@ -395,6 +395,24 @@
   .attached div { position: relative; width: 64px; height: 64px; border: 1px solid var(--line-strong); border-radius: 3px; background-size: cover; background-position: center; }
   .attached div button { position: absolute; top: -7px; right: -7px; width: 20px; height: 20px; padding: 0; border-radius: 50%; font-size: 11px; letter-spacing: 0; background: #0c0c0e; }
   .composer.drop .box { border-color: var(--gold); background: rgba(200, 180, 138, .08); }
+  .jobs-list { display: grid; gap: 8px; margin: 12px 0; }
+  .jobrow { display: flex; gap: 12px; align-items: center; border: 1px solid var(--line); border-radius: 3px; padding: 10px 12px; }
+  .jobrow .w { flex: 1; min-width: 0; }
+  .jobrow .w b { display: block; color: var(--bright); font-weight: 500; font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .jobrow .w span { font-size: 11.5px; color: var(--muted); }
+  .formgrid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 10px 0; }
+  .formgrid label { display: grid; gap: 5px; font-size: 11.5px; color: var(--muted); }
+  .formgrid label.full { grid-column: 1 / -1; }
+  .formgrid textarea { font: 400 13px var(--sans); padding: 9px 12px; border: 1px solid var(--line); border-radius: 3px; background: rgba(0,0,0,.35); color: var(--text); resize: vertical; min-height: 54px; outline: none; }
+  .maker { display: grid; grid-template-columns: 190px 1fr; gap: 22px; align-items: start; }
+  .maker .face { display: grid; justify-items: center; align-content: start; gap: 6px; position: sticky; top: 0; }
+  .swatches { display: flex; flex-wrap: wrap; gap: 6px; }
+  .swatches button { width: 24px; height: 24px; padding: 0; border-radius: 50%; border: 2px solid transparent; min-width: 0; }
+  .swatches button.on { border-color: var(--gold); }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .chips button { padding: 4px 10px; font-size: 11.5px; }
+  .chips button.on { border-color: var(--gold); color: var(--bright); background: rgba(200, 180, 138, .1); }
+  .topicbox { font: 500 13px ui-monospace, monospace; padding: 8px 10px; border: 1px dashed var(--line-strong); border-radius: 3px; user-select: all; color: var(--bright); }
   .tpls { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 12px 0 4px; }
   .tpl { border: 1px solid var(--line); border-radius: 3px; padding: 12px; cursor: pointer; }
   .tpl:hover { border-color: var(--gold); }
@@ -450,6 +468,7 @@
         <button data-quick="bughunt">Bug hunt</button>
         <button data-quick="meeting">Team meeting</button>
         <button data-quick="explore">Explore a GitHub project</button>
+        <button data-quick="schedule">Scheduled jobs</button>
       </div>
       <div class="attached" id="attached"></div>
       <div class="box">
@@ -505,6 +524,12 @@
       <span>Ask before big jobs <small style="color:var(--muted)">· Atlas shows the plan and the rough cost first</small></span></label>
     <label class="switch" style="margin:10px 2px 0;display:flex"><input type="checkbox" id="safeMode"><span class="track"></span>
       <span>Safe mode <small style="color:var(--muted)">· you approve the team's changes before they're kept</small></span></label>
+    <label class="switch" style="margin:10px 2px 0;display:flex"><input type="checkbox" id="notifyDesk"><span class="track"></span>
+      <span>Tell me when the team is done <small style="color:var(--muted)">· a Windows notification when QoreBit isn't in front</small></span></label>
+    <label class="switch" style="margin:10px 2px 0;display:flex"><input type="checkbox" id="notifyPhone"><span class="track"></span>
+      <span>Notify my phone too <small style="color:var(--muted)">· free, with the ntfy app</small></span></label>
+    <div id="phoneHow" style="display:none;margin:8px 2px 0 48px;font-size:12px;color:var(--muted)"></div>
+    <div style="display:flex;gap:8px;margin:12px 2px 0"><button id="openSched">Scheduled jobs</button></div>
     <details class="more" style="margin:14px 2px 0;display:block"><summary>More settings</summary>
       <div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap">
         <button id="editTeam">Edit the team file</button>
@@ -527,7 +552,7 @@
     <p>Each AI joins with its own people. Your manager gives each newcomer the position they're best at.
        Nobody already on your team is replaced: everyone new just adds to the mix.</p>
     <div class="hires" id="hires"></div>
-    <div class="foot"><button id="hireCheck">Check again</button><button class="primary" id="closeHire">Done</button></div>
+    <div class="foot"><button id="makeOwn" style="margin-right:auto">+ Create your own employee</button><button id="hireCheck">Check again</button><button class="primary" id="closeHire">Done</button></div>
   </div>
 </div>
 
@@ -552,6 +577,7 @@
     <div class="eyebrow" style="margin-left:0">GitHub</div>
     <h1>Start from <em class="g">GitHub</em>.</h1>
     <p>Pick one of your projects. QoreBit sets it up on this PC (in Documents, QoreBit Projects) and keeps it saved to GitHub. Nothing else to choose.</p>
+    <div id="repoWho" style="font-size:12px;color:var(--muted);margin:-4px 0 10px"></div>
     <input type="text" id="repoFilter" placeholder="Search your projects" style="width:100%;margin-bottom:10px">
     <div id="repoList"><div class="empty">Loading your projects…</div></div>
     <div class="foot"><button id="closeRepos">Cancel</button></div>
@@ -577,6 +603,8 @@
   <div style="color:var(--soft)" id="updText">Downloading the new version.</div>
 </div>
 <!-- A new project -->
+<div class="modal-bg" id="sched"><div class="modal wide" id="schedBody"></div></div>
+<div class="modal-bg" id="maker"><div class="modal wide" id="makerBody"></div></div>
 <div class="modal-bg" id="newProj"><div class="modal wide" id="newProjBody"></div></div>
 <div class="toast" id="toast"></div>
 
@@ -692,7 +720,7 @@ function renderTeam() {
   if (t.error) { $("members").innerHTML = `<div class="oops"><div class="bubble">${esc(t.error)}</div></div>`; return; }
   $("members").innerHTML = t.employees.length ? t.employees.map(e => {
     const j = jobOf(e.name);
-    const status = e.on_break ? (e.plan_break ? "On a break: Claude plan used up" : "On a break") : j ? (j.mode === "consult" ? "Thinking about a question" : "Working…") : "";
+    const status = e.on_break ? (e.plan_break ? `On a break: ${e.app === "codex" ? "ChatGPT" : "Claude"} plan used up` : "On a break") : j ? (j.mode === "consult" ? "Thinking about a question" : "Working…") : "";
     return `<div class="member ${e.on_break ? "break" : ""}" data-profile="${esc(e.name)}">
       ${avatar(e, j ? "working" : "idle", "m", e.on_break ? "" : j ? "busy" : "free")}
       <div class="info"><div class="name">${esc(e.nickname)}${stats[e.name] ? `<span class="lv">LV ${stats[e.name].level}</span>` : ""}</div><div class="sub">${esc(e.title)} · ${esc(appInfo(e.app).title || e.app)}</div>
@@ -726,7 +754,7 @@ function openProfile(id) {
     </dl>
     ${e ? `<label class="switch"><input type="checkbox" id="onTeam" ${e.on_break ? "" : "checked"}><span class="track"></span><span id="onTeamText">${e.on_break ? "On a break" : "On the team"}</span></label>` : ""}
     ${e ? "" : milesBlock()}
-    <div class="foot">${e ? `<button class="danger" data-fire="${esc(e.name)}" style="margin-right:auto">Fire</button>` : ""}<button class="primary" id="closeProfile">Close</button></div>`;
+    <div class="foot">${e ? (((state.team || {}).custom || []).includes(e.name) ? `<button class="danger" data-delete-emp="${esc(e.name)}" style="margin-right:auto">Delete</button>` : `<button class="danger" data-fire="${esc(e.name)}" style="margin-right:auto">Fire</button>`) : ""}<button class="primary" id="closeProfile">Close</button></div>`;
   $("profileBg").classList.add("open");
   $("closeProfile").onclick = () => $("profileBg").classList.remove("open");
   if (e) $("onTeam").onchange = async (ev) => {
@@ -934,6 +962,7 @@ function handle(ev) {
       for (const j of jobs.values()) if (j.state === "running") { j.state = "stopped";
         const el = $("job-" + j.job); if (el) el.querySelector(".bubble").textContent = "Stopped before finishing."; }
       if (document.hidden) document.title = "✓ Done · QoreBit";
+      deskNotify(ev);
       loadStats();
       refreshPanels(); break;
     case "new_chat": jobs.clear(); welcome(); refreshPanels(); break;
@@ -1051,6 +1080,7 @@ function renderSetup() {
   if (document.activeElement !== $("projectInput") && !$("projectInput").value) $("projectInput").value = p || "";
   $("browse").style.display = state.windows ? "" : "none";
   $("autostartRow").style.display = state.autostart_supported ? "flex" : "none";
+  $("notifyDesk").checked = localStorage.getItem("deskNotify") === "1"; $("notifyPhone").checked = !!state.settings.notify_phone; renderPhoneHow();
   $("askFirst").checked = state.settings.ask_first !== false; $("safeMode").checked = !!state.settings.safe_mode;
   $("autostart").checked = state.settings.autostart !== false;
   $("recent").innerHTML = (state.settings.recent || []).filter(r => r !== p).slice(0, 5).map(r => `<button data-recent="${esc(r)}">${esc(r)}</button>`).join("");
@@ -1135,6 +1165,8 @@ async function openRepos() {
   if (!gh || !(gh.git && gh.gh && gh.signed_in)) { openGithub(); toast("First, connect QoreBit to your GitHub (two quick steps)."); return; }
   $("setup").classList.remove("open"); $("repos").classList.add("open"); $("repoFilter").value = "";
   $("repoList").innerHTML = `<div class="spinner"></div>`;
+  const others = (gh.accounts || []).filter(a => !a.active);
+  $("repoWho").innerHTML = `Showing the projects of <b style="color:var(--bright)">${esc(gh.user)}</b> on GitHub. ${others.map(a => `<a data-gh-switch="${esc(a.user)}">Switch to ${esc(a.user)}</a> · `).join("")}<a data-gh-add>${others.length ? "Add another account" : "Not this account? Use a different one"}</a>`;
   try { repoCache = (await api("/api/github/repos", {})).repos; renderRepos(); }
   catch (e) { $("repoList").innerHTML = `<div class="oops"><div class="bubble">${esc(e.message)}</div></div>`; }
 }
@@ -1185,7 +1217,7 @@ function renderGithub() {
     tools ? "" : working && job.what === "install" ? `<span class="tag warn">Installing… this can take a few minutes</span>` : `<button class="primary" data-gh="install">Install</button>`);
   html += step("ii", signed, !tools, signed ? `Signed in to GitHub <span>as ${esc(gh.user)}</span>` : "Sign in to GitHub",
     signed ? "" : `Opens GitHub in your browser. No GitHub account yet? You can make a free one there. QoreBit never sees your password.`,
-    signed ? "" : `<button class="primary" data-gh="signin">Sign in</button>`);
+    signed ? "" : `<button class="primary" data-gh="signin">Sign in</button>`, signed ? accountsBlock() : "");
   if (!project) html += step("iii", false, true, "Choose a project first", "Pick a project folder in Settings, then come back here.", "");
   else if (!connected) {
     html += step("iii", false, !(tools && signed), `Give <em class="g">${esc(p ? p.folder : "this project")}</em> a home on GitHub`,
@@ -1206,6 +1238,29 @@ function renderGithub() {
   $("ghSteps").innerHTML = html;
   if ($("ghAuto")) $("ghAuto").onchange = async (e) => { const r = await api("/api/settings", { autosave: e.target.checked }); state.settings = r.settings;
     toast(e.target.checked ? "QoreBit will save to GitHub after each finished task." : "Auto-save is off. Press Save now whenever you like."); };
+}
+function accountsBlock() {
+  const others = (gh.accounts || []).filter(a => !a.active);
+  return `<div class="desc" style="margin-top:8px">Your projects, saves and the GitHub list come from <b>${esc(gh.user)}</b>.${others.length ? "" : " Wrong account (say, your work one)? Add your other account and QoreBit switches to it."}</div>
+    <div class="actions">${others.map(a => `<button class="primary" data-gh-switch="${esc(a.user)}">Switch to ${esc(a.user)}</button>`).join("")}
+      <button data-gh="signin">${others.length ? "Add another account" : "Use a different account"}</button>
+      <button class="ghost" data-gh-signout="${esc(gh.user)}">Sign out of ${esc(gh.user)}</button></div>`;
+}
+async function ghSwitch(user) {
+  try { const r = await api("/api/github/switch", { user }); gh = r.github; renderGithub(); toast(r.message);
+    if ($("repos").classList.contains("open")) openRepos(); } catch (e) { toast(e.message); }
+}
+async function ghAddAccount() {
+  const go = await ask({ title: `Use another <em class="g">GitHub</em> account`, ok: "Continue",
+    text: "GitHub opens in your browser. Before you paste the code, make sure the browser is signed in to the account you want (for example, sign out of your work account on github.com first, or use a private window). Your other account stays signed in here, so you can switch back any time." });
+  if (!go) return;
+  await api("/api/github/signin", {}).catch(e => toast(e.message)); showSignin("github"); watchGithubAccount(gh && gh.user);
+}
+async function watchGithubAccount(before) {
+  for (let i = 0; i < 100; i++) {
+    await new Promise(r => setTimeout(r, 3000)); await refreshGithub();
+    if (gh && gh.signed_in && gh.user && gh.user !== before) { toast(`QoreBit now uses your GitHub account ${gh.user}.`); if ($("repos").classList.contains("open")) openRepos(); return; }
+  }
 }
 async function refreshGithub() {
   try { gh = (await api("/api/github/status", {})).github; renderGithub(); } catch (e) { /* ignore */ }
@@ -1352,6 +1407,7 @@ async function openExplore() {
 async function quick(what) {
   if (what === "new") return openNewProject();
   if (what === "explore") return openExplore();
+  if (what === "schedule") return openSched();
   if (busy) return toast("The team is busy. Try again when they're done.");
   if (needsSetup()) return openSetup();
   let topic = "";
@@ -1584,7 +1640,7 @@ document.addEventListener("click", async (e) => {
     else if (b.dataset.gh) {
       const what = b.dataset.gh;
       if (what === "install") { await api("/api/github/install", {}); }
-      else if (what === "signin") { await api("/api/github/signin", {}); showSignin("github"); }
+      else if (what === "signin") { if (gh && gh.signed_in) return ghAddAccount(); await api("/api/github/signin", {}); showSignin("github"); }
       else if (what === "connect") { await api("/api/github/connect", { name: $("ghName").value, private: $("ghPrivate").checked }); }
       else if (what === "save") { await api("/api/github/save", { message: "Saved from QoreBit" }); }
       await refreshGithub(); watchGithub(what);
@@ -1682,6 +1738,156 @@ setInterval(() => api("/api/ping", {}).catch(() => {}), 20000);
   refreshGithub();
   poll();
 })();
+
+// -- scheduled jobs ------------------------------------------------------------------------
+const OFTEN = { daily: "Every day", weekdays: "Every weekday", weekly: "Every week", hourly: "Every hour" };
+const DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
+const PRESET_NAMES = { bugs: "Check for bugs and fix them", deps: "Update dependencies safely", tidy: "Tidy up the code", summary: "Write a progress summary", "": "Something else…" };
+let schedPick = "bugs";
+function whenText(j) {
+  return j.often === "hourly" ? `Every hour at :${j.time.slice(3)}` : j.often === "weekly" ? `Every ${DAYS[j.day]} at ${j.time}` : `${OFTEN[j.often]} at ${j.time}`;
+}
+async function openSched() {
+  if (!state.settings.project) return openSetup();
+  let r; try { r = await api("/api/schedules", {}); } catch (e) { return toast(e.message); }
+  renderSched(r.schedules); $("sched").classList.add("open");
+}
+function renderSched(list) {
+  const proj = state.settings.project || "";
+  $("schedBody").innerHTML = `<div class="eyebrow top">Scheduled jobs</div>
+    <h1>The night <em class="g">shift</em>.</h1>
+    <p>The team works by itself at the times you pick, in the project that's open now, and saves to GitHub as usual. QoreBit opens when your computer starts, so jobs run whenever the PC is on; one missed while it was off runs when QoreBit next opens.</p>
+    <div class="jobs-list">${list.length ? list.map(j => `<div class="jobrow"><div class="w"><b title="${esc(j.text)}">${esc(j.text)}</b>
+      <span>${esc(whenText(j))} · ${esc(j.project.split(/[\\/]/).pop())}${j.enabled ? ` · next ${new Date(j.next * 1000).toLocaleString([], { weekday: "short", hour: "2-digit", minute: "2-digit" })}` : " · paused"}</span></div>
+      <label class="switch" title="On or paused"><input type="checkbox" data-sched-toggle="${j.id}" ${j.enabled ? "checked" : ""}><span class="track"></span></label>
+      <button class="ghost" data-sched-remove="${j.id}">Remove</button></div>`).join("") : `<div class="empty">No scheduled jobs yet.</div>`}</div>
+    <div class="eyebrow" style="margin-left:0">Add one for ${esc(proj.split(/[\\/]/).pop())}</div>
+    <div class="formgrid">
+      <label class="full">What should the team do?<select id="scWhat">${Object.entries(PRESET_NAMES).map(([k, v]) => `<option value="${k}" ${k === schedPick ? "selected" : ""}>${esc(v)}</option>`).join("")}</select></label>
+      <label class="full" id="scTextRow" style="${schedPick ? "display:none" : ""}">In your words<textarea id="scText" placeholder="Like: check the site still loads and the contact form works"></textarea></label>
+      <label>How often<select id="scOften">${Object.entries(OFTEN).map(([k, v]) => `<option value="${k}" ${k === "weekdays" ? "selected" : ""}>${v}</option>`).join("")}</select></label>
+      <label>At<input type="text" id="scTime" value="02:00" placeholder="02:00"></label>
+      <label id="scDayRow" style="display:none">On<select id="scDay">${DAYS.map((d, i) => `<option value="${i}">${d}</option>`).join("")}</select></label>
+    </div>
+    <div class="foot"><button id="scClose">Done</button><button class="primary" id="scAdd">Add this job</button></div>`;
+  $("scWhat").onchange = e => { schedPick = e.target.value; $("scTextRow").style.display = schedPick ? "none" : ""; };
+  $("scOften").onchange = e => { $("scDayRow").style.display = e.target.value === "weekly" ? "" : "none"; };
+  $("scClose").onclick = () => $("sched").classList.remove("open");
+  $("scAdd").onclick = async () => {
+    try {
+      const r = await api("/api/schedules", { action: "add", preset: schedPick, text: schedPick ? "" : $("scText").value, often: $("scOften").value, time: $("scTime").value.trim(), day: +$("scDay").value });
+      renderSched(r.schedules); toast("Scheduled. The team will do it by itself.");
+    } catch (e) { toast(e.message); }
+  };
+}
+$("sched").addEventListener("click", async e => {
+  const rm = e.target.closest("[data-sched-remove]"), tg = e.target.closest("[data-sched-toggle]");
+  if (e.target === $("sched")) return $("sched").classList.remove("open");
+  try {
+    if (rm) renderSched((await api("/api/schedules", { action: "remove", id: rm.dataset.schedRemove })).schedules);
+    if (tg) renderSched((await api("/api/schedules", { action: "toggle", id: tg.dataset.schedToggle, enabled: tg.checked })).schedules);
+  } catch (err) { toast(err.message); }
+});
+$("openSched").onclick = () => { $("setup").classList.remove("open"); openSched(); };
+
+// -- notifications -----------------------------------------------------------------------------
+function deskNotify(ev) {
+  if (localStorage.getItem("deskNotify") !== "1" || !document.hidden || !("Notification" in window) || Notification.permission !== "granted") return;
+  try { const n = new Notification(`${atlas.nickname} is done`, { body: "Your team finished. Click to see what they did.", icon: "logo.png" }); n.onclick = () => { window.focus(); n.close(); }; } catch (e) {}
+}
+function renderPhoneHow() {
+  const t = state.settings.notify_topic, on = !!state.settings.notify_phone;
+  $("phoneHow").style.display = on && t ? "block" : "none";
+  if (on && t) $("phoneHow").innerHTML = `On your phone: install <b>ntfy</b> (free, App Store or Google Play), tap <b>+</b>, and subscribe to this private name:
+    <div class="topicbox" style="margin:6px 0">${esc(t)}</div>Only short messages are sent ("${esc(atlas.nickname)} finished: make a website"), never your files. <a id="phoneTest">Send a test</a>`;
+  const b = $("phoneTest"); if (b) b.onclick = async () => { await api("/api/settings", { notify_test: true }); toast("Sent. It should pop up on your phone in a few seconds."); };
+}
+$("notifyDesk").onchange = async e => {
+  if (e.target.checked && "Notification" in window && Notification.permission !== "granted") {
+    const p = await Notification.requestPermission().catch(() => "denied");
+    if (p !== "granted") { e.target.checked = false; return toast("Windows didn't allow notifications for QoreBit."); }
+  }
+  localStorage.setItem("deskNotify", e.target.checked ? "1" : "0");
+  toast(e.target.checked ? "You'll get a notification when the team is done and QoreBit is in the background." : "No more notifications on this PC.");
+};
+$("notifyPhone").onchange = async e => {
+  const r = await api("/api/settings", { notify_phone: e.target.checked }); state.settings = r.settings; renderPhoneHow();
+};
+
+// -- create your own employee ---------------------------------------------------------------
+const SKINS = ["#fde0c5", "#f2c6a0", "#e0a97e", "#c68a5c", "#a86b42", "#7d4a2b", "#5a3420"];
+const HAIRS = ["short", "long", "wavy", "curly", "spiky", "mohawk", "ponytail", "bun", "twinbuns", "bald"];
+const HAIR_COLORS = ["#1f1a17", "#4a2f1d", "#7a4b2a", "#b5793e", "#e2c072", "#d9d4cc", "#b8452f", "#6a4ccf", "#2f8f8a", "#d9668f"];
+const SHIRTS = ["#3b4f7a", "#2f5d50", "#7a3b4f", "#5a4a7a", "#8a6a2e", "#2b2b30", "#c8b48a", "#a33b3b"];
+const EXTRAS = ["glasses", "roundglasses", "goggles", "headphones", "cap", "beanie", "beret", "beard", "freckles", "earring", "tie", "bowtie", "pencil", "star"];
+let mk = null;
+async function openMaker() {
+  let r; try { r = await api("/api/employee/brains", {}); } catch (e) { return toast(e.message); }
+  if (!r.brains.length) return toast("Set up at least one AI app first.");
+  mk = { brains: r.brains, brain: (r.brains.find(b => /sonnet/i.test(b.name)) || r.brains[0]).name, nickname: "", title: "", about: "", personality: "",
+         look: { skin: SKINS[1], hair: "short", hair_color: HAIR_COLORS[1], shirt: SHIRTS[0], extras: [] } };
+  renderMaker(); $("hire").classList.remove("open"); $("maker").classList.add("open");
+}
+function makerFace() { return { nickname: mk.nickname || "New hire", look: mk.look, name: mk.nickname || "New hire" }; }
+function renderMaker() {
+  const sw = (key, list) => `<div class="swatches">${list.map(c => `<button data-mk="${key}" data-v="${c}" class="${mk.look[key] === c ? "on" : ""}" style="background:${c}" title="${c}"></button>`).join("")}</div>`;
+  $("makerBody").innerHTML = `<div class="eyebrow top">Create your own</div>
+    <h1>Design a <em class="g">teammate</em>.</h1>
+    <p>Give them a name, a face, a specialty and a personality, and pick which AI they think with. They use that AI's plan, like the rest of the team, and ${esc(atlas.nickname)} hands them the jobs that fit their specialty.</p>
+    <div class="maker"><div class="face"><div id="mkFace">${avatar(makerFace(), "happy", "xl")}</div><b id="mkName" style="font:500 20px var(--serif);color:var(--bright)">${esc(mk.nickname || "New hire")}</b><span id="mkTitle" style="font-size:12px;color:var(--muted)">${esc(mk.title || "Specialist")}</span></div>
+    <div><div class="formgrid">
+      <label>Name<input type="text" id="mkNick" maxlength="30" placeholder="Like: Leo" value="${esc(mk.nickname)}"></label>
+      <label>Position<input type="text" id="mkPos" maxlength="40" placeholder="Like: Security expert" value="${esc(mk.title)}"></label>
+      <label class="full">What they're great at<textarea id="mkAbout" maxlength="400" placeholder="Like: finding security holes, checking logins and passwords are handled safely">${esc(mk.about)}</textarea></label>
+      <label class="full">Personality<input type="text" id="mkPers" maxlength="300" placeholder="Like: calm, a little paranoid, explains things with analogies" value="${esc(mk.personality)}"></label>
+      <label class="full">Thinks with<select id="mkBrain">${mk.brains.map(b => `<option value="${esc(b.name)}" ${b.name === mk.brain ? "selected" : ""}>${esc(b.name)} · ${esc(b.plan)} · ${costWords(b.cost)}</option>`).join("")}</select></label>
+      <label class="full">Skin${sw("skin", SKINS)}</label>
+      <label class="full">Hair<div class="chips">${HAIRS.map(h => `<button data-mk="hair" data-v="${h}" class="${mk.look.hair === h ? "on" : ""}">${h === "twinbuns" ? "two buns" : h}</button>`).join("")}</div></label>
+      <label>Hair colour${sw("hair_color", HAIR_COLORS)}</label>
+      <label>Shirt${sw("shirt", SHIRTS)}</label>
+      <label class="full">Extras (up to 4)<div class="chips">${EXTRAS.map(x => `<button data-mk="extras" data-v="${x}" class="${mk.look.extras.includes(x) ? "on" : ""}">${x === "roundglasses" ? "round glasses" : x}</button>`).join("")}</div></label>
+    </div></div></div>
+    <div class="foot"><button id="mkCancel">Cancel</button><button class="primary" id="mkGo">Hire them</button></div>`;
+  const sync = () => { mk.nickname = $("mkNick").value; mk.title = $("mkPos").value; mk.about = $("mkAbout").value; mk.personality = $("mkPers").value; mk.brain = $("mkBrain").value;
+    $("mkFace").innerHTML = avatar(makerFace(), "happy", "xl"); $("mkName").textContent = mk.nickname || "New hire"; $("mkTitle").textContent = mk.title || "Specialist"; };
+  ["mkNick", "mkPos", "mkAbout", "mkPers", "mkBrain"].forEach(id => $(id).addEventListener("input", sync));
+  $("mkCancel").onclick = () => $("maker").classList.remove("open");
+  $("mkGo").onclick = async () => {
+    sync(); $("mkGo").disabled = true;
+    try {
+      const r = await api("/api/employee/create", { brain: mk.brain, nickname: mk.nickname, title: mk.title, about: mk.about, personality: mk.personality, look: mk.look });
+      state.team = r.team; refreshPanels(); $("maker").classList.remove("open");
+      toast(`${r.name} joined the team. Say hi!`);
+    } catch (e) { toast(e.message); } finally { const b = $("mkGo"); if (b) b.disabled = false; }
+  };
+}
+$("maker").addEventListener("click", e => {
+  const b = e.target.closest("[data-mk]"); if (!b) return;
+  e.preventDefault();
+  ["mkNick", "mkPos", "mkAbout", "mkPers", "mkBrain"].forEach(id => { const el = $(id); if (el) mk[{ mkNick: "nickname", mkPos: "title", mkAbout: "about", mkPers: "personality", mkBrain: "brain" }[id]] = el.value; });
+  const k = b.dataset.mk, v = b.dataset.v;
+  if (k === "extras") { const x = mk.look.extras; x.includes(v) ? x.splice(x.indexOf(v), 1) : x.length < 4 && x.push(v); }
+  else mk.look[k] = v;
+  renderMaker();
+});
+$("makeOwn").onclick = openMaker;
+$("profile").addEventListener("click", async e => {
+  const b = e.target.closest("[data-delete-emp]"); if (!b) return;
+  const name = b.dataset.deleteEmp;
+  if (busy) return toast(`Team changes apply between tasks. Try again when ${boss.nickname} is done.`);
+  if (!(await ask({ title: `Delete ${esc(name)}?`, text: "They leave the team for good. You can always create someone new.", ok: "Delete", danger: true }))) return;
+  try { const r = await api("/api/employee/remove", { name }); state.team = r.team; refreshPanels(); $("profileBg").classList.remove("open"); toast(`${name} has left the team.`); }
+  catch (err) { toast(err.message); }
+});
+
+document.addEventListener("click", e => {
+  const sw = e.target.closest("[data-gh-switch]"), so = e.target.closest("[data-gh-signout]");
+  if (sw) { e.stopPropagation(); return ghSwitch(sw.dataset.ghSwitch); }
+  if (e.target.closest("[data-gh-add]")) { e.stopPropagation(); return ghAddAccount(); }
+  if (so) { e.stopPropagation();
+    ask({ title: `Sign out of ${esc(so.dataset.ghSignout)}?`, text: "QoreBit stops saving to GitHub with this account until you sign in again.", ok: "Sign out", danger: true })
+      .then(async yes => { if (!yes) return; try { const r = await api("/api/github/signout", { user: so.dataset.ghSignout }); gh = r.github; renderGithub(); toast(r.message); } catch (err) { toast(err.message); } }); }
+}, true);
 </script>
 </body>
 </html>
