@@ -376,9 +376,12 @@ def test_scheduled_job_runs_and_plans_balance(tmp_path, monkeypatch):
     # plan balancing
     usage = {"claude": {"ok": True, "windows": [{"used": 90}]}, "codex": {"ok": True, "windows": [{"used": 20}]}}
     monkeypatch.setattr(app.usage, "snapshot", lambda: usage)
-    assert "prefer GPT" in app.plan_balance() and app.plan_bench() == []
+    assert "prefer GPT" in app.plan_balance() and app.plan_bench() == ["Fable"]   # Fable rests near the limit
+    usage["claude"]["windows"][0]["used"] = 50
+    assert app.plan_bench() == []
     usage["codex"]["windows"][0]["used"] = 100
     resting = app.plan_bench()
+    assert "Fable" not in resting
     assert resting and all(n in app.manager.mcp_args(project) for n in resting)
     assert all(e.get("plan_break") for e in app.team()["employees"] if e["name"] in resting)
 
@@ -487,3 +490,22 @@ def test_gpt_employees_use_codex_default_model(tmp_path, monkeypatch):
     assert "gpt-6-astra" not in f.read_text() and "gpt-6-astra" not in (home / "custom_agents.toml").read_text()
     m = Manager(Feed(), {}, f, tmp_path / "runs")
     assert m.backup_model() == ""
+
+
+def test_fable_is_a_reserve_specialist(tmp_path):
+    import tomllib
+    from desktop import paths
+    from mixteam import config as cfg
+    agents = {a["name"]: a for a in tomllib.loads((paths.ROOT / "team.toml").read_text(encoding="utf-8"))["agents"]}
+    fable = agents["Fable"]
+    assert "claude-fable-5-2" in fable["cli"] and fable["cost"] > max(a["cost"] for n, a in agents.items() if n != "Fable")
+    assert "reserve" in fable["about"]
+    assert cfg.personas()["Fable"]["nickname"] == "Orion"
+    from desktop.server import App
+    app = App(tmp_path / "home")
+    assert app.settings["model"] == "claude-opus-5-5"          # Atlas stays on Opus by default
+    app.post("/api/settings", {"model": "claude-fable-5-2"})
+    assert app.settings["model"] == "claude-fable-5-2"
+    app.post("/api/settings", {"model": "gpt-who-knows"})
+    assert app.settings["model"] == "claude-fable-5-2"
+    assert "Fable (Orion)" in app.manager.extra_rules()

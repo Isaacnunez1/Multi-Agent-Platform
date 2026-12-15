@@ -58,6 +58,17 @@ about = "Senior engineer for the hardest pieces: tricky debugging, architecture,
 cli = ["claude", "-p", "--model", "claude-opus-5-5", "--effort", "high", "--permission-mode", "acceptEdits"]
 stdin = true
 
+# Claude Fable 5.2: Anthropic's most capable model. About twice Opus's price per token and it
+# thinks for much longer, so one job can use several times what an Opus job does. Kept in
+# reserve: the manager only calls on it when Opus-level work wasn't enough.
+[[agents]]
+name = "Fable"
+plan = "Claude plan"
+cost = 15
+about = "Kept in reserve: the company's strongest mind, for problems the others couldn't crack. Called in only when Opus or GPT Extra High already tried and fell short, for one big, high-stakes design (a whole app's architecture, a security-critical design, a risky migration), or when you ask for him by name. Not for routine work. By far the most expensive per job, and slow: one job can take many minutes."
+cli = ["claude", "-p", "--model", "claude-fable-5-2", "--effort", "high", "--permission-mode", "acceptEdits"]
+stdin = true
+
 # ----------------------------------------------------------------- ChatGPT plan (Codex)
 # Same model at four thinking intensities. Codex can edit files AND run commands (builds,
 # tests) inside its sandbox, limited to the project folder.

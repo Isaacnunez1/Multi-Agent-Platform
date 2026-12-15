@@ -534,6 +534,8 @@
       <span>Open QoreBit when my computer starts</span></label>
     <label class="switch" style="margin:10px 2px 0;display:flex"><input type="checkbox" id="askFirst"><span class="track"></span>
       <span>Ask before big jobs <small style="color:var(--muted)">· Atlas shows the plan and the rough cost first</small></span></label>
+    <div style="display:flex;align-items:center;gap:12px;margin:14px 2px 0;flex-wrap:wrap"><span id="brainLabel">Atlas's brain</span>
+      <select id="bossModel"><option value="claude-opus-5-5">Claude Opus 5.5 · recommended</option><option value="claude-fable-5-2">Claude Fable 5.2 · smartest, uses your plan 2-3× faster</option></select></div>
     <label class="switch" style="margin:10px 2px 0;display:flex"><input type="checkbox" id="safeMode"><span class="track"></span>
       <span>Safe mode <small style="color:var(--muted)">· you approve the team's changes before they're kept</small></span></label>
     <label class="switch" style="margin:10px 2px 0;display:flex"><input type="checkbox" id="notifyDesk"><span class="track"></span>
@@ -711,9 +713,10 @@ function running() { return [...jobs.values()].filter(j => j.state === "running"
 function jobOf(id) { return running().find(j => j.agent === id); }
 function costWords(c) { return c <= 1 ? "Very light on your plan" : c <= 2 ? "Light on your plan" : c <= 3 ? "Moderate" : c <= 6 ? "Uses a fair bit of your plan" : "Heavy: saved for the hardest jobs"; }
 function appInfo(name) { return (state.apps || {})[name] || { title: name, app: name }; }
+function bossBrain() { return (state && state.settings && state.settings.model === "claude-fable-5-2") ? "Claude Fable 5.2" : "Claude Opus 5.5"; }
 function brainOf(e) {
   const a = appInfo(e.app);
-  const model = { "Haiku Scout": "Claude Haiku", "Haiku Clerk": "Claude Haiku", "Sonnet": "Claude Sonnet", "Opus": "Claude Opus" }[e.name]
+  const model = { "Haiku Scout": "Claude Haiku", "Haiku Clerk": "Claude Haiku", "Sonnet": "Claude Sonnet", "Opus": "Claude Opus", "Fable": "Claude Fable 5.2, Anthropic's most capable model" }[e.name]
     || (e.name.startsWith("GPT") ? `ChatGPT in Codex, ${e.name.replace("GPT ", "").toLowerCase()} thinking` : a.title || e.name);
   return `${model}, in ${a.app || e.app}`;
 }
@@ -765,7 +768,7 @@ function openProfile(id) {
       ${e.read_only ? `<dt>Access</dt><dd>Reads and reports; never changes your files</dd>` : ""}`
       : `<dt>Position</dt><dd>${esc(p.title)}: runs the team</dd>
       <dt>Good at</dt><dd>Planning the work, giving each part to the teammate whose position fits it best, for the least of your plan, and checking the results before telling you</dd>
-      <dt>Brain</dt><dd>${p.backup ? "ChatGPT in Codex, extra high thinking" : "Claude Opus 5.5, in Claude Code"}</dd>
+      <dt>Brain</dt><dd>${p.backup ? "ChatGPT in Codex, extra high thinking" : `${bossBrain()}, in Claude Code`}</dd>
       <dt>Plan</dt><dd>${p.backup ? "Your ChatGPT Plus or Pro: stands in while your Claude plan is used up" : "Your Claude Pro or Max"}</dd>
       <dt>Cost</dt><dd>Set how hard ${esc(p.nickname)} thinks with Focus, at the top</dd>
       <dt>Access</dt><dd>Reads your project and hands out the work; the team makes the changes</dd>`}
@@ -1100,6 +1103,8 @@ function renderSetup() {
   $("autostartRow").style.display = state.autostart_supported ? "flex" : "none";
   $("inboxPath").textContent = state.inbox || "";
   $("notifyDesk").checked = localStorage.getItem("deskNotify") === "1"; $("notifyPhone").checked = !!state.settings.notify_phone; renderPhoneHow();
+  $("bossModel").value = state.settings.model === "claude-fable-5-2" ? "claude-fable-5-2" : "claude-opus-5-5";
+  $("brainLabel").textContent = `${atlas.nickname}'s brain`;
   $("askFirst").checked = state.settings.ask_first !== false; $("safeMode").checked = !!state.settings.safe_mode;
   $("autostart").checked = state.settings.autostart !== false;
   $("recent").innerHTML = (state.settings.recent || []).filter(r => r !== p).slice(0, 5).map(r => `<button data-recent="${esc(r)}">${esc(r)}</button>`).join("");
@@ -1531,7 +1536,7 @@ function openHow() {
   const n = boss.nickname;
   const steps = [
     ["i", "Your own AI company", "QoreBit turns the AI plans you already pay for (Claude, ChatGPT and, if you like, Gemini, Grok and Muse) into one team. No extra credits, no API keys: each AI works through its own app, signed in with your account."],
-    ["ii", `${n} runs it`, `You only talk to ${n}, your manager (Claude Opus 5.5). ${n} plans the work, splits it up, hands each part to the right person and checks what comes back before telling you it's done.`],
+    ["ii", `${n} runs it`, `You only talk to ${n}, your manager (${bossBrain()}). ${n} plans the work, splits it up, hands each part to the right person and checks what comes back before telling you it's done.`],
     ["iii", "The team does the work", "Every employee has a position they're best at: scouts look around, engineers build, reviewers double-check. Quick jobs go to lighter, cheaper models; hard ones go to the strongest. Watch who's working on the right."],
     ["iv", "Each project, its own chat", "Switch projects from the Project menu at the top, like switching repositories. Every project keeps its own conversation, and after each task its work is saved to GitHub by itself."],
     ["v", "You stay in charge", `Stop the team any time. Focus sets how hard ${n} thinks. Plan usage shows how much of your Claude and ChatGPT plans you've used. Hire more AIs, give someone a break, or let them go.`],
@@ -1990,6 +1995,15 @@ async function openShare(includeAsks = false) {
   $("shSave").onclick = async () => { try { const s2 = await api("/api/share", { include_requests: $("shAsks").checked, save: true }); toast(`Saved to ${s2.saved}`); } catch (e) { toast(e.message); } };
 }
 $("openInbox").onclick = async () => { const r = await api("/api/inbox/open", {}); if (!state.windows) toast(r.path); };
+
+$("bossModel").onchange = async e => {
+  if (e.target.value === "claude-fable-5-2" && !(await ask({ title: `Make Fable ${esc(atlas.nickname)}'s brain?`,
+      text: `Fable is Claude's smartest model, but ${atlas.nickname} thinks on every message you send, and Fable costs about twice as much as Opus and thinks longer. Your Claude plan will run out about 2 to 3 times faster, and answers will be slower. Most people are better off with Opus as manager and Fable (Orion) on the team for the hardest jobs, which is how it's set up now.`,
+      ok: "Use Fable anyway" }))) { e.target.value = "claude-opus-5-5"; return; }
+  try { const r = await api("/api/settings", { model: e.target.value }); state.settings = r.settings;
+    toast(e.target.value === "claude-fable-5-2" ? `${atlas.nickname} now thinks with Fable. It takes effect from your next message.` : `${atlas.nickname} is back on Opus.`); }
+  catch (err) { toast(err.message); }
+};
 </script>
 </body>
 </html>

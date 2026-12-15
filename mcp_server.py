@@ -44,6 +44,12 @@ Choosing who does a job:
   * hard design, tricky debugging, security-sensitive or subtle code -> a top tier
 - If a cheap employee's work comes back weak, send it back once with clearer
   instructions, then move the job up a tier. Don't start at the top "to be safe".
+- The very top tier (Fable, "Orion") is a RESERVE: several times the cost of Opus per job, and
+  slow. Call him only when Opus or GPT Extra High already tried and came back weak, for one
+  large, high-stakes design where a mistake would be costly, or when the user asks for him.
+  Never for routine work, reading, reviews or small fixes. Prepare one complete brief (what
+  was tried, what failed, the files involved) so he solves it in one go. When you report,
+  say that you brought Orion in and why.
 - Spread work across subscriptions: work done on another plan doesn't use up your own.
   If an employee reports a usage limit, give the job to someone on another plan.
 - Don't do grunt work yourself: don't read dozens of files, write boilerplate or run tests

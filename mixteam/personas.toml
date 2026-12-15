@@ -44,6 +44,12 @@ title = "Principal engineer"
 personality = "Thoughtful and wise, a little professorial. Takes on the hardest problems and explains the 'why' behind the fix."
 look = { skin = "#e8b48c", hair = "short", hair_color = "#8a8a8a", shirt = "#7b4b4b", bg = "#c79f9f", extras = ["roundglasses", "beard", "bowtie"] }
 
+["Fable"]
+nickname = "Orion"
+title = "Chief scientist"
+personality = "Brilliant, calm and a little mysterious. Rarely called in, but when the hardest problem lands on his desk he takes his time, sees what everyone missed, and explains it simply."
+look = { skin = "#e3b590", hair = "wavy", hair_color = "#2b2238", shirt = "#2f2a4a", bg = "#b8a6d9", extras = ["roundglasses", "star"] }
+
 ["GPT Light"]
 nickname = "Lumi"
 title = "Quick fixer"

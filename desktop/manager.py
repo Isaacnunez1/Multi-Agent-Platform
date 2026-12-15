@@ -348,6 +348,8 @@ class Manager:
                       "expensive employees), first reply with a two-line plan, a rough cost (light, medium or heavy "
                       "use of their plan) and a cheaper option if there is one, then wait for their OK. Small "
                       "requests: just do them.")
+            rules += (" Bringing in Fable (Orion) always counts as a big request: say why first and wait "
+                      "for their OK, unless they asked for him.")
         for extra in self.prompt_extras:
             try:
                 rules += extra() or ""

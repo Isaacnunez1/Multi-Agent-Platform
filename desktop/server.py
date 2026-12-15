@@ -34,6 +34,7 @@ from .updater import Updater, run_installer_after_exit
 from .paths import UI, WINDOWS, data_dir, team_file
 
 EFFORTS = ["low", "medium", "high", "xhigh", "max"]
+MANAGER_MODELS = {"claude-opus-5-5": "Claude Opus 5.5", "claude-fable-5-2": "Claude Fable 5.2"}
 BROWSE_PS = ("Add-Type -AssemblyName System.Windows.Forms;"
              "$d = New-Object System.Windows.Forms.FolderBrowserDialog;"
              "$d.Description = 'Choose the project folder the team will work in';"
@@ -166,21 +167,25 @@ class App:
         return max([float(w.get("used", 0)) for w in data.get("windows", [])] or [0])
 
     def plan_bench(self) -> list[str]:
-        """GPT employees rest once the ChatGPT plan is completely used up."""
-        if self._used("codex") < 99:
-            return []
+        """Who rests because their plan is (nearly) used up: GPT employees once the ChatGPT plan is
+        out, and Fable once the Claude plan is 90% used, so he can't eat what's left of it."""
         import tomllib
         try:
             raw = tomllib.loads(self.team_file.read_text(encoding="utf-8"))
         except Exception:
             return []
-        return [a["name"] for a in raw.get("agents", []) if a.get("cli", [""])[:1] == ["codex"]]
+        out = []
+        if self._used("codex") >= 99:
+            out += [a["name"] for a in raw.get("agents", []) if a.get("cli", [""])[:1] == ["codex"]]
+        if self._used("claude") >= 90:
+            out += [a["name"] for a in raw.get("agents", []) if "claude-fable-5-2" in a.get("cli", [])]
+        return out
 
     def plan_balance(self) -> str:
         claude, codex = self._used("claude"), self._used("codex")
         if claude >= 85 and codex < 85:
-            return (f" The Claude plan is {claude:.0f}% used up: prefer GPT employees for jobs they can do, and "
-                    "save the Claude employees for what really needs them.")
+            return (f" The Claude plan is {claude:.0f}% used up: prefer GPT employees for jobs they can do, "
+                    "save the Claude employees for what really needs them, and don't bring in Fable.")
         if codex >= 85 and claude < 85:
             return (f" The ChatGPT plan is {codex:.0f}% used up: prefer Claude employees for jobs they can do.")
         return ""
@@ -494,6 +499,8 @@ class App:
         if path == "/api/browse":
             return self.browse()
         if path == "/api/settings":
+            if body.get("model") in MANAGER_MODELS:
+                self.settings["model"] = body["model"]
             if body.get("effort") in EFFORTS:
                 self.settings["effort"] = body["effort"]
             if "autosave" in body:
