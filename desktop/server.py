@@ -25,7 +25,9 @@ from .history import History
 from . import starters
 from .preview import Preview
 from .schedules import Schedules, PRESETS
-from . import employees, notify
+from . import employees, notify, share
+from .publish import Publisher
+from .inbox import Inbox
 from .manager import Feed, Manager
 from .usage import Usage
 from .updater import Updater, run_installer_after_exit
@@ -75,6 +77,9 @@ class App:
         self.manager.before_turn = self._before_turn
         self.feed.listeners.append(self._on_event)
         self.schedules = Schedules(self.home)
+        self.publisher = Publisher(self.home, self.github)
+        self.inbox = Inbox(self.home)
+        self.share_key, self.share_html = secrets.token_urlsafe(12), ""
         self.running_job: dict | None = None
         self.manager.prompt_extras.append(self.plan_balance)
         self.manager.plan_bench = self.plan_bench
@@ -102,7 +107,10 @@ class App:
         """Runs scheduled jobs when they come due (checked every 30 seconds, when the team is free)."""
         def loop():
             while not self.quit_event.wait(30):
-                self.run_due_job()
+                try:
+                    self.run_due_job() or self.run_inbox()
+                except Exception:
+                    pass
         threading.Thread(target=loop, daemon=True).start()
 
     def run_due_job(self, now: float | None = None) -> dict | None:
@@ -122,6 +130,33 @@ class App:
         self.manager.send("(Scheduled job, nobody is watching: don't ask questions, just do it and summarize.) "
                           + job["text"])
         return job
+
+    def run_inbox(self) -> dict | None:
+        """Work another app (like Noctera) dropped in the inbox folder."""
+        if self.manager.busy:
+            return None
+        task = self.inbox.next()
+        if not task:
+            return None
+        project = task["project"] or self.settings.get("project", "")
+        try:
+            if not (project and Path(project).is_dir()):
+                raise ValueError("No project to work in: open one in QoreBit, or say which in the request.")
+            if project != self.settings.get("project"):
+                self.set_project(project)
+        except ValueError as e:
+            self.inbox.finish(task, False, str(e))
+            return None
+        self.feed.add("notice", text=f"{task['from']} asked the team: {task['text'][:160]}")
+        self.history.add("inbox", project=project, text=task["text"][:200], source=task["from"])
+        self.running_job = {"inbox": task}
+        self.manager.send(f"(This request came from {task['from']}, another app of the user's; nobody is watching, "
+                          "so don't ask questions: do it and summarize.) " + task["text"])
+        return task
+
+    def last_answer(self) -> str:
+        said = [e for e in self.feed.since(self.manager.chat_start) if e["type"] == "manager"]
+        return said[-1]["text"] if said else ""
 
     # -- plan balancing: lean on whichever plan has more room left ----------------
     def _used(self, plan: str) -> float:
@@ -198,6 +233,8 @@ class App:
         for m in self.history.new_milestones():
             self.feed.add("milestone", **m)
         job, self.running_job = self.running_job, None
+        if job and job.get("inbox"):
+            self.inbox.finish(job["inbox"], ok, self.last_answer(), len(files), project or "")
         self.notify_done(text, ok, len(files), scheduled=bool(job))
 
     def notify_done(self, text: str, ok: bool, changed: int, scheduled: bool = False) -> None:
@@ -386,7 +423,7 @@ class App:
         self.usage.refresh()
         return {"settings": self.settings, "efforts": EFFORTS, "busy": self.manager.busy,
                 "team": team, "apps": self.apps_cache, "usage": self.usage.snapshot(), "installs": self.installer.snapshot(),
-                "projects": self.projects(), "report": self.history.daily_report(), "templates": {k: {"title": v["title"], "about": v["about"]} for k, v in starters.TEMPLATES.items()}, "windows": WINDOWS, "autostart_supported": autostart.supported(), "data_dir": str(self.home), "update": self.updater.snapshot()}
+                "projects": self.projects(), "report": self.history.daily_report(), "published": self.publisher.info(self.settings.get("project", "")), "inbox": str(self.inbox.inbox), "templates": {k: {"title": v["title"], "about": v["about"]} for k, v in starters.TEMPLATES.items()}, "windows": WINDOWS, "autostart_supported": autostart.supported(), "data_dir": str(self.home), "update": self.updater.snapshot()}
 
     # -- actions ------------------------------------------------------------------
     def set_project(self, path: str) -> dict:
@@ -510,7 +547,8 @@ class App:
             return {"ok": True}
         if path == "/api/github/open":
             url = str(body.get("url", ""))
-            if not url.startswith("https://github.com/"):
+            import re
+            if not (url.startswith("https://github.com/") or re.match(r"https://[A-Za-z0-9-]+\.github\.io/", url)):
                 raise ValueError("Not a GitHub address.")
             import webbrowser
             webbrowser.open(url)
@@ -592,6 +630,38 @@ class App:
             employees.remove(self.home, name)
             self.reload_team()
             return {"team": self.team()}
+        if path == "/api/publish":
+            project = self.settings.get("project", "")
+            if body.get("action") == "start":
+                extra = {}
+                if body.get("team_page"):
+                    info = self.publisher.info(project)
+                    extra["team.html"] = share.build(project, self.team(), self.history.records(),
+                                                     info.get("url", ""), "",
+                                                     bool(body.get("include_requests")))
+                self.publisher.start(project, extra)
+                self.history.add("publish", project=project)
+                return {"ok": True}
+            return {"published": self.publisher.info(project), "plan": self.publisher.preview(project)}
+        if path == "/api/share":
+            project = self.settings.get("project", "")
+            if not project:
+                raise ValueError("Open a project first.")
+            info = self.publisher.info(project)
+            self.share_html = share.build(project, self.team(), self.history.records(), info.get("url", ""),
+                                          "", bool(body.get("include_requests")))
+            if body.get("save"):
+                downloads = Path.home() / "Downloads"
+                target = (downloads if downloads.is_dir() else self.home) / f"{Path(project).name} - QoreBit team.html"
+                target.write_text(self.share_html, encoding="utf-8")
+                if WINDOWS:
+                    subprocess.Popen(["explorer", "/select,", str(target)])
+                return {"saved": str(target)}
+            return {"url": f"/share/{self.share_key}"}
+        if path == "/api/inbox/open":
+            if WINDOWS:
+                os.startfile(str(self.inbox.inbox))  # noqa: S606 - our own folder
+            return {"path": str(self.inbox.inbox)}
         if path == "/api/fire":
             return self.fire(body)
         if path == "/api/bench":
@@ -652,6 +722,11 @@ def make_server(app: App, port: int = 0) -> ThreadingHTTPServer:
                 if "/" not in name and "\\" not in name and f.suffix in kinds and f.is_file():
                     return self.send(200, f.read_bytes(), kinds[f.suffix])
                 return self.json(404, {"error": "not found"})
+            if url.path == f"/share/{app.share_key}":
+                host, port_ = self.headers.get("Host", ""), self.server.server_address[1]
+                if host not in (f"127.0.0.1:{port_}", f"localhost:{port_}") or not app.share_html:
+                    return self.send(404, b"Not found", "text/plain")
+                return self.send(200, app.share_html.encode("utf-8"), "text/html; charset=utf-8")
             if url.path.startswith("/preview/"):
                 host, port_ = self.headers.get("Host", ""), self.server.server_address[1]
                 key, _, rel = url.path.removeprefix("/preview/").partition("/")

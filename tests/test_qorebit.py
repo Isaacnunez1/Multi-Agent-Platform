@@ -396,3 +396,74 @@ def test_github_accounts_work_and_personal():
     assert accounts_in(two) == [{"user": "isaac-work", "active": True}, {"user": "isaac-home", "active": False}]
     assert accounts_in("  ✓ Logged in to github.com as olduser (oauth_token)\n") == [{"user": "olduser", "active": True}]
     assert accounts_in("You are not logged into any GitHub hosts.") == []
+
+
+def test_publish_sends_only_the_website(tmp_path):
+    from desktop.publish import web_files, site_folder
+    p = tmp_path / "site"
+    (p / "img").mkdir(parents=True)
+    (p / "index.html").write_text("<h1>hi</h1>")
+    (p / "style.css").write_text("h1{}")
+    (p / "img" / "logo.png").write_bytes(b"png")
+    (p / ".env").write_text("TOKEN=x")
+    (p / "server.js").write_text("listen()")
+    (p / "notes.py").write_text("x")
+    (p / "node_modules" / "x").mkdir(parents=True)
+    (p / "node_modules" / "x" / "a.js").write_text("")
+    assert site_folder(p) == p
+    names = sorted(str(f.relative_to(p)).replace("\\", "/") for f in web_files(p))
+    assert names == ["img/logo.png", "index.html", "style.css"]
+    (p / "app.js").write_text('const key = "sk-' + "a" * 30 + '"')
+    with pytest.raises(ValueError, match="secret"):
+        web_files(p)
+    empty = tmp_path / "empty"
+    empty.mkdir()
+    with pytest.raises(ValueError, match="no website"):
+        site_folder(empty)
+
+
+def test_share_page_and_inbox(tmp_path):
+    from desktop import share
+    from desktop.inbox import Inbox
+    import json, os, time
+    team = {"employees": [{"name": "Haiku Scout", "nickname": "Pip", "title": "Scout", "look": {}}],
+            "manager": {"nickname": "Atlas", "title": "Manager"}}
+    recs = [{"kind": "job", "agent": "Haiku Scout", "ok": True, "project": "/p/Shop", "t": time.time()},
+            {"kind": "task", "ok": True, "project": "/p/Shop", "text": "secret plan <b>", "t": time.time()}]
+    page = share.build("/p/Shop", team, recs, "https://me.github.io/Shop-site/")
+    assert "Shop" in page and "Pip" in page and "secret plan" not in page and "me.github.io" in page
+    assert "secret plan &lt;b&gt;" in share.build("/p/Shop", team, recs, include_requests=True)
+    box = Inbox(tmp_path)
+    assert box.next() is None
+    (box.inbox / "a.json").write_text(json.dumps({"text": "add a dark mode", "from": "Noctera", "project": "/x"}))
+    (box.inbox / "b.txt").write_text("fix the footer")
+    old = time.time() - 10
+    os.utime(box.inbox / "a.json", (old, old))
+    os.utime(box.inbox / "b.txt", (old + 1, old + 1))
+    t = box.next()
+    assert t["text"] == "add a dark mode" and t["from"] == "Noctera" and t["project"] == "/x"
+    box.finish(t, True, "Done: dark mode added.", 3)
+    out = json.loads((box.outbox / "a.json").read_text())
+    assert out["ok"] and out["answer"].startswith("Done") and out["files_changed"] == 3
+    assert box.next()["text"] == "fix the footer" and box.next() is None
+
+
+def test_inbox_task_runs_and_answers(tmp_path, monkeypatch):
+    from desktop.server import App
+    import json, os, time
+    app = App(tmp_path / "home")
+    project = tmp_path / "proj"
+    project.mkdir()
+    app.settings["project"] = str(project)
+    sent = []
+    monkeypatch.setattr(app.manager, "send", lambda text: sent.append(text))
+    f = app.inbox.inbox / "job1.txt"
+    f.write_text("make the logo bigger")
+    os.utime(f, (time.time() - 5, time.time() - 5))
+    assert app.run_inbox()["text"] == "make the logo bigger" and "make the logo bigger" in sent[0]
+    app.feed.add("manager", text="Made the logo 20% bigger.")
+    app._after_turn("make the logo bigger", True)
+    out = json.loads((app.inbox.outbox / "job1.json").read_text())
+    assert out["answer"] == "Made the logo 20% bigger." and out["ok"]
+    r = app.post("/api/share", {})
+    assert r["url"].endswith(app.share_key) and "proj" in app.share_html

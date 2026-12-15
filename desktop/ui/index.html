@@ -400,6 +400,8 @@
   .jobrow .w { flex: 1; min-width: 0; }
   .jobrow .w b { display: block; color: var(--bright); font-weight: 500; font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .jobrow .w span { font-size: 11.5px; color: var(--muted); }
+  .shareframe { width: 100%; height: 52vh; border: 1px solid var(--line); border-radius: 3px; background: #0b0b0c; }
+  .bigurl { display: block; font: 400 20px var(--serif); color: var(--gold); margin: 10px 0 4px; word-break: break-all; cursor: pointer; }
   .formgrid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 10px 0; }
   .formgrid label { display: grid; gap: 5px; font-size: 11.5px; color: var(--muted); }
   .formgrid label.full { grid-column: 1 / -1; }
@@ -469,6 +471,8 @@
         <button data-quick="meeting">Team meeting</button>
         <button data-quick="explore">Explore a GitHub project</button>
         <button data-quick="schedule">Scheduled jobs</button>
+        <button data-quick="publish">Publish</button>
+        <button data-quick="share">Share</button>
       </div>
       <div class="attached" id="attached"></div>
       <div class="box">
@@ -530,6 +534,10 @@
       <span>Notify my phone too <small style="color:var(--muted)">· free, with the ntfy app</small></span></label>
     <div id="phoneHow" style="display:none;margin:8px 2px 0 48px;font-size:12px;color:var(--muted)"></div>
     <div style="display:flex;gap:8px;margin:12px 2px 0"><button id="openSched">Scheduled jobs</button></div>
+    <details class="more" style="margin:14px 2px 0;display:block"><summary>Connect Noctera (or another app)</summary>
+      <p style="font-size:12.5px;color:var(--muted);margin:10px 0">Noctera can hand your team work: it drops a request in QoreBit's inbox folder, the team does it when it's free, and the answer is written to the outbox folder next to it. A plain .txt file works, or .json like <code>{"text": "add a dark mode", "project": "C:\\path", "from": "Noctera"}</code>.</p>
+      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><code class="topicbox" id="inboxPath" style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis"></code><button id="openInbox">Open the inbox folder</button></div>
+    </details>
     <details class="more" style="margin:14px 2px 0;display:block"><summary>More settings</summary>
       <div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap">
         <button id="editTeam">Edit the team file</button>
@@ -603,6 +611,8 @@
   <div style="color:var(--soft)" id="updText">Downloading the new version.</div>
 </div>
 <!-- A new project -->
+<div class="modal-bg" id="pub"><div class="modal" id="pubBody"></div></div>
+<div class="modal-bg" id="shareBg"><div class="modal wide" id="shareBody"></div></div>
 <div class="modal-bg" id="sched"><div class="modal wide" id="schedBody"></div></div>
 <div class="modal-bg" id="maker"><div class="modal wide" id="makerBody"></div></div>
 <div class="modal-bg" id="newProj"><div class="modal wide" id="newProjBody"></div></div>
@@ -1080,6 +1090,7 @@ function renderSetup() {
   if (document.activeElement !== $("projectInput") && !$("projectInput").value) $("projectInput").value = p || "";
   $("browse").style.display = state.windows ? "" : "none";
   $("autostartRow").style.display = state.autostart_supported ? "flex" : "none";
+  $("inboxPath").textContent = state.inbox || "";
   $("notifyDesk").checked = localStorage.getItem("deskNotify") === "1"; $("notifyPhone").checked = !!state.settings.notify_phone; renderPhoneHow();
   $("askFirst").checked = state.settings.ask_first !== false; $("safeMode").checked = !!state.settings.safe_mode;
   $("autostart").checked = state.settings.autostart !== false;
@@ -1408,6 +1419,8 @@ async function quick(what) {
   if (what === "new") return openNewProject();
   if (what === "explore") return openExplore();
   if (what === "schedule") return openSched();
+  if (what === "publish") return openPublish();
+  if (what === "share") return openShare();
   if (busy) return toast("The team is busy. Try again when they're done.");
   if (needsSetup()) return openSetup();
   let topic = "";
@@ -1888,6 +1901,66 @@ document.addEventListener("click", e => {
     ask({ title: `Sign out of ${esc(so.dataset.ghSignout)}?`, text: "QoreBit stops saving to GitHub with this account until you sign in again.", ok: "Sign out", danger: true })
       .then(async yes => { if (!yes) return; try { const r = await api("/api/github/signout", { user: so.dataset.ghSignout }); gh = r.github; renderGithub(); toast(r.message); } catch (err) { toast(err.message); } }); }
 }, true);
+
+// -- publish the website, share the project -----------------------------------------------------
+async function openPublish() {
+  if (!state.settings.project) return openSetup();
+  if (!gh) await refreshGithub();
+  if (!gh || !(gh.git && gh.gh && gh.signed_in)) { openGithub(); return toast("Publishing uses your free GitHub account. Connect it first (two quick steps)."); }
+  if (busy) return toast("Wait until the team is done, then publish.");
+  $("pubBody").innerHTML = `<div class="spinner"></div>`; $("pub").classList.add("open");
+  let r; try { r = await api("/api/publish", {}); } catch (e) { return renderPubError(e.message); }
+  const done = r.published && r.published.url, plan = r.plan;
+  $("pubBody").innerHTML = `<div class="eyebrow top">Publish</div>
+    <h1>Put it on the <em class="g">internet</em>.</h1>
+    ${done ? `<p>It's live at <a class="bigurl" data-open-url="${esc(r.published.url)}">${esc(r.published.url)}</a>Publish again to put the newest version up.</p>`
+      : `<p>Free, with GitHub Pages. Anyone with the link can see the website.</p>`}
+    <p style="font-size:12.5px;color:var(--muted)">Only the website's files go out (${plan.build ? "it's built first" : `${plan.files} file${plan.files === 1 ? "" : "s"}`}: pages, styles, scripts and pictures), into a public GitHub project called <b>${esc(plan.name)}</b>. Your code, settings and secrets stay private. Files that look like they hold a password stop the publish.</p>
+    <label class="switch" style="display:flex;margin:12px 0 0"><input type="checkbox" id="pubTeam" checked><span class="track"></span><span>Add a "Made by my team" page <small style="color:var(--muted)">· team.html, with everyone's faces</small></span></label>
+    <div class="foot"><button id="pubCancel">Cancel</button><button class="primary" id="pubGo">${done ? "Publish again" : "Publish"}</button></div>`;
+  $("pubCancel").onclick = () => $("pub").classList.remove("open");
+  $("pubGo").onclick = runPublish;
+}
+function renderPubError(msg) {
+  $("pubBody").innerHTML = `<div class="eyebrow top">Publish</div><h1>Not quite <em class="g">yet</em>.</h1>
+    <div class="oops"><div class="bubble">${esc(msg)}</div></div><div class="foot"><button class="primary" id="pubCancel">OK</button></div>`;
+  $("pubCancel").onclick = () => $("pub").classList.remove("open");
+}
+async function runPublish() {
+  const teamPage = $("pubTeam").checked;
+  try { await api("/api/publish", { action: "start", team_page: teamPage }); } catch (e) { return renderPubError(e.message); }
+  $("pubBody").innerHTML = `<div class="eyebrow top">Publish</div><h1>Publishing<em class="g">…</em></h1><div class="spinner"></div><div class="center-note" id="pubLog">Getting the website ready…</div>`;
+  for (let i = 0; i < 600; i++) {
+    await new Promise(r => setTimeout(r, 2000));
+    let g; try { g = (await api("/api/github/status", {})).github; } catch (e) { continue; }
+    const j = g.job; gh = g;
+    if (j.state === "running") { const last = (j.log || "").trim().split("\n").filter(Boolean).pop(); if (last && $("pubLog")) $("pubLog").textContent = last.slice(0, 160); continue; }
+    if (j.state === "failed") return renderPubError(j.message || "Publishing didn't work.");
+    state.published = { url: j.site || j.url };
+    $("pubBody").innerHTML = `<div class="eyebrow top">Publish</div><h1>It's <em class="g">live</em>.</h1>
+      <p>Your website is at <a class="bigurl" data-open-url="${esc(j.site || j.url)}">${esc(j.site || j.url)}</a>The very first time, GitHub can take a minute or two before it shows up.${teamPage ? ` The team page is at <b>team.html</b>.` : ""}</p>
+      <div class="foot"><button id="pubCopy">Copy the link</button><button class="primary" id="pubCancel">Done</button></div>`;
+    $("pubCancel").onclick = () => $("pub").classList.remove("open");
+    $("pubCopy").onclick = () => { navigator.clipboard.writeText(j.site || j.url).then(() => toast("Link copied.")).catch(() => toast(j.site || j.url)); };
+    loadStats(); return;
+  }
+}
+async function openShare(includeAsks = false) {
+  if (!state.settings.project) return openSetup();
+  let r; try { r = await api("/api/share", { include_requests: includeAsks }); } catch (e) { return toast(e.message); }
+  $("shareBody").innerHTML = `<div class="eyebrow top">Share</div>
+    <h1>Show it <em class="g">off</em>.</h1>
+    <p>A one-page showcase of this project and the team who built it. Save it as a file to send, or tick "Add a team page" when you publish the website.</p>
+    <iframe class="shareframe" sandbox="allow-scripts" src="${r.url}?t=${Date.now()}"></iframe>
+    <label class="switch" style="display:flex;margin:12px 0 0"><input type="checkbox" id="shAsks" ${includeAsks ? "checked" : ""}><span class="track"></span><span>Show what I asked for <small style="color:var(--muted)">· your last few requests</small></span></label>
+    <div class="foot"><button id="shClose">Close</button><button id="shOpen">Open in browser</button><button class="primary" id="shSave">Save as a file</button></div>`;
+  $("shareBg").classList.add("open");
+  $("shAsks").onchange = e => openShare(e.target.checked);
+  $("shClose").onclick = () => $("shareBg").classList.remove("open");
+  $("shOpen").onclick = () => window.open(location.origin + r.url, "_blank");
+  $("shSave").onclick = async () => { try { const s2 = await api("/api/share", { include_requests: $("shAsks").checked, save: true }); toast(`Saved to ${s2.saved}`); } catch (e) { toast(e.message); } };
+}
+$("openInbox").onclick = async () => { const r = await api("/api/inbox/open", {}); if (!state.windows) toast(r.path); };
 </script>
 </body>
 </html>
