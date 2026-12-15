@@ -18,10 +18,11 @@ from urllib.parse import parse_qs, urlparse
 from mixteam import config as cfg
 
 from . import apps, autostart
-from .github import GitHub
+from .github import GitHub, projects_dir
 from .chats import Chats, repo_of
 from .checkpoints import Checkpoints
 from .history import History
+from . import starters
 from .manager import Feed, Manager
 from .usage import Usage
 from .updater import Updater, run_installer_after_exit
@@ -136,6 +137,27 @@ class App:
             self._autosave(project, message)
         for m in self.history.new_milestones():
             self.feed.add("milestone", **m)
+
+    def new_project(self, body: dict) -> dict:
+        kind = str(body.get("template", "blank"))
+        if kind not in starters.TEMPLATES:
+            raise ValueError("Pick a kind of project.")
+        name = str(body.get("name", "")).strip() or starters.TEMPLATES[kind]["title"]
+        folder = starters.new_folder(projects_dir(), name)
+        self.set_project(str(folder))
+        prompt = starters.TEMPLATES[kind]["prompt"]
+        if prompt:
+            self.manager.send(prompt.format(name=name) + starters.DONE)
+        return {"project": str(folder), "projects": self.projects(), "started": bool(prompt)}
+
+    def action(self, body: dict) -> dict:
+        what = str(body.get("what", ""))
+        if what not in starters.ACTIONS:
+            raise ValueError("Unknown action.")
+        text = starters.ACTIONS[what].format(topic=str(body.get("topic", "")).strip()[:500] or "what we should do next",
+                                             repo=str(body.get("repo", "")).strip()[:200] or "this project")
+        self.manager.send(text)
+        return {"ok": True}
 
     def undo(self, body: dict) -> dict:
         if self.manager.busy:
@@ -274,7 +296,7 @@ class App:
         self.usage.refresh()
         return {"settings": self.settings, "efforts": EFFORTS, "busy": self.manager.busy,
                 "team": team, "apps": self.apps_cache, "usage": self.usage.snapshot(), "installs": self.installer.snapshot(),
-                "projects": self.projects(), "report": self.history.daily_report(), "windows": WINDOWS, "autostart_supported": autostart.supported(), "data_dir": str(self.home), "update": self.updater.snapshot()}
+                "projects": self.projects(), "report": self.history.daily_report(), "templates": {k: {"title": v["title"], "about": v["about"]} for k, v in starters.TEMPLATES.items()}, "windows": WINDOWS, "autostart_supported": autostart.supported(), "data_dir": str(self.home), "update": self.updater.snapshot()}
 
     # -- actions ------------------------------------------------------------------
     def set_project(self, path: str) -> dict:
@@ -419,6 +441,15 @@ class App:
         if path == "/api/manager/back":
             self.end_claude_break()
             return {"team": self.team()}
+        if path == "/api/project/new":
+            return self.new_project(body)
+        if path == "/api/action":
+            return self.action(body)
+        if path == "/api/attach":
+            return {"path": starters.save_attachment(self.settings.get("project", ""), str(body.get("data", "")))}
+        if path == "/api/github/explore":
+            self.github.explore(str(body.get("repo", "")))
+            return {"ok": True}
         if path == "/api/undo":
             return self.undo(body)
         if path == "/api/keep":

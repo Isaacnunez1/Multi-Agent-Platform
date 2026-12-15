@@ -339,6 +339,31 @@
   .miles div { border: 1px solid var(--line); border-radius: 3px; padding: 8px 10px; font-size: 12px; color: var(--muted); }
   .miles div b { display: block; font: 500 15px var(--serif); color: var(--soft); }
   .miles div.on { border-color: var(--gold); color: var(--soft); } .miles div.on b { color: var(--gold-light); }
+  /* quick actions, voice, pictures, new project, the tour */
+  .quick { max-width: 780px; margin: 0 auto 8px; display: flex; gap: 6px; flex-wrap: wrap; }
+  .quick button { font: 400 12px var(--sans); letter-spacing: 0; text-transform: none; padding: 6px 11px; border-color: var(--line); color: var(--soft); background: rgba(0,0,0,.25); }
+  .quick button b { color: var(--gold); font-weight: 500; margin-right: 4px; }
+  .composer .icon { width: 34px; height: 34px; padding: 0; display: flex; align-items: center; justify-content: center; border-color: transparent; color: var(--soft); flex: none; }
+  .composer .icon svg { width: 17px; height: 17px; }
+  .composer .icon.on { color: #0b0b0c; background: var(--gold); border-color: var(--gold); }
+  .composer .icon.rec { color: #fff; background: var(--rose); border-color: var(--rose); animation: pulse 1.4s infinite; }
+  .attached { max-width: 780px; margin: 0 auto 8px; display: flex; gap: 8px; flex-wrap: wrap; }
+  .attached div { position: relative; width: 64px; height: 64px; border: 1px solid var(--line-strong); border-radius: 3px; background-size: cover; background-position: center; }
+  .attached div button { position: absolute; top: -7px; right: -7px; width: 20px; height: 20px; padding: 0; border-radius: 50%; font-size: 11px; letter-spacing: 0; background: #0c0c0e; }
+  .composer.drop .box { border-color: var(--gold); background: rgba(200, 180, 138, .08); }
+  .tpls { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 12px 0 4px; }
+  .tpl { border: 1px solid var(--line); border-radius: 3px; padding: 12px; cursor: pointer; }
+  .tpl:hover { border-color: var(--gold); }
+  .tpl.on { border-color: var(--gold); background: rgba(200, 180, 138, .08); }
+  .tpl b { display: block; font: 500 17px var(--serif); color: var(--bright); margin-bottom: 3px; }
+  .tpl span { font-size: 11.5px; color: var(--muted); }
+  .modal input.wide { width: 100%; box-sizing: border-box; }
+  .tour-spot { position: fixed; z-index: 60; border: 1px solid var(--gold); border-radius: 4px; box-shadow: 0 0 0 9999px rgba(3, 3, 4, .78); pointer-events: none; transition: all .3s; }
+  .tour-card { position: fixed; z-index: 61; width: 320px; background: #0c0c0e; border: 1px solid var(--gold); border-radius: 4px; padding: 16px 18px; box-shadow: 0 20px 60px rgba(0,0,0,.6); transition: all .3s; }
+  .tour-card .t { font: 500 21px var(--serif); color: var(--bright); margin-bottom: 4px; }
+  .tour-card p { margin: 0 0 12px; font-size: 13px; color: var(--body); }
+  .tour-card .row { display: flex; align-items: center; gap: 8px; }
+  .tour-card .row span { margin-right: auto; font-size: 11px; color: var(--muted); }
 </style>
 </head>
 <body>
@@ -367,9 +392,21 @@
 
   <section class="center">
     <div class="chat" id="chat"></div>
-    <div class="composer">
+    <div class="composer" id="composer">
+      <div class="quick" id="quick">
+        <button data-quick="new"><b>+</b>New project</button>
+        <button data-quick="explain">Explain this project</button>
+        <button data-quick="bughunt">Bug hunt</button>
+        <button data-quick="meeting">Team meeting</button>
+        <button data-quick="explore">Explore a GitHub project</button>
+      </div>
+      <div class="attached" id="attached"></div>
       <div class="box">
         <textarea id="input" rows="1" placeholder="Tell Atlas what you'd like done…"></textarea>
+        <input type="file" id="picFile" accept="image/*" multiple style="display:none">
+        <button class="icon" id="picBtn" title="Add a picture (or paste or drop one here)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M20 11.5 12 19.5a5 5 0 0 1-7-7l8-8a3.3 3.3 0 0 1 4.7 4.7l-8 8a1.7 1.7 0 0 1-2.4-2.4l7.3-7.3"/></svg></button>
+        <button class="icon" id="micBtn" title="Speak instead of typing"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
+        <button class="icon" id="speakBtn" title="Read Atlas's answers out loud"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M16 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11"/></svg></button>
         <button class="primary" id="send">Send</button>
       </div>
       <div class="hint" id="hint">Press Enter to send · Shift+Enter for a new line</div>
@@ -488,6 +525,8 @@
   <div class="bar"><div id="updBar"></div></div>
   <div style="color:var(--soft)" id="updText">Downloading the new version.</div>
 </div>
+<!-- A new project -->
+<div class="modal-bg" id="newProj"><div class="modal wide" id="newProjBody"></div></div>
 <div class="toast" id="toast"></div>
 
 <script>
@@ -496,7 +535,7 @@ const $ = (id) => document.getElementById(id);
 const FOCUS = { low: "Quick", medium: "Balanced", high: "Thorough", xhigh: "Deep", max: "Deepest" };
 const ROMAN = ["i", "ii", "iii", "iv", "v", "vi", "vii", "viii"];
 let state = null, since = 0, busy = false, people = {}, boss = { nickname: "Atlas", title: "Manager", look: {} }, atlas = boss, nova = boss;
-let stats = {}, miles = [], lastChange = "";
+let stats = {}, miles = [], lastChange = "", booted = false;
 async function loadStats() { try { const r = await api("/api/stats", {}); stats = r.stats || {}; miles = r.milestones || []; renderTeam(); } catch (e) {} }
 function statsBlock(name) {
   const st = stats[name];
@@ -762,7 +801,11 @@ function renderThinking() {
 
 function handle(ev) {
   switch (ev.type) {
-    case "you": add(`<div class="row you"><div class="bubble">${esc(ev.text)}</div></div>`, true); break;
+    case "you": {
+      const picsIn = (String(ev.text).match(/\[Attached picture: ([^ \]]+)/g) || []).length;
+      const shown = String(ev.text).replace(/\n*\[Attached picture:[^\]]*\]/g, "").trim();
+      add(`<div class="row you"><div class="bubble">${esc(shown)}${picsIn ? `<div style="font-size:11px;color:var(--muted);margin-top:4px">+ ${picsIn} picture${picsIn > 1 ? "s" : ""}</div>` : ""}</div></div>`, true); break;
+    }
     case "handover":
       add(`<div class="event">${avatar(nova, "happy", "m")}<div><div class="t1">${esc(ev.nickname)} is running the team for now</div>
         <div class="t2">${esc(ev.boss)} used up your Claude plan${ev.until ? ` until ${esc(whenText(ev.until))}` : ""}, so ${esc(ev.nickname)} (ChatGPT) took over and picked up right where ${esc(ev.boss)} left off. ${esc(ev.boss)} and the Claude employees are on a break until then.</div></div></div>`);
@@ -770,6 +813,7 @@ function handle(ev) {
       break;
     case "manager": {
       const who = ev.backup ? nova : atlas;
+      if (!ev.restored && booted) speak(ev.text);
       add(`<div class="row">${avatar(who, "idle", "s")}<div class="content"><div class="who">${esc(who.nickname)}</div>
         <div class="bubble body">${md(ev.text)}</div></div></div>`); break; }
     case "tool": {
@@ -1132,17 +1176,142 @@ function lastUpdate() {
 }
 
 // A question in QoreBit's own style. Resolves true (ok), false (the other button) or null (closed).
-function ask({ title, text = "", html = "", ok = "OK", cancel = "Cancel", danger = false }) {
+function ask({ title, text = "", html = "", ok = "OK", cancel = "Cancel", danger = false, input = null, value = "" }) {
   return new Promise(resolve => {
     $("askBody").innerHTML = `<h1 style="font-size:30px">${title}</h1>${text ? `<p>${esc(text)}</p>` : ""}${html}
+      ${input !== null ? `<input type="text" class="wide" id="askInput" placeholder="${esc(input)}" value="${esc(value)}">` : ""}
       <div class="foot">${cancel ? `<button id="askNo">${esc(cancel)}</button>` : ""}<button class="${danger ? "danger" : "primary"}" id="askYes">${esc(ok)}</button></div>`;
-    const bg = $("ask"), done = v => { bg.classList.remove("open"); bg.onclick = null; resolve(v); };
+    const bg = $("ask"), done = v => { const box = $("askInput"); if (v === true && box) v = box.value.trim() || null; bg.classList.remove("open"); bg.onclick = null; resolve(v); };
     bg.classList.add("open");
+    if ($("askInput")) { setTimeout(() => $("askInput").focus(), 50); $("askInput").onkeydown = e => { if (e.key === "Enter") done(true); }; }
     $("askYes").onclick = () => done(true);
     if (cancel) $("askNo").onclick = () => done(false);
     bg.onclick = e => { if (e.target === bg) done(null); };
-    $("askYes").focus();
+    if (!$("askInput")) $("askYes").focus();
   });
+}
+
+// -- new projects, quick actions ------------------------------------------------------
+let tplPick = "website";
+function openNewProject() {
+  const t = state.templates || {};
+  $("newProjBody").innerHTML = `<div class="eyebrow top">New project</div>
+    <h1>What shall we <em class="g">make</em>?</h1>
+    <p>Pick a starting point and give it a name. ${esc(atlas.nickname)} sets it up and the team starts building straight away. It goes in Documents\\QoreBit Projects.</p>
+    <input type="text" class="wide" id="npName" placeholder="Name, like My portfolio">
+    <div class="tpls">${Object.entries(t).map(([k, v]) => `<div class="tpl ${k === tplPick ? "on" : ""}" data-tpl="${k}"><b>${esc(v.title)}</b><span>${esc(v.about)}</span></div>`).join("")}</div>
+    <div class="foot"><button id="npCancel">Cancel</button><button class="primary" id="npGo">Start building</button></div>`;
+  $("newProj").classList.add("open"); setTimeout(() => $("npName").focus(), 50);
+  $("npCancel").onclick = () => $("newProj").classList.remove("open");
+  $("newProjBody").querySelectorAll("[data-tpl]").forEach(el => el.onclick = () => {
+    tplPick = el.dataset.tpl; $("newProjBody").querySelectorAll(".tpl").forEach(x => x.classList.toggle("on", x === el)); });
+  $("npGo").onclick = async () => {
+    if (busy) return toast("Wait until the team is done, then start a new project.");
+    $("npGo").disabled = true;
+    try {
+      const r = await api("/api/project/new", { name: $("npName").value, template: tplPick });
+      $("newProj").classList.remove("open"); state = await api("/api/state"); renderAll();
+      if (r.started) setBusy(true);
+      toast(r.started ? `${atlas.nickname} is setting up your new project.` : "Your new project is ready. Tell Atlas what to make.");
+    } catch (e) { toast(e.message); } finally { const b = $("npGo"); if (b) b.disabled = false; }
+  };
+}
+async function waitForClone() {
+  for (let i = 0; i < 400; i++) {
+    await new Promise(r => setTimeout(r, 1500));
+    const j = (await api("/api/github/status", {})).github.job;
+    if (j.state === "running") continue;
+    if (j.state === "done" && j.path) return j;
+    throw new Error(j.message || "Couldn't get that project.");
+  }
+  throw new Error("That took too long.");
+}
+async function openExplore() {
+  const link = await ask({ title: `Explore a <em class="g">GitHub</em> project`, text: "Paste the link of any public project on GitHub (or one of yours). The team reads it and explains what it does, how it works and whether it looks safe. Nothing in it is run or changed.", input: "https://github.com/owner/project", ok: "Explore" });
+  if (!link) return;
+  if (busy) return toast("Wait until the team is done, then try again.");
+  try {
+    await api("/api/github/explore", { repo: link }); toast("Getting the project…");
+    const j = await waitForClone(); await useProject(j.path);
+    await api("/api/action", { what: "explore", repo: j.explore || link }); setBusy(true);
+  } catch (e) { toast(e.message); }
+}
+async function quick(what) {
+  if (what === "new") return openNewProject();
+  if (what === "explore") return openExplore();
+  if (busy) return toast("The team is busy. Try again when they're done.");
+  if (needsSetup()) return openSetup();
+  let topic = "";
+  if (what === "meeting") {
+    topic = await ask({ value: $("input").value.trim(), title: "What's the meeting about?", text: `${atlas.nickname} gathers a few teammates with different positions, hears what each one thinks and recommends what to do. Nothing gets changed.`, input: "Like: should we add accounts, or keep it simple?", ok: "Start the meeting" });
+    if (!topic) return;
+    $("input").value = ""; autosize();
+  }
+  try { await api("/api/action", { what, topic }); setBusy(true); } catch (e) { toast(e.message); }
+}
+
+// -- pictures: paste, drop or pick ---------------------------------------------------------
+let pics = [];
+function renderPics() {
+  $("attached").innerHTML = pics.map((p, i) => `<div style="background-image:url(${p.data})" title="${esc(p.path)}"><button data-unpic="${i}">×</button></div>`).join("");
+}
+async function addPic(file) {
+  if (!file || !file.type.startsWith("image/")) return;
+  if (!state.settings.project) return toast("Pick a project first.");
+  const data = await new Promise(r => { const fr = new FileReader(); fr.onload = () => r(fr.result); fr.readAsDataURL(file); });
+  try { const r = await api("/api/attach", { data }); pics.push({ path: r.path, data }); renderPics(); toast("Picture added. Say what you'd like, like “make it look like this”."); }
+  catch (e) { toast(e.message); }
+}
+
+// -- voice: speak to Atlas, hear the answers ------------------------------------------------
+let listening = null, speakOn = localStorage.getItem("speak") === "1";
+function toggleMic() {
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SR) return toast("Speaking isn't available in this window.");
+  if (listening) { listening.stop(); return; }
+  const rec = new SR(), start = $("input").value ? $("input").value + " " : "";
+  rec.lang = navigator.language || "en-US"; rec.interimResults = true; rec.continuous = true;
+  rec.onresult = e => { let t = ""; for (const r of e.results) t += r[0].transcript; $("input").value = start + t; autosize(); };
+  rec.onerror = e => { if (e.error === "not-allowed") toast("Allow the microphone for QoreBit, then try again."); else if (e.error !== "aborted" && e.error !== "no-speech") toast("Couldn't hear you: " + e.error); };
+  rec.onend = () => { listening = null; $("micBtn").classList.remove("rec"); };
+  rec.start(); listening = rec; $("micBtn").classList.add("rec"); toast("Listening… press the microphone again when you're done.");
+}
+function speak(text) {
+  if (!speakOn || !window.speechSynthesis) return;
+  const plain = String(text).replace(/```[\s\S]*?```/g, " ").replace(/[*_#>`]/g, "").replace(/\s+/g, " ").trim().slice(0, 700);
+  const u = new SpeechSynthesisUtterance(plain), voices = speechSynthesis.getVoices();
+  u.voice = voices.find(v => /natural/i.test(v.name) && v.lang.startsWith((navigator.language || "en").slice(0, 2))) || voices.find(v => v.lang.startsWith("en")) || null;
+  u.rate = 1.03; speechSynthesis.cancel(); speechSynthesis.speak(u);
+}
+
+// -- the guided tour ------------------------------------------------------------------------
+const TOUR = [
+  ["#boss", "Meet your manager", () => `This is ${boss.nickname}. You only ever talk to ${boss.nickname}, who plans the work and hands it to the team.`],
+  ["#members", "Your team", () => "Everyone who works for you. Click anyone to see their personality, stats and level, give them a break or let them go."],
+  ["#composer", "Tell the team what you want", () => "Type, speak (the microphone) or paste a picture. The buttons above are shortcuts: start a new project, hunt for bugs, hold a team meeting."],
+  ["#projectChip", "Your projects", () => "Switch projects here, like switching repositories. Each one keeps its own chat."],
+  ["#stage", "Watch them work", () => "See who's working right now. Finished jobs appear below."],
+  ["#plans", "Plan usage", () => "How much of your Claude and ChatGPT plans you've used, and when they reset."],
+  ["#hireBtn", "Grow the team", () => "Hire more AIs, like Gemini or Grok. Each one joins with its own people."],
+  ["#setupBtn", "Settings", () => "Updates, Safe mode, starting with Windows and more."],
+];
+function tour(i = 0) {
+  document.querySelectorAll(".tour-spot,.tour-card").forEach(x => x.remove());
+  if (i >= TOUR.length) { localStorage.setItem("tourDone", "1"); return; }
+  const [sel, title, text] = TOUR[i], el = document.querySelector(sel);
+  if (!el || !el.getBoundingClientRect().width) return tour(i + 1);
+  const r = el.getBoundingClientRect(), pad = 6;
+  const spot = document.createElement("div"); spot.className = "tour-spot";
+  Object.assign(spot.style, { left: r.left - pad + "px", top: r.top - pad + "px", width: r.width + 2 * pad + "px", height: r.height + 2 * pad + "px" });
+  const card = document.createElement("div"); card.className = "tour-card";
+  card.innerHTML = `<div class="t">${esc(title)}</div><p>${esc(text())}</p><div class="row"><span>${i + 1} of ${TOUR.length}</span><button id="tourSkip">Skip</button><button class="primary" id="tourNext">${i === TOUR.length - 1 ? "Done" : "Next"}</button></div>`;
+  document.body.append(spot, card);
+  const below = r.bottom + 330 < innerHeight, right = r.left + 340 < innerWidth;
+  card.style.top = Math.max(12, below ? r.bottom + 14 : r.top - card.offsetHeight - 14) + "px";
+  card.style.left = Math.max(12, right ? r.left : r.right - 320) + "px";
+  if (r.height > innerHeight * 0.5) { card.style.top = (r.top + 40) + "px"; card.style.left = (right ? r.right + 16 : r.left - 336) + "px"; }
+  $("tourNext").onclick = () => tour(i + 1);
+  $("tourSkip").onclick = () => tour(TOUR.length);
 }
 
 // -- How it works --------------------------------------------------------------
@@ -1160,10 +1329,11 @@ function openHow() {
     <h1>A team of AIs, <em class="g">working for you</em>.</h1>
     <p>Tell ${esc(n)} what you want, in plain words. ${esc(n)} and the team take it from there.</p>
     <div class="how-grid">${steps.map(([i, t, d]) => `<div class="step"><div class="head"><div class="num">${i}</div><div class="title">${esc(t)}</div></div><div class="desc">${esc(d)}</div></div>`).join("")}</div>
-    <div class="foot"><button id="howHire">Meet the team</button><button class="primary" id="howClose">Got it</button></div>`;
+    <div class="foot"><button id="howTour">Take the tour</button><button id="howHire">Meet the team</button><button class="primary" id="howClose">Got it</button></div>`;
   $("how").classList.add("open");
   $("howClose").onclick = () => $("how").classList.remove("open");
   $("howHire").onclick = () => { $("how").classList.remove("open"); openHire(); };
+  $("howTour").onclick = () => { $("how").classList.remove("open"); tour(0); };
 }
 
 // -- switching projects (like switching repositories) ----------------------------
@@ -1176,6 +1346,8 @@ function renderPmenu() {
   $("pmenu").innerHTML = `<div class="eyebrow">Your projects</div>
     ${list.length ? list.map(item).join("") : `<div class="item" style="cursor:default"><div class="tx"><div class="p">No projects yet.</div></div></div>`}
     <div class="sep"></div>
+    <div class="item act" data-pm="new"><div class="ic">+</div><div class="tx"><div class="n">Start a new project</div></div></div>
+    <div class="item act" data-pm="explore"><div class="ic">+</div><div class="tx"><div class="n">Explore anyone's GitHub project</div></div></div>
     <div class="item act" data-pm="github"><div class="ic">+</div><div class="tx"><div class="n">Open one of your GitHub projects</div></div></div>
     <div class="item act" data-pm="folder"><div class="ic">+</div><div class="tx"><div class="n">Open a folder on this PC</div></div></div>`;
 }
@@ -1210,9 +1382,10 @@ window.addEventListener("focus", () => {
 // -- actions --------------------------------------------------------------------
 async function send() {
   if (busy) { await api("/api/stop", {}); return; }
-  const text = $("input").value.trim(); if (!text) return;
+  let text = $("input").value.trim(); if (!text && !pics.length) return;
+  if (pics.length) text = (text || "Have a look at this picture.") + "\n\n" + pics.map(p => `[Attached picture: ${p.path} (open it with your Read tool to see it; pass the path on to whoever needs it)]`).join("\n");
   if (needsSetup()) { openSetup(); toast(!state.settings.project ? "First, pick a folder for the team to work in." : "Claude needs to be installed and signed in first."); return; }
-  try { await api("/api/chat", { text }); $("input").value = ""; autosize(); setBusy(true); } catch (e) { toast(e.message); }
+  try { await api("/api/chat", { text }); $("input").value = ""; pics = []; renderPics(); autosize(); setBusy(true); } catch (e) { toast(e.message); }
 }
 function autosize() { const t = $("input"); t.style.height = "auto"; t.style.height = Math.min(t.scrollHeight, 200) + "px"; }
 async function useProject(path) {
@@ -1256,7 +1429,9 @@ document.addEventListener("click", async (e) => {
   const pm = e.target.closest("[data-pm]");
   if (pm) {
     togglePmenu(false);
-    if (pm.dataset.pm === "github") openRepos();
+    if (pm.dataset.pm === "new") openNewProject();
+    else if (pm.dataset.pm === "explore") openExplore();
+    else if (pm.dataset.pm === "github") openRepos();
     else { const r = await api("/api/browse", {}); if (r.path) useProject(r.path); }
     return;
   }
@@ -1331,6 +1506,18 @@ $("projectInput").addEventListener("keydown", e => { if (e.key === "Enter") { re
 $("browse").onclick = async () => { const r = await api("/api/browse", {}); if (r.path) { $("projectInput").value = r.path; renderSetup.changing = false; useProject(r.path); } };
 $("newChat").onclick = async () => { if (busy && !(await ask({ title: "Start a new chat?", text: "The team is still working. Starting a new chat stops them.", ok: "Stop and start fresh" }))) return; await api("/api/new", {}); };
 $("howBtn").onclick = openHow;
+$("quick").onclick = e => { const b = e.target.closest("[data-quick]"); if (b) quick(b.dataset.quick); };
+$("picBtn").onclick = () => $("picFile").click();
+$("picFile").onchange = e => { [...e.target.files].forEach(addPic); e.target.value = ""; };
+$("attached").onclick = e => { const b = e.target.closest("[data-unpic]"); if (b) { pics.splice(+b.dataset.unpic, 1); renderPics(); } };
+$("input").addEventListener("paste", e => { const files = [...(e.clipboardData || {}).files || []].filter(f => f.type.startsWith("image/")); if (files.length) { e.preventDefault(); files.forEach(addPic); } });
+$("composer").addEventListener("dragover", e => { e.preventDefault(); $("composer").classList.add("drop"); });
+$("composer").addEventListener("dragleave", () => $("composer").classList.remove("drop"));
+$("composer").addEventListener("drop", e => { e.preventDefault(); $("composer").classList.remove("drop"); [...e.dataTransfer.files].forEach(addPic); });
+$("micBtn").onclick = toggleMic;
+$("speakBtn").classList.toggle("on", speakOn);
+$("speakBtn").onclick = () => { speakOn = !speakOn; localStorage.setItem("speak", speakOn ? "1" : "0"); $("speakBtn").classList.toggle("on", speakOn);
+  if (!speakOn && window.speechSynthesis) speechSynthesis.cancel(); toast(speakOn ? `${boss.nickname} will read answers out loud.` : "Reading out loud is off."); };
 $("effort").onchange = async () => { const r = await api("/api/settings", { effort: $("effort").value }); state.settings = r.settings;
   toast(`${boss.nickname}'s focus: ${FOCUS[r.settings.effort]}.${["xhigh", "max"].includes(r.settings.effort) ? " Deeper thinking uses more of your Claude plan." : ""}`); };
 $("editTeam").onclick = async () => { const r = await api("/api/open", { what: "team" }); toast(r.opened ? "After saving the team file, press Check again." : "Team file: " + r.path); };
@@ -1363,7 +1550,9 @@ setInterval(() => api("/api/ping", {}).catch(() => {}), 20000);
   catch (e) { $("chat").innerHTML = `<div class="oops"><div class="bubble">QoreBit couldn't start properly (${esc(e.message)}). Close this window and open QoreBit again.</div></div>`; return; }
   renderAll(); welcome(); setBusy(state.busy); loadStats();
   if (needsSetup()) openSetup();
+  else if (!localStorage.getItem("tourDone")) setTimeout(() => tour(0), 900);
   lastUpdate();
+  setTimeout(() => { booted = true; }, 3000);
   refreshGithub();
   poll();
 })();

@@ -13,6 +13,7 @@ from pathlib import Path
 from .apps import run
 
 EXCLUDE = """.git/
+.qorebit/
 node_modules/
 .venv/
 venv/

@@ -194,6 +194,31 @@ class GitHub:
             self._step(_gh("repo", "clone", repo, str(target), timeout=900), "Downloading the project")
         return {"path": str(target), "url": f"https://github.com/{repo}", "message": f"{repo.split('/')[1]} is ready."}
 
+    def explore(self, text: str) -> None:
+        """Gets any GitHub project (yours or anyone's public one) to look at."""
+        text = (text or "").strip().split("?")[0].split("#")[0]
+        if "github.com" in text:
+            text = "/".join(re.split(r"github\.com[/:]", text, maxsplit=1)[1].split("/")[:2])
+        m = re.fullmatch(r"([A-Za-z0-9_.-]+)/([A-Za-z0-9_.-]+?)(?:\.git)?/?", text)
+        if not m:
+            raise ValueError("Paste a GitHub link, like https://github.com/owner/project.")
+        repo = f"{m.group(1)}/{m.group(2)}"
+        if not shutil.which("git"):
+            raise ValueError("Git isn't installed yet. Open Save to GitHub and press Get the tools.")
+        self._start("clone", self._explore, repo)
+
+    def _explore(self, repo: str) -> dict:
+        target = projects_dir() / "Explore" / repo.replace("/", "-")
+        if (target / ".git").exists():
+            _git(target, "pull", "--ff-only", timeout=600)
+        else:
+            target.parent.mkdir(parents=True, exist_ok=True)
+            signed_in = shutil.which("gh") and _gh("auth", "status", timeout=30).returncode == 0
+            out = _gh("repo", "clone", repo, str(target), "--", "--depth", "50", timeout=900) if signed_in else \
+                run([shutil.which("git") or "git", "clone", "--depth", "50", f"https://github.com/{repo}.git", str(target)], timeout=900)
+            self._step(out, "Downloading the project")
+        return {"path": str(target), "url": f"https://github.com/{repo}", "message": f"{repo} is ready to explore.", "explore": repo}
+
     def connect(self, project: str, name: str, private: bool = True) -> None:
         folder = Path(project or "")
         if not folder.is_dir():

@@ -240,3 +240,36 @@ def test_stats_levels_milestones_and_report(tmp_path):
     report = h.daily_report()
     assert report and report["tasks"] == 1 and report["by_person"] == {"Sonnet": 4}
     assert h.daily_report() is None                 # once a day
+
+
+def test_templates_actions_and_attachments(tmp_path):
+    import base64
+    from desktop import starters
+    for key, t in starters.TEMPLATES.items():
+        assert t["title"] and ("{name}" in t["prompt"] or key == "blank")
+    a = starters.new_folder(tmp_path, "My: Site!")
+    (a / "x").write_text("1")
+    b = starters.new_folder(tmp_path, "My: Site!")
+    assert a.name == "My Site" and b.name == "My Site 2"
+    (tmp_path / "p" / ".git" / "info").mkdir(parents=True)
+    png = "data:image/png;base64," + base64.b64encode(b"\x89PNG\r\n\x1a\nfake").decode()
+    rel = starters.save_attachment(str(tmp_path / "p"), png)
+    assert (tmp_path / "p" / rel).read_bytes().startswith(b"\x89PNG") and rel.startswith(".qorebit/attachments/")
+    assert ".qorebit/" in (tmp_path / "p" / ".git" / "info" / "exclude").read_text()
+    with pytest.raises(ValueError):
+        starters.save_attachment(str(tmp_path / "p"), "data:text/html;base64,PGI+")
+    assert "{topic}" in starters.ACTIONS["meeting"] and "{repo}" in starters.ACTIONS["explore"]
+
+
+def test_explore_understands_github_links(monkeypatch):
+    from desktop import github
+    calls = []
+    g = github.GitHub()
+    monkeypatch.setattr(g, "_start", lambda what, fn, repo: calls.append(repo))
+    monkeypatch.setattr(github.shutil, "which", lambda x: "/usr/bin/git")
+    for link in ("https://github.com/anthropics/claude-code", "https://github.com/a/b.git", "a/b",
+                 "https://github.com/a/b/tree/main/src", "github.com/a/b?tab=readme#top"):
+        g.explore(link)
+    assert calls == ["anthropics/claude-code", "a/b", "a/b", "a/b", "a/b"]
+    with pytest.raises(ValueError):
+        g.explore("hello there")
