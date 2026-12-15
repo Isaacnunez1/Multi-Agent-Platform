@@ -654,6 +654,7 @@ def test_meetings_are_rooms_of_their_own(tmp_path):
     assert "## The discussion" in text and "Pip's view number" in text
     ui = (Path(__file__).parent.parent / "desktop" / "ui" / "index.html").read_text(encoding="utf-8")
     assert "function emptyRoom" in ui and "function renderReport" in ui and "concludeWalkOut" in ui and "Meeting reports" in ui
+    assert 'id="oroom"' in ui and "function syncRoom" in ui and "function walk(" in ui and "In the meeting room" in ui
 
 
 def test_pinned_chats_and_folders(tmp_path):

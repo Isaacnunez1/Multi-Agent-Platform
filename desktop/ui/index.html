@@ -196,7 +196,30 @@
   .office .window::after { content: ""; position: absolute; left: 50%; top: 0; bottom: 0; width: 1px; background: var(--line-strong); }
   .office .plant { font-size: 26px; filter: grayscale(.3); }
   .floor { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 26px 18px; max-width: 820px; margin: 0 auto; }
-  .boss-row { display: flex; justify-content: center; margin: 0 auto 30px; }
+  .boss-row { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 18px; max-width: 820px; margin: 0 auto 30px; }
+  .oroom { justify-self: end; position: relative; width: 250px; height: 170px; border: 1px solid rgba(200,180,138,.28); border-radius: 6px; cursor: pointer;
+    background: linear-gradient(135deg, rgba(200,180,138,.06), rgba(255,255,255,.01) 45%, rgba(200,180,138,.04)); box-shadow: inset 0 0 0 4px rgba(10,10,12,.6); }
+  .oroom::before { content: ""; position: absolute; inset: 0; border-radius: 6px; pointer-events: none;
+    background: repeating-linear-gradient(115deg, transparent 0 34px, rgba(255,255,255,.025) 34px 38px); }
+  .oroom .lbl { position: absolute; left: 10px; top: 7px; font-size: 10px; letter-spacing: .14em; text-transform: uppercase; color: var(--muted); }
+  .oroom .lbl.on { color: var(--amber); } .oroom .lbl.on::before { content: "● "; animation: livepulse 1.2s infinite; }
+  .oroom .door { position: absolute; left: -1px; bottom: 22px; width: 3px; height: 34px; background: #0c0c0d; }
+  .oroom .otable { position: absolute; left: 50%; top: 60%; width: 120px; height: 58px; transform: translate(-50%, -50%); border-radius: 50%;
+    border: 1.5px solid var(--gold); background: radial-gradient(ellipse at 50% 40%, #1d1911, #0e0d0b); box-shadow: 0 8px 18px rgba(0,0,0,.45); }
+  .oroom.busy .otable { box-shadow: 0 8px 18px rgba(0,0,0,.45), 0 0 26px rgba(212,175,90,.25); }
+  .oroom .oslot { position: absolute; width: 38px; height: 38px; transform: translate(-50%, -50%); }
+  .oroom .oslot:empty { border: 1px solid rgba(200,180,138,.2); border-radius: 50%; width: 16px; height: 12px; border-radius: 6px 6px 3px 3px; }
+  .oroom .oslot .avatar.m { width: 38px; height: 38px; animation: popin .4s ease; }
+  .oroom .oslot.talk .avatar { animation: glowring 1.6s ease-in-out infinite; }
+  .desk.away .who2 { opacity: 0; transition: opacity .2s; }
+  .desk.away .say { border-style: dashed; color: var(--muted); }
+  .walker { position: fixed; z-index: 55; pointer-events: none; transition: transform 1.9s cubic-bezier(.45,.05,.4,1); }
+  .walker .avatar { animation: step .34s ease-in-out infinite; box-shadow: 0 10px 18px rgba(0,0,0,.5); border-radius: 50%; }
+  .walker .shadow { position: absolute; left: 50%; bottom: -6px; width: 34px; height: 7px; transform: translateX(-50%); border-radius: 50%; background: rgba(0,0,0,.45); filter: blur(2px); }
+  @keyframes step { 0%, 100% { transform: translateY(0) rotate(-5deg); } 50% { transform: translateY(-5px) rotate(5deg); } }
+  .office .ofloor { container-type: inline-size; }
+  @container (max-width: 760px) { .boss-row { grid-template-columns: auto auto; justify-content: center; } .boss-row > div:first-child { display: none; } .oroom { width: 210px; justify-self: start; } }
+  @container (max-width: 470px) { .boss-row { grid-template-columns: 1fr; justify-items: center; } .oroom { justify-self: center; } }
   .desk { position: relative; text-align: center; cursor: pointer; padding-top: 30px; }
   .desk .who2 { display: flex; justify-content: center; position: relative; z-index: 1; transition: transform .8s ease; }
   .desk .avatar.l { width: 84px; height: 84px; }
@@ -1469,6 +1492,7 @@ function deskState(p, name, isBoss) {
     if (bossSay && Date.now() < bossSay.until) { cls = "working talking"; say = bossSay.text; }
     else if (busy) { cls = "working"; say = running().length ? `Managing ${running().length === 1 ? "the work" : running().length + " jobs"}` : "Thinking it through"; dots = !running().length; }
   }
+  if (inRoom(name)) return { cls: "away", say: "In the meeting room", dots: false, mood: "idle" };
   else if (p.on_break) { cls = "break"; say = "On a break"; }
   else if (j) { cls = "working"; say = statusLine(j, p).replace(p.nickname + " ", "").replace(/…$/, ""); dots = true; }
   else if (recent) { cls = "reporting"; say = recent.state === "done" ? `Done! Telling ${boss.nickname}` : "Ran into a problem"; }
@@ -1502,17 +1526,74 @@ function renderOffice() {
     floor.dataset.sig = sig;
     floor.innerHTML = `<div class="wall"><div class="window"></div><span id="wallText"></span><div class="window"></div></div>
       <div id="meetBanner"></div>
-      <div class="boss-row">${deskShell(boss, "manager", true, 0)}</div>
+      <div class="boss-row"><div></div>${deskShell(boss, "manager", true, 0)}<div class="oroom" id="oroom" data-go-view="meeting" title="The meeting room"></div></div>
       <div class="floor">${team.map((e, i) => deskShell(e, e.name, false, i + 1)).join("")}</div>`;
   }
   const n = running().length;
   $("wallText").textContent = n ? `${n} at work` : busy ? `${boss.nickname} is thinking` : "A quiet moment in the office";
-  $("meetBanner").innerHTML = meeting && meetBusy ? `<div class="meetbanner" data-go-view="meeting"><span class="live"></span>A team meeting is going on: <b>${esc(meeting.data.topic)}</b><span style="margin-left:auto;color:var(--gold-light)">Join →</span></div>` : "";
+  $("meetBanner").innerHTML = meeting && meetBusy && !meeting.leaving ? `<div class="meetbanner" data-go-view="meeting"><span class="live"></span>A team meeting is going on: <b>${esc(meeting.data.topic)}</b><span style="margin-left:auto;color:var(--gold-light)">Join →</span></div>` : "";
+  syncRoom();
   updateDesk(deskEl("manager"), boss, "manager", true);
   for (const e of team) { const el = deskEl(e.name); if (el) updateDesk(el, e, e.name, false); }
   $("oliveState").innerHTML = busy ? `<span style="color:var(--amber)">● live</span>` : "";
 }
 setInterval(() => { if (view === "office" && state) renderOffice(); }, 1000);
+// -- the meeting room in the office: people walk there from their desks and back --------------
+let roomShown = [], roomWalking = new Set(), roomSig = "", roomChanged = 0;
+function roomTarget() {      // who should be in the meeting room right now
+  if (!meeting || meeting.leaving || !["open", "concluding"].includes(meeting.data.status)) return [];
+  if (!meetBusy && Date.now() - (meeting.lastAct || 0) > 15 * 60000) return [];   // a meeting left open for later
+  const team = new Set((state.team.employees || []).map(e => e.name));
+  return ["manager", ...Object.keys(meeting.seats).filter(n => team.has(n))];
+}
+function noteRoom() { const sig = roomTarget().join("|"); if (sig !== roomSig) { roomSig = sig; roomChanged = Date.now(); } }
+function inRoom(name) { return roomShown.includes(name) || roomWalking.has(name) || roomTarget().includes(name); }
+function roomSlot(i, n) {
+  const a = (-90 + 360 * i / Math.max(n, 1)) * Math.PI / 180;
+  return { x: 50 + 38 * Math.cos(a), y: 60 + 29 * Math.sin(a) };
+}
+function drawRoom() {
+  const room = $("oroom"); if (!room) return;
+  const target = roomTarget(), all = [...new Set([...target, ...roomShown])];
+  const talk = meeting ? Object.entries(meeting.seats).filter(([, s]) => s.state === "said" && Date.now() - s.changed < 9000).map(([k]) => k) : [];
+  const sig = all.join("|") + "/" + roomShown.join("|") + "/" + talk.join("|") + "/" + meetBusy;
+  if (room.dataset.sig === sig) return; room.dataset.sig = sig;
+  room.className = "oroom" + (target.length && meetBusy ? " busy" : "");
+  room.innerHTML = `<span class="lbl ${target.length ? "on" : ""}">${target.length ? (meetBusy ? "Meeting in session" : "Meeting open") : "Meeting room"}</span><span class="door"></span><div class="otable"></div>` +
+    all.map((n, i) => { const c = roomSlot(i, all.length);
+      return `<div class="oslot ${talk.includes(n) ? "talk" : ""}" data-slot="${esc(n)}" style="left:${c.x}%;top:${c.y}%">${roomShown.includes(n) ? avatar(n === "manager" ? boss : person(n), "idle", "m") : ""}</div>`; }).join("");
+}
+function walk(p, from, to, done, s0 = 1.5, s1 = .86) {
+  const a = from && from.getBoundingClientRect(), b = to && to.getBoundingClientRect();
+  if (!a || !b || !a.width || !b.width) return done();
+  const w = document.createElement("div"); w.className = "walker"; w.innerHTML = `<div class="shadow"></div>${avatar(p, "happy", "m")}`;
+  const x0 = a.left + a.width / 2 - 22, y0 = a.top + a.height / 2 - 22, x1 = b.left + b.width / 2 - 22, y1 = b.top + b.height / 2 - 22;
+  Object.assign(w.style, { left: "0px", top: "0px", transform: `translate(${x0}px, ${y0}px) scale(${s0})` });
+  document.body.appendChild(w);
+  requestAnimationFrame(() => requestAnimationFrame(() => { w.style.transform = `translate(${x1}px, ${y1}px) scale(${s1})`; }));
+  setTimeout(() => { w.remove(); done(); }, 1950);
+}
+function syncRoom() {
+  noteRoom();
+  const target = roomTarget(), arrive = target.filter(n => !roomShown.includes(n) && !roomWalking.has(n));
+  const leave = roomShown.filter(n => !target.includes(n));
+  const animate = view === "office" && booted && Date.now() - roomChanged < 25000;
+  if (!animate) { roomShown = target.slice(); roomWalking.clear(); drawRoom(); return; }
+  const from = {}; for (const n of leave) from[n] = document.querySelector(`#oroom [data-slot="${CSS.escape(n)}"]`);
+  const fromRects = {}; for (const n of leave) if (from[n]) fromRects[n] = from[n].getBoundingClientRect();
+  roomShown = roomShown.filter(n => target.includes(n));
+  for (const n of [...arrive, ...leave]) roomWalking.add(n);
+  drawRoom();
+  const deskOf = n => { const d = deskEl(n); return d && d.querySelector(".who2"); };
+  leave.forEach((n, i) => setTimeout(() => {
+    const ghost = { getBoundingClientRect: () => fromRects[n] };
+    walk(n === "manager" ? boss : person(n), fromRects[n] ? ghost : null, deskOf(n), () => { roomWalking.delete(n); if (view === "office") renderOffice(); }, .86, 1.5);
+  }, i * 300));
+  arrive.forEach((n, i) => setTimeout(() => {
+    walk(n === "manager" ? boss : person(n), deskOf(n), document.querySelector(`#oroom [data-slot="${CSS.escape(n)}"]`), () => {
+      roomWalking.delete(n); if (roomTarget().includes(n) && !roomShown.includes(n)) roomShown.push(n); drawRoom(); });
+  }, (i + leave.length) * 300));
+}
 // A note flies from one desk to another: work handed out, a report coming back, your message.
 function fly(from, to, text, cls) {
   if (view !== "office" || !booted || !from || !to) return;
@@ -1588,6 +1669,7 @@ function meetLoad(m, list) {
 }
 function meetApply(ev, replay) {
   const now = replay ? 0 : Date.now();
+  meeting.lastAct = replay ? Math.max(meeting.lastAct || 0, (ev.t || 0) * 1000) : Date.now();
   switch (ev.type) {
     case "you": meeting.talk.push({ k: "you", text: ev.text }); meeting.ask = ""; break;
     case "manager": {
@@ -1687,7 +1769,7 @@ function renderReport(box) {
     </div></div>`;
 }
 function renderMeeting() {
-  meetingTab();
+  meetingTab(); if (state) noteRoom();
   const box = $("meeting"); if (!box || view !== "meeting") return;
   if (!meeting) return renderLobby(box);
   if (meeting.data.status === "concluded" && !meeting.leaving) return renderReport(box);
@@ -1748,8 +1830,14 @@ async function startMeeting() {
   try {
     const r = await api("/api/meeting/start", { topic, goal: $("mnGoal").value.trim(), people });
     $("meetNew").classList.remove("open"); meetBusy = true; meeting = null; meetLoad(r.meeting, r.meetings);
-    if (meeting) { const t = Date.now(); for (const k in meeting.seats) meeting.seats[k].born = t; meeting.boss = { state: "waiting", line: "", changed: 0, born: t }; }
-    setBusy(true); setView("meeting");
+    setBusy(true);
+    if (meeting) { meeting.lastAct = Date.now(); noteRoom(); }
+    setView("office");                         // first, watch them get up and walk to the meeting room
+    toast("The team is heading to the meeting room…");
+    setTimeout(() => {
+      if (meeting) { const t = Date.now(); for (const k in meeting.seats) meeting.seats[k].born = t; meeting.boss = { ...(meeting.boss || { state: "waiting", line: "", changed: 0 }), born: t }; }
+      if (view === "office") setView("meeting");
+    }, 2300 + 300 * Math.min(8, meeting ? Object.keys(meeting.seats).length + 1 : 1));
   } catch (e) { toast(e.message); }
 }
 async function loadPreview(fresh) {
