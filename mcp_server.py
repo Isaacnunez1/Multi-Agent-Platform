@@ -76,11 +76,21 @@ class JobBoard:
             job_id = f"job-{next(self.ids)}"
         fn = worker.run if kind == "delegate" else worker.answer
         say = self.team.console.say
+        console = self.team.console
         say("Lead", f"-> {worker.label} [{job_id}]: {' '.join(text.split())[:300]}", kind)
+        console.record(kind="job_start", job=job_id, agent=agent, label=worker.label, mode=kind, brief=text)
+        started = time.time()
 
         def work() -> str:
-            report = fn(text)
+            try:
+                report = fn(text)
+            except Exception as e:
+                console.record(kind="job_done", job=job_id, agent=agent, ok=False,
+                               report=f"Failed: {type(e).__name__}: {e}", seconds=round(time.time() - started))
+                raise
             say(agent, f"[{job_id}] done: {' '.join(report.split())[:500]}", "report")
+            console.record(kind="job_done", job=job_id, agent=agent, ok=True, report=report,
+                           seconds=round(time.time() - started))
             return report
 
         self.jobs[job_id] = {"agent": agent, "kind": kind, "started": time.time(),
@@ -101,9 +111,9 @@ class JobBoard:
             return f"{head}\nFailed: {type(e).__name__}: {e}"
 
 
-def build(workspace: Path, team_file: Path) -> tuple[MCPServer, JobBoard]:
+def build(workspace: Path, team_file: Path, log_dir: Path | None = None) -> tuple[MCPServer, JobBoard]:
     conf = cfg.load(team_file)
-    log_dir = HERE / "runs" / time.strftime("%Y%m%d-%H%M%S")
+    log_dir = log_dir or HERE / "runs" / time.strftime("%Y%m%d-%H%M%S")
     team = Team(conf, workspace, log_dir, stream=sys.stderr)
     # API teammates' commands can't ask you here (stdout/stdin belong to the protocol).
     if conf.commands == "ask":
@@ -165,8 +175,9 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--workspace", default=".", help="Project folder (default: current folder)")
     parser.add_argument("--team", default=str(HERE / "team.toml"))
+    parser.add_argument("--log-dir", help="Where to write log.jsonl (default: runs/<time> next to this file)")
     args = parser.parse_args()
-    server, _ = build(Path(args.workspace).resolve(), Path(args.team))
+    server, _ = build(Path(args.workspace).resolve(), Path(args.team), Path(args.log_dir) if args.log_dir else None)
     server.run("stdio")
 
 

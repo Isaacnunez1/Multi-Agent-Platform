@@ -112,7 +112,7 @@ class Workspace:
         return "\n".join(files[:1000]) + more if files else "(no files)"
 
     def read_file(self, path: str, start_line: int, end_line: int) -> str:
-        lines = self.path(path).read_text(errors="replace").splitlines()
+        lines = self.path(path).read_text(encoding="utf-8", errors="replace").splitlines()
         start = max(start_line, 1)
         end = len(lines) if end_line <= 0 else min(end_line, len(lines))
         body = "\n".join(f"{n}\t{lines[n - 1]}" for n in range(start, end + 1))
@@ -128,7 +128,7 @@ class Workspace:
     def edit_file(self, path: str, old_text: str, new_text: str) -> str:
         p = self.path(path)
         with self.write_lock:
-            text = p.read_text()
+            text = p.read_text(encoding="utf-8")
             count = text.count(old_text)
             if count != 1:
                 raise ValueError(f"old_text appears {count} times in {path}; it must appear exactly once")
@@ -140,7 +140,7 @@ class Workspace:
         hits = []
         for f in self.walk(self.path(path)):
             try:
-                for n, line in enumerate(f.read_text(errors="strict").splitlines(), 1):
+                for n, line in enumerate(f.read_text(encoding="utf-8", errors="strict").splitlines(), 1):
                     if regex.search(line):
                         hits.append(f"{self.rel(f)}:{n}: {line.strip()[:300]}")
                         if len(hits) >= 300:

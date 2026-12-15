@@ -1,0 +1,432 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>MixTeam</title>
+<link rel="icon" href="/icon.svg">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  :root {
+    --bg: #f6f7fb; --panel: #fff; --line: #e4e6ef; --text: #1d2033; --muted: #6b7088;
+    --accent: #4f46e5; --accent-soft: #eef0ff; --ok: #0f9d58; --warn: #b7791f; --bad: #d93025;
+    --claude: #c2410c; --claude-soft: #fff1e8; --gpt: #047857; --gpt-soft: #e7f8f1; --other-soft: #f1f2f6;
+    --radius: 10px;
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body { font: 14px/1.45 "Segoe UI", system-ui, -apple-system, sans-serif; color: var(--text); background: var(--bg);
+         display: grid; grid-template-rows: auto 1fr; }
+  button { font: inherit; cursor: pointer; border-radius: 8px; border: 1px solid var(--line); background: #fff;
+           padding: 6px 12px; color: var(--text); }
+  button:hover { border-color: #c9ccdb; background: #fafbff; }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  button.primary:hover { background: #4338ca; }
+  button.danger { background: var(--bad); border-color: var(--bad); color: #fff; }
+  button:disabled { opacity: .5; cursor: default; }
+  select, input[type=text] { font: inherit; padding: 6px 10px; border: 1px solid var(--line); border-radius: 8px; background: #fff; color: var(--text); }
+
+  header { display: flex; align-items: center; gap: 12px; padding: 10px 16px; background: var(--panel); border-bottom: 1px solid var(--line); }
+  .brand { display: flex; align-items: center; gap: 8px; font-weight: 650; font-size: 16px; margin-right: 8px; }
+  .brand img { width: 26px; height: 26px; }
+  .chip { display: flex; align-items: center; gap: 8px; padding: 5px 10px; border: 1px solid var(--line); border-radius: 999px; background: #fff; max-width: 420px; }
+  .chip .label { color: var(--muted); }
+  .chip .value { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .chip select { border: none; padding: 0 4px; font-weight: 600; background: transparent; }
+  header .spacer { flex: 1; }
+
+  main { display: grid; grid-template-columns: 270px 1fr 340px; min-height: 0; }
+  aside, .board { background: var(--panel); min-height: 0; overflow: auto; }
+  aside { border-right: 1px solid var(--line); padding: 14px; }
+  .board { border-left: 1px solid var(--line); padding: 14px; }
+  h2 { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 4px 0 10px; font-weight: 650; }
+
+  .ceo { border: 1px solid #d9dcfb; background: var(--accent-soft); border-radius: var(--radius); padding: 10px 12px; margin-bottom: 16px; }
+  .ceo b { display: block; }
+  .ceo small { color: var(--muted); }
+  .emp { border: 1px solid var(--line); border-radius: var(--radius); padding: 8px 10px; margin-bottom: 8px; position: relative; }
+  .emp .top { display: flex; align-items: center; gap: 6px; }
+  .emp .name { font-weight: 600; flex: 1; }
+  .emp .about { color: var(--muted); font-size: 12px; margin-top: 2px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .emp .meta { display: flex; gap: 6px; margin-top: 6px; align-items: center; font-size: 12px; color: var(--muted); }
+  .emp.working { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-soft); }
+  .emp .busy { font-size: 11px; color: var(--accent); font-weight: 600; }
+  .pill { font-size: 11px; padding: 1px 7px; border-radius: 999px; background: var(--other-soft); color: var(--muted); white-space: nowrap; }
+  .pill.claude { background: var(--claude-soft); color: var(--claude); }
+  .pill.gpt { background: var(--gpt-soft); color: var(--gpt); }
+  .cost { letter-spacing: 1px; color: #9aa0b8; }
+  .cost b { color: var(--text); font-weight: 600; }
+  details.skipped { margin-top: 12px; color: var(--muted); font-size: 12px; }
+  details.skipped li { margin: 4px 0; }
+  .side-actions { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 14px; }
+  .side-actions button { font-size: 12px; padding: 4px 8px; }
+
+  .center { display: grid; grid-template-rows: 1fr auto; min-height: 0; }
+  .chat { overflow: auto; padding: 20px 28px; }
+  .msg { max-width: 760px; margin: 0 auto 14px; }
+  .msg.you { display: flex; justify-content: flex-end; }
+  .msg.you .bubble { background: var(--accent); color: #fff; border-radius: 14px 14px 4px 14px; padding: 9px 14px; max-width: 80%; white-space: pre-wrap; }
+  .msg.manager .who { font-size: 12px; font-weight: 650; color: var(--accent); margin-bottom: 3px; }
+  .msg.manager .body { background: var(--panel); border: 1px solid var(--line); border-radius: 4px 14px 14px 14px; padding: 10px 14px; }
+  .body p { margin: 0 0 8px; } .body p:last-child { margin-bottom: 0; }
+  .body pre { background: #0f1222; color: #e8eaf6; padding: 10px; border-radius: 8px; overflow: auto; font-size: 12.5px; }
+  .body code { font-family: Consolas, "Cascadia Mono", monospace; font-size: 12.5px; background: var(--other-soft); padding: 1px 4px; border-radius: 4px; }
+  .body pre code { background: none; padding: 0; color: inherit; }
+  .body ul, .body ol { margin: 4px 0 8px; padding-left: 22px; }
+  .body h3, .body h4 { margin: 10px 0 6px; font-size: 14px; }
+  .tool { max-width: 760px; margin: -6px auto 10px; color: var(--muted); font-size: 12.5px; padding-left: 14px; border-left: 2px solid var(--line);
+          white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .tool b { color: var(--text); font-weight: 600; }
+  .notice { max-width: 760px; margin: 0 auto 12px; color: var(--muted); font-size: 12.5px; text-align: center; }
+  .error { max-width: 760px; margin: 0 auto 14px; background: #fdecea; border: 1px solid #f5c2bd; color: #8a1c13; border-radius: var(--radius); padding: 10px 14px; white-space: pre-wrap; font-size: 13px; }
+  .thinking { max-width: 760px; margin: 0 auto 14px; color: var(--muted); display: flex; align-items: center; gap: 8px; }
+  .dots span { display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: var(--accent); margin-right: 3px; animation: blink 1.2s infinite; }
+  .dots span:nth-child(2) { animation-delay: .2s; } .dots span:nth-child(3) { animation-delay: .4s; }
+  @keyframes blink { 0%, 80%, 100% { opacity: .25 } 40% { opacity: 1 } }
+
+  .welcome { max-width: 640px; margin: 8vh auto 0; text-align: center; }
+  .welcome h1 { font-size: 22px; margin: 10px 0 6px; }
+  .welcome p { color: var(--muted); margin: 0 0 18px; }
+  .examples { display: grid; gap: 8px; text-align: left; }
+  .examples button { text-align: left; padding: 10px 14px; background: var(--panel); }
+
+  .composer { padding: 12px 28px 18px; border-top: 1px solid var(--line); background: var(--bg); }
+  .composer .box { max-width: 760px; margin: 0 auto; display: flex; gap: 8px; align-items: flex-end; background: #fff; border: 1px solid var(--line); border-radius: 14px; padding: 8px; }
+  .composer textarea { flex: 1; border: none; outline: none; resize: none; font: inherit; min-height: 24px; max-height: 200px; padding: 4px 6px; }
+  .composer .hint { max-width: 760px; margin: 6px auto 0; font-size: 12px; color: var(--muted); }
+
+  .job { border: 1px solid var(--line); border-radius: var(--radius); padding: 9px 11px; margin-bottom: 10px; }
+  .job .top { display: flex; align-items: center; gap: 6px; }
+  .job .agent { font-weight: 600; flex: 1; }
+  .job .id { font-size: 11px; color: var(--muted); }
+  .state { font-size: 11px; font-weight: 650; padding: 1px 7px; border-radius: 999px; }
+  .state.running { background: var(--accent-soft); color: var(--accent); }
+  .state.done { background: #e6f4ea; color: var(--ok); }
+  .state.failed { background: #fdecea; color: var(--bad); }
+  .state.stopped { background: var(--other-soft); color: var(--muted); }
+  .job .brief { color: var(--muted); font-size: 12.5px; margin-top: 5px; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; white-space: pre-wrap; }
+  .job details { margin-top: 6px; font-size: 12.5px; }
+  .job details summary { cursor: pointer; color: var(--accent); }
+  .job details .text { white-space: pre-wrap; background: var(--bg); border-radius: 8px; padding: 8px; margin-top: 6px; max-height: 320px; overflow: auto; }
+  .empty { color: var(--muted); font-size: 13px; }
+
+  .modal-bg { position: fixed; inset: 0; background: rgba(20, 22, 40, .45); display: none; align-items: center; justify-content: center; z-index: 10; }
+  .modal-bg.open { display: flex; }
+  .modal { background: var(--panel); border-radius: 14px; width: min(640px, 94vw); max-height: 90vh; overflow: auto; padding: 22px 24px; box-shadow: 0 20px 60px rgba(0,0,0,.25); }
+  .modal h1 { font-size: 19px; margin: 0 0 4px; }
+  .modal > p { color: var(--muted); margin: 0 0 16px; }
+  .step { border: 1px solid var(--line); border-radius: var(--radius); padding: 12px 14px; margin-bottom: 10px; }
+  .step .head { display: flex; align-items: center; gap: 10px; }
+  .step .num { width: 24px; height: 24px; border-radius: 50%; background: var(--accent-soft); color: var(--accent); font-weight: 700; display: grid; place-items: center; font-size: 12px; flex: none; }
+  .step.ok .num { background: #e6f4ea; color: var(--ok); }
+  .step .title { font-weight: 650; flex: 1; }
+  .step .desc { color: var(--muted); font-size: 12.5px; margin: 4px 0 0 34px; }
+  .step .actions { display: flex; gap: 6px; margin: 8px 0 0 34px; flex-wrap: wrap; align-items: center; }
+  .step pre { margin: 8px 0 0 34px; max-height: 160px; overflow: auto; background: #0f1222; color: #e8eaf6; padding: 8px; border-radius: 8px; font-size: 12px; white-space: pre-wrap; }
+  .tag { font-size: 12px; font-weight: 600; }
+  .tag.ok { color: var(--ok); } .tag.bad { color: var(--bad); } .tag.warn { color: var(--warn); }
+  .row { display: flex; gap: 6px; }
+  .row input { flex: 1; }
+  .recent { margin: 8px 0 0 34px; display: flex; flex-direction: column; gap: 4px; }
+  .recent button { text-align: left; font-size: 12.5px; padding: 4px 8px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .modal .foot { display: flex; justify-content: flex-end; gap: 8px; margin-top: 14px; }
+  .toast { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); background: #1d2033; color: #fff; padding: 9px 16px; border-radius: 10px; font-size: 13px; z-index: 20; display: none; max-width: 80vw; }
+  @media (max-width: 1100px) { main { grid-template-columns: 230px 1fr 290px; } }
+</style>
+</head>
+<body>
+<header>
+  <div class="brand"><img src="/icon.svg" alt="">MixTeam</div>
+  <button class="chip" id="projectChip" title="Change project folder"><span class="label">Project</span><span class="value" id="projectName">Choose a folder</span></button>
+  <div class="chip"><span class="label">Manager</span><span class="value">Claude Opus 5.5</span>
+    <span class="label">· thinking</span><select id="effort" title="How hard the manager thinks. Higher uses more of your Claude plan."></select></div>
+  <div class="spacer"></div>
+  <button id="newChat">New chat</button>
+  <button id="setupBtn">Setup</button>
+</header>
+
+<main>
+  <aside>
+    <h2>Your company</h2>
+    <div class="ceo"><b>Manager · Claude Opus 5.5</b><small>Plans, hands out the work and checks it. Doesn't do the grunt work.</small></div>
+    <h2>Employees <span style="text-transform:none;letter-spacing:0;font-weight:400">· cheapest first</span></h2>
+    <div id="employees"><div class="empty">Checking which AI apps are installed…</div></div>
+    <details class="skipped" id="skippedBox" style="display:none"><summary id="skippedTitle"></summary><ul id="skipped"></ul></details>
+    <div class="side-actions">
+      <button id="editTeam" title="Open team.toml: who is on the team, their tiers and costs">Edit team</button>
+      <button id="openLogs">Logs</button>
+    </div>
+  </aside>
+
+  <section class="center">
+    <div class="chat" id="chat"></div>
+    <div class="composer">
+      <div class="box">
+        <textarea id="input" rows="1" placeholder="Tell the manager what you want built or fixed…"></textarea>
+        <button class="primary" id="send">Send</button>
+      </div>
+      <div class="hint" id="hint">Enter to send · Shift+Enter for a new line</div>
+    </div>
+  </section>
+
+  <section class="board">
+    <h2>Work board</h2>
+    <div id="jobs"><div class="empty">Assignments the manager hands out show up here, with each employee's report.</div></div>
+  </section>
+</main>
+
+<div class="modal-bg" id="setup">
+  <div class="modal">
+    <h1>Set up your team</h1>
+    <p>MixTeam runs on the AI plans you already pay for, through each AI's own app. No API credits.</p>
+    <div id="appSteps"></div>
+    <div class="step" id="projectStep">
+      <div class="head"><div class="num">3</div><div class="title">Project folder</div><span class="tag" id="projectTag"></span></div>
+      <div class="desc">The folder the team works in. Start with a test folder, not an important project.</div>
+      <div class="actions row" style="display:flex">
+        <input type="text" id="projectInput" placeholder="C:\code\my-project">
+        <button id="browse">Browse…</button>
+        <button class="primary" id="useProject">Use folder</button>
+      </div>
+      <div class="recent" id="recent"></div>
+    </div>
+    <div class="foot">
+      <button id="recheck">Check again</button>
+      <button class="primary" id="closeSetup">Done</button>
+    </div>
+  </div>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+const TOKEN = location.hash.slice(1);
+const $ = (id) => document.getElementById(id);
+let state = null, since = 0, busy = false, jobs = new Map(), lastJobKey = "";
+
+async function api(path, body) {
+  const opts = { headers: { "X-Token": TOKEN } };
+  if (body !== undefined) { opts.method = "POST"; opts.headers["Content-Type"] = "application/json"; opts.body = JSON.stringify(body); }
+  const r = await fetch(path, opts);
+  const data = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(data.error || `Error ${r.status}`);
+  return data;
+}
+function toast(text) { const t = $("toast"); t.textContent = text; t.style.display = "block"; clearTimeout(toast.h); toast.h = setTimeout(() => t.style.display = "none", 4500); }
+function esc(s) { return String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c])); }
+
+function md(src) {  // small, safe markdown: everything is escaped first
+  const blocks = String(src).split(/```/);
+  return blocks.map((part, i) => {
+    if (i % 2) return `<pre><code>${esc(part.replace(/^[\w+-]*\n/, ""))}</code></pre>`;
+    let html = "", list = null;
+    for (const raw of part.split("\n")) {
+      const line = esc(raw).replace(/`([^`]+)`/g, "<code>$1</code>").replace(/\*\*([^*]+)\*\*/g, "<b>$1</b>");
+      const m = raw.match(/^\s*([-*]|\d+\.)\s+/);
+      if (m) {
+        const tag = /\d/.test(m[1]) ? "ol" : "ul";
+        if (list !== tag) { if (list) html += `</${list}>`; html += `<${tag}>`; list = tag; }
+        html += `<li>${line.replace(/^\s*([-*]|\d+\.)\s+/, "")}</li>`; continue;
+      }
+      if (list) { html += `</${list}>`; list = null; }
+      const h = raw.match(/^(#{1,4})\s+/);
+      if (h) html += `<h4>${line.replace(/^#{1,4}\s+/, "")}</h4>`;
+      else if (raw.trim()) html += `<p>${line}</p>`;
+    }
+    if (list) html += `</${list}>`;
+    return html;
+  }).join("");
+}
+
+function planClass(plan) { plan = (plan || "").toLowerCase(); return plan.includes("claude") ? "claude" : plan.includes("chatgpt") || plan.includes("gpt") ? "gpt" : ""; }
+function costDots(c) { c = Math.max(1, Math.min(8, c | 0)); return `<span class="cost" title="Relative cost (1 = cheapest)"><b>${"$".repeat(Math.min(c, 4))}</b>${c > 4 ? "+" : ""}</span>`; }
+
+function renderTeam() {
+  const t = state.team, box = $("employees");
+  if (t.error) { box.innerHTML = `<div class="error">${esc(t.error)}</div>`; return; }
+  const working = new Set([...jobs.values()].filter(j => j.state === "running").map(j => j.agent));
+  box.innerHTML = t.employees.length ? t.employees.map(e => `
+    <div class="emp ${working.has(e.name) ? "working" : ""}">
+      <div class="top"><span class="name">${esc(e.name)}</span>${working.has(e.name) ? '<span class="busy">working…</span>' : ""}</div>
+      <div class="about">${esc(e.about)}</div>
+      <div class="meta"><span class="pill ${planClass(e.plan)}">${esc(e.plan || e.app)}</span>${costDots(e.cost)}${e.read_only ? '<span title="Reads and reports; changes nothing">read-only</span>' : ""}</div>
+    </div>`).join("") : `<div class="empty">No employees yet: install Claude Code or Codex in Setup.</div>`;
+  $("skippedBox").style.display = t.skipped.length ? "" : "none";
+  $("skippedTitle").textContent = `Not available (${t.skipped.length})`;
+  $("skipped").innerHTML = t.skipped.map(s => `<li>${esc(s)}</li>`).join("");
+}
+
+function renderHeader() {
+  const p = state.settings.project;
+  $("projectName").textContent = p ? p.split(/[\\/]/).filter(Boolean).pop() : "Choose a folder";
+  $("projectChip").title = p || "Choose the project folder";
+  $("effort").innerHTML = state.efforts.map(e => `<option ${e === state.settings.effort ? "selected" : ""}>${e}</option>`).join("");
+}
+
+function appReady(a) { return a && a.installed && a.signed_in; }
+function renderSetup() {
+  const installs = state.installs || {};
+  $("appSteps").innerHTML = Object.values(state.apps).map((a, i) => {
+    const job = installs[a.name] || {};
+    let tag, actions = "";
+    if (job.state === "running") tag = `<span class="tag warn">installing…</span>`;
+    else if (!a.installed) { tag = `<span class="tag ${a.required ? "bad" : "warn"}">not installed</span>`; actions = `<button class="primary" data-install="${a.name}">Install</button>`; }
+    else if (!a.signed_in) { tag = `<span class="tag warn">not signed in</span>`; actions = `<button class="primary" data-signin="${a.name}">Sign in</button>`; }
+    else tag = `<span class="tag ok">ready · ${esc(a.version)}</span>`;
+    if (a.installed && a.signed_in) actions = `<button data-signin="${a.name}">Switch account</button>`;
+    return `<div class="step ${appReady(a) ? "ok" : ""}">
+      <div class="head"><div class="num">${appReady(a) ? "✓" : i + 1}</div><div class="title">${esc(a.title)} <span style="font-weight:400;color:var(--muted)">· ${esc(a.plan)}${a.required ? "" : " · optional"}</span></div>${tag}</div>
+      <div class="desc">${esc(a.about)}</div>
+      ${actions ? `<div class="actions">${actions}</div>` : ""}
+      ${job.log ? `<pre>${esc(job.log)}</pre>` : ""}
+    </div>`;
+  }).join("");
+  const p = state.settings.project;
+  $("projectStep").classList.toggle("ok", !!p);
+  $("projectStep").querySelector(".num").textContent = p ? "✓" : "3";
+  $("projectTag").innerHTML = p ? `<span class="tag ok">${esc(p)}</span>` : "";
+  if (document.activeElement !== $("projectInput") && !$("projectInput").value) $("projectInput").value = p || "";
+  $("browse").style.display = state.windows ? "" : "none";
+  $("recent").innerHTML = (state.settings.recent || []).filter(r => r !== p).slice(0, 5).map(r => `<button data-recent="${esc(r)}">${esc(r)}</button>`).join("");
+}
+
+function setBusy(b) {
+  busy = b;
+  const send = $("send");
+  send.textContent = b ? "Stop" : "Send";
+  send.className = b ? "danger" : "primary";
+  $("hint").textContent = b ? "The manager is working. You can watch the work board, or press Stop." : "Enter to send · Shift+Enter for a new line";
+  renderThinking();
+}
+function renderThinking() {
+  let el = $("thinking");
+  if (busy && !el) { el = document.createElement("div"); el.id = "thinking"; el.className = "thinking"; el.innerHTML = `<span class="dots"><span></span><span></span><span></span></span><span>Manager is working…</span>`; $("chat").appendChild(el); }
+  if (!busy && el) el.remove();
+  if (busy && el) $("chat").appendChild(el);
+}
+
+function welcome() {
+  $("chat").innerHTML = `<div class="welcome"><img src="/icon.svg" width="54" alt=""><h1>What should the team work on?</h1>
+    <p>Tell the manager what you want. It splits the work and gives each piece to the cheapest employee who can do it well.</p>
+    <div class="examples">
+      <button data-example="Look through this project and give me a short summary of how it's organised and anything that looks broken.">Summarise this project and spot problems</button>
+      <button data-example="Make a small Python script that prints today's date, with a test. Delegate to the team.">Make a small script with a test (good first try)</button>
+      <button data-example="Find and fix the bugs in this project, add tests for each fix, and have someone review the changes.">Find and fix bugs, with tests and a review</button>
+    </div></div>`;
+}
+
+function addToChat(el) {
+  const chat = $("chat"); const w = chat.querySelector(".welcome"); if (w) w.remove();
+  const atBottom = chat.scrollHeight - chat.scrollTop - chat.clientHeight < 80;
+  chat.appendChild(el); renderThinking();
+  if (atBottom) chat.scrollTop = chat.scrollHeight;
+}
+function node(cls, html) { const d = document.createElement("div"); d.className = cls; d.innerHTML = html; return d; }
+
+function renderJobs() {
+  const list = [...jobs.values()].reverse();
+  $("jobs").innerHTML = list.length ? list.map(j => `
+    <div class="job">
+      <div class="top"><span class="agent">${esc(j.agent)}</span><span class="id">${esc(j.job)}</span><span class="state ${j.state}">${j.state === "running" ? "working " + elapsed(j) : j.state + (j.seconds != null ? " · " + fmt(j.seconds) : "")}</span></div>
+      <div class="brief">${j.mode === "consult" ? "Question: " : ""}${esc(j.brief)}</div>
+      <details><summary>Full brief</summary><div class="text">${esc(j.brief)}</div></details>
+      ${j.report ? `<details ${j.open ? "open" : ""} data-job="${esc(j.job)}"><summary>Report</summary><div class="text">${esc(j.report)}</div></details>` : ""}
+    </div>`).join("") : `<div class="empty">Assignments the manager hands out show up here, with each employee's report.</div>`;
+  const key = list.map(j => j.job + j.state).join();
+  if (key !== lastJobKey) { lastJobKey = key; renderTeam(); }
+}
+function fmt(s) { s = Math.round(s); return s < 60 ? `${s}s` : `${Math.floor(s / 60)}m ${s % 60}s`; }
+function elapsed(j) { return fmt(Date.now() / 1000 - j.t); }
+
+function handle(ev) {
+  switch (ev.type) {
+    case "you": addToChat(node("msg you", `<div class="bubble">${esc(ev.text)}</div>`)); $("chat").scrollTop = $("chat").scrollHeight; break;
+    case "manager": addToChat(node("msg manager", `<div class="who">Manager</div><div class="body">${md(ev.text)}</div>`)); break;
+    case "tool": { const [verb, ...rest] = ev.text.split(" "); addToChat(node("tool", `→ <b>${esc(verb)}</b> ${esc(rest.join(" "))}`)); break; }
+    case "notice": addToChat(node("notice", esc(ev.text))); break;
+    case "error": addToChat(node("error", esc(ev.text))); break;
+    case "turn_done": for (const j of jobs.values()) if (j.state === "running") j.state = "stopped"; renderJobs(); break;  // the team stops with the turn; a late report still updates it
+    case "new_chat": jobs.clear(); welcome(); renderJobs(); break;
+    case "job_start": jobs.set(ev.job, { ...ev, state: "running" }); renderJobs(); break;
+    case "job_done": { const j = jobs.get(ev.job) || { job: ev.job, agent: ev.agent, brief: "", t: ev.t };
+      Object.assign(j, { state: ev.ok ? "done" : "failed", report: ev.report, seconds: ev.seconds }); jobs.set(ev.job, j); renderJobs(); break; }
+  }
+}
+
+async function poll() {
+  try {
+    const r = await api(`/api/events?since=${since}`);
+    for (const ev of r.events) { since = ev.id + 1; handle(ev); }
+    if (r.busy !== busy) setBusy(r.busy);
+    const changed = JSON.stringify(r.installs) !== JSON.stringify(state.installs);
+    if (changed) {
+      const finished = Object.keys(r.installs).some(k => r.installs[k].state !== "running" && (state.installs[k] || {}).state === "running");
+      state.installs = r.installs; renderSetup();
+      if (finished) refreshApps();
+    }
+    if ([...jobs.values()].some(j => j.state === "running")) renderJobsTimes();
+  } catch (e) { /* the app may be restarting; try again */ }
+  setTimeout(poll, 800);
+}
+function renderJobsTimes() {
+  document.querySelectorAll(".job").forEach(el => {
+    const j = jobs.get(el.querySelector(".id").textContent);
+    if (j && j.state === "running") el.querySelector(".state").textContent = "working " + elapsed(j);
+  });
+}
+
+async function refreshApps() {
+  const r = await api("/api/apps/refresh", {}); state.apps = r.apps;
+  const s = await api("/api/state"); state = s; renderAll();
+}
+function renderAll() { renderHeader(); renderTeam(); renderSetup(); }
+function needsSetup() { return !appReady(state.apps.claude) || !state.settings.project; }
+function openSetup() { renderSetup(); $("setup").classList.add("open"); }
+
+async function send() {
+  if (busy) { await api("/api/stop", {}); return; }
+  const text = $("input").value.trim(); if (!text) return;
+  if (needsSetup()) { openSetup(); toast(!state.settings.project ? "Choose a project folder first." : "Claude Code needs to be installed and signed in."); return; }
+  try { await api("/api/chat", { text }); $("input").value = ""; autosize(); setBusy(true); } catch (e) { toast(e.message); }
+}
+function autosize() { const t = $("input"); t.style.height = "auto"; t.style.height = Math.min(t.scrollHeight, 200) + "px"; }
+
+async function useProject(path) {
+  try { await api("/api/project", { path }); state = await api("/api/state"); $("projectInput").value = state.settings.project; renderAll(); toast("Project set: " + state.settings.project); }
+  catch (e) { toast(e.message); }
+}
+
+document.addEventListener("click", async (e) => {
+  const b = e.target.closest("button"); if (!b) return;
+  try {
+    if (b.dataset.install) { await api("/api/apps/install", { app: b.dataset.install }); state.installs[b.dataset.install] = { state: "running", log: "" }; renderSetup(); }
+    else if (b.dataset.signin) { const r = await api("/api/apps/signin", { app: b.dataset.signin }); toast(r.message); }
+    else if (b.dataset.recent) useProject(b.dataset.recent);
+    else if (b.dataset.example) { $("input").value = b.dataset.example; autosize(); $("input").focus(); }
+  } catch (err) { toast(err.message); }
+});
+$("send").onclick = send;
+$("input").addEventListener("keydown", e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(); } });
+$("input").addEventListener("input", autosize);
+$("setupBtn").onclick = openSetup;
+$("projectChip").onclick = openSetup;
+$("closeSetup").onclick = () => $("setup").classList.remove("open");
+$("recheck").onclick = async () => { $("recheck").disabled = true; try { await refreshApps(); } finally { $("recheck").disabled = false; } };
+$("useProject").onclick = () => useProject($("projectInput").value);
+$("projectInput").addEventListener("keydown", e => { if (e.key === "Enter") useProject($("projectInput").value); });
+$("browse").onclick = async () => { const r = await api("/api/browse", {}); if (r.path) { $("projectInput").value = r.path; useProject(r.path); } };
+$("newChat").onclick = async () => { if (busy && !confirm("The manager is still working. Stop it and start a new chat?")) return; await api("/api/new", {}); };
+$("effort").onchange = async () => { const r = await api("/api/settings", { effort: $("effort").value }); state.settings = r.settings; toast(`Manager thinking set to ${r.settings.effort}.`); };
+$("editTeam").onclick = async () => { const r = await api("/api/open", { what: "team" }); if (!r.opened) toast("Team file: " + r.path); else toast("After saving team.toml, press Check again in Setup to reload the team."); };
+$("openLogs").onclick = async () => { const r = await api("/api/open", { what: "logs" }); if (!r.opened) toast("Logs: " + r.path); };
+document.addEventListener("toggle", e => { const d = e.target; if (d.dataset && d.dataset.job && jobs.get(d.dataset.job)) jobs.get(d.dataset.job).open = d.open; }, true);
+setInterval(() => api("/api/ping", {}).catch(() => {}), 20000);
+
+(async () => {
+  welcome();
+  try { state = await api("/api/state"); } catch (e) { $("chat").innerHTML = `<div class="error">Couldn't reach MixTeam: ${esc(e.message)}. Close this window and start MixTeam again.</div>`; return; }
+  renderAll(); setBusy(state.busy);
+  if (needsSetup()) openSetup();
+  poll();
+})();
+</script>
+</body>
+</html>

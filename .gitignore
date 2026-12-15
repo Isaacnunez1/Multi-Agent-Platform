@@ -3,3 +3,5 @@ __pycache__/
 .pytest_cache/
 # Transcripts of your team's runs
 runs/
+build/
+dist/

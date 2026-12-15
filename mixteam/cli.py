@@ -68,7 +68,7 @@ class CliAgent:
             except subprocess.TimeoutExpired:
                 return f"{self.seat.name} did not finish within {self.seat.timeout} seconds and was stopped."
             # Some apps (e.g. Codex with -o) write their final message to a file; prefer it.
-            text = out_file.read_text(errors="replace").strip() if out_file.exists() else done.stdout.strip()
+            text = out_file.read_text(encoding="utf-8", errors="replace").strip() if out_file.exists() else done.stdout.strip()
             if done.returncode != 0:
                 detail = (done.stderr or done.stdout).strip()[-3000:]
                 hint, low = "", detail.lower()

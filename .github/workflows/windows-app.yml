@@ -1,0 +1,58 @@
+name: Windows app
+
+on:
+  push:
+    branches: [main, claude/agent-team]
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write   # to publish the installer on a release when a v* tag is pushed
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: Run the tests
+        run: |
+          python -m pip install -r requirements.txt
+          python -m pytest -q
+
+      - name: Build the app folder (embedded Python + app)
+        run: python packaging/build.py
+
+      - name: Self-test the built app
+        run: build\MixTeam\python\python.exe build\MixTeam\app\MixTeam.pyw --selftest
+        env:
+          MIXTEAM_HOME: ${{ runner.temp }}\mixteam-home
+
+      - name: Make the installer and the portable zip
+        shell: pwsh
+        run: |
+          $v = if ($env:GITHUB_REF_TYPE -eq 'tag') { $env:GITHUB_REF_NAME.TrimStart('v') } else { "0.1.$env:GITHUB_RUN_NUMBER" }
+          $env:MIXTEAM_VERSION = $v
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) { choco install innosetup -y --no-progress }
+          & $iscc packaging\MixTeam.iss
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Compress-Archive -Path build\MixTeam\* -DestinationPath "dist\MixTeam-portable-$v.zip"
+          Get-ChildItem dist
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: MixTeam-windows
+          path: dist/*
+
+      - name: Publish the release
+        if: github.ref_type == 'tag'
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create $env:GITHUB_REF_NAME (Get-ChildItem dist).FullName --title "MixTeam $env:GITHUB_REF_NAME" --notes "Download MixTeam-Setup-*.exe and run it. Windows may say it protected your PC the first time: click More info, then Run anyway."

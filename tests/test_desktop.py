@@ -1,0 +1,127 @@
+"""The desktop app, offline: a fake Claude Code manager drives the real team server,
+which hands work to a fake employee app; the window's API shows it all."""
+
+import json
+import os
+import stat
+import sys
+import time
+import urllib.error
+import urllib.request
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).parent.parent
+pytestmark = pytest.mark.skipif(os.name == "nt", reason="uses POSIX shell wrappers for the fake apps")
+
+TEAM = """
+[[agents]]
+name = "Clerk"
+about = "cheap edits"
+cost = 1
+plan = "Claude plan"
+cli = ["fakeai", "exec", "-o", "{output_file}", "-"]
+stdin = true
+"""
+
+
+@pytest.fixture
+def app(tmp_path, monkeypatch):
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir()
+    for name, script in (("fakeai", "fake_ai.py"), ("claude", "fake_claude.py")):
+        exe = bin_dir / name
+        exe.write_text(f"#!/bin/sh\nexec {sys.executable} {ROOT / 'tests' / script} \"$@\"\n")
+        exe.chmod(exe.stat().st_mode | stat.S_IEXEC)
+    monkeypatch.setenv("PATH", f"{bin_dir}{os.pathsep}{os.environ['PATH']}")
+    home = tmp_path / "home"
+    home.mkdir()
+    (home / "team.toml").write_text(TEAM)
+    from desktop.server import App, serve_in_background
+    a = App(home)
+    server, url = serve_in_background(a)
+    yield a, url.split("#")[0], a.token, tmp_path
+    a.manager.stop()
+    server.shutdown()
+
+
+def call(base, token, path, body=None, host=None):
+    headers = {"X-Token": token, "Content-Type": "application/json"}
+    if host:
+        headers["Host"] = host
+    req = urllib.request.Request(base + path.lstrip("/"), headers=headers,
+                                 data=None if body is None else json.dumps(body).encode())
+    with urllib.request.urlopen(req, timeout=30) as r:
+        return json.loads(r.read())
+
+
+def wait_turn(base, token, since=0, timeout=60):
+    deadline, events = time.time() + timeout, []
+    while time.time() < deadline:
+        new = call(base, token, f"/api/events?since={since + len(events)}")["events"]
+        events += new
+        if any(e["type"] == "turn_done" for e in new):
+            time.sleep(1)  # let the job log tailer catch up
+            return events + call(base, token, f"/api/events?since={since + len(events)}")["events"]
+        time.sleep(0.2)
+    raise AssertionError(f"turn did not finish: {events}")
+
+
+def test_guarded_api(app):
+    _, base, token, _ = app
+    assert urllib.request.urlopen(base, timeout=10).status == 200          # the page itself is public
+    for kwargs in ({"token": "wrong"}, {"token": token, "host": "evil.example:80"}):
+        with pytest.raises(urllib.error.HTTPError) as e:
+            call(base, kwargs["token"], "/api/state", host=kwargs.get("host"))
+        assert e.value.code == 403
+
+
+def test_state_setup_and_a_full_turn(app):
+    a, base, token, tmp = app
+    state = call(base, token, "/api/state")
+    assert state["apps"]["claude"]["installed"] and state["apps"]["claude"]["signed_in"]
+    assert [e["name"] for e in state["team"]["employees"]] == ["Clerk"]
+
+    with pytest.raises(urllib.error.HTTPError):                         # no project yet
+        call(base, token, "/api/chat", {"text": "hi"})
+    project = tmp / "project"
+    project.mkdir()
+    assert call(base, token, "/api/project", {"path": str(project)})["project"] == str(project.resolve())
+    assert json.loads((a.home / "settings.json").read_text())["project"] == str(project.resolve())
+
+    call(base, token, "/api/chat", {"text": "write the readme"})
+    events = wait_turn(base, token)
+    kinds = [e["type"] for e in events]
+    assert kinds[0] == "you" and "manager" in kinds and "tool" in kinds, kinds
+    start = next(e for e in events if e["type"] == "job_start")
+    done = next(e for e in events if e["type"] == "job_done")
+    assert start["agent"] == "Clerk" and start["brief"] == "write the readme"
+    assert done["ok"] and done["report"] == "Clerk did: write the readme"
+    assert (project / "note-Clerk.txt").read_text() == "write the readme\n"   # the employee really worked
+    assert next(e for e in events if e["type"] == "turn_done")["ok"]
+    assert not any(e["type"] == "error" for e in events), events
+
+    # The next message continues the same conversation.
+    n = len(call(base, token, "/api/events?since=0")["events"])
+    call(base, token, "/api/chat", {"text": "now the tests"})
+    events = wait_turn(base, token, since=n)
+    assert any("resumed sess-1" in e.get("text", "") for e in events if e["type"] == "manager")
+
+
+def test_failure_is_explained(app):
+    _, base, token, tmp = app
+    call(base, token, "/api/project", {"path": str(tmp)})
+    call(base, token, "/api/chat", {"text": "FAIL please"})
+    events = wait_turn(base, token)
+    error = next(e for e in events if e["type"] == "error")
+    assert "out of usage" in error["text"]
+    assert not next(e for e in events if e["type"] == "turn_done")["ok"]
+
+
+def test_selftest_runs():
+    import subprocess
+    env = dict(os.environ, MIXTEAM_HOME=str(Path(os.environ.get("TMPDIR", "/tmp")) / "mixteam-selftest"))
+    out = subprocess.run([sys.executable, str(ROOT / "MixTeam.pyw"), "--selftest"], capture_output=True,
+                         text=True, timeout=120, env=env)
+    assert out.returncode == 0 and "SELFTEST OK" in out.stdout, out.stdout + out.stderr

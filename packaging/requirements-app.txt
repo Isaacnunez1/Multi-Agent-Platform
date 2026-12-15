@@ -1,0 +1,4 @@
+# What the installed app bundles (tests and dev tools are left out).
+mcp>=2.3.0
+anthropic>=2.21.0
+openai>=3.69.1

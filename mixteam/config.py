@@ -76,7 +76,7 @@ class TeamConfig:
 
 
 def load(path: str | Path = "team.toml") -> TeamConfig:
-    raw = tomllib.loads(Path(path).read_text())
+    raw = tomllib.loads(Path(path).read_text(encoding="utf-8"))
     run = raw.get("run", {})
     providers = {}
     for name, p in raw.get("providers", {}).items():

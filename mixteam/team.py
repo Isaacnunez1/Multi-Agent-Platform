@@ -54,7 +54,7 @@ class Console:
         self.colors: dict[str, str] = {}
         log_dir.mkdir(parents=True, exist_ok=True)
         self.log_dir = log_dir
-        self.log_file = (log_dir / "log.jsonl").open("a")
+        self.log_file = (log_dir / "log.jsonl").open("a", encoding="utf-8")
 
     def color(self, who: str) -> str:
         if who not in self.colors:
@@ -66,6 +66,12 @@ class Console:
             c = color or self.color(who.split(" #")[0])
             print(f"{c}[{who}]{RESET} {text}", flush=True, file=self.stream)
             self.log_file.write(json.dumps({"t": time.time(), "who": who, "kind": kind, "text": text}) + "\n")
+            self.log_file.flush()
+
+    def record(self, **fields) -> None:
+        """Writes a structured event to the log only (the desktop app reads these)."""
+        with self.lock:
+            self.log_file.write(json.dumps({"t": time.time(), **fields}) + "\n")
             self.log_file.flush()
 
     def approve(self, who: str, command: str) -> bool:

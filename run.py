@@ -67,7 +67,7 @@ def cmd_link(team_file: str, workspace: str) -> None:
     server = {"command": sys.executable,
               "args": [str(HERE / "mcp_server.py"), "--workspace", str(folder), "--team", str(Path(team_file).resolve())]}
     mcp_file = folder / ".mcp.json"
-    data = json.loads(mcp_file.read_text()) if mcp_file.exists() else {}
+    data = json.loads(mcp_file.read_text(encoding="utf-8")) if mcp_file.exists() else {}
     data.setdefault("mcpServers", {})["team"] = server
     mcp_file.write_text(json.dumps(data, indent=2) + "\n")
     print(f"Wrote {mcp_file}: Claude Code opened in that folder will offer the 'team' tools "

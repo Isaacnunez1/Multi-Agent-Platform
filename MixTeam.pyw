@@ -1,0 +1,151 @@
+"""MixTeam: start the app. Opens a window where you talk to the manager and watch the team.
+
+    pythonw MixTeam.pyw            normal start (the installer's shortcut does this)
+    python MixTeam.pyw --selftest  check the install works, then exit
+"""
+
+import argparse
+import json
+import os
+import shutil
+import subprocess
+import sys
+import time
+import traceback
+import urllib.request
+import webbrowser
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+from desktop.paths import WINDOWS, data_dir, python_console, refresh_path  # noqa: E402
+
+
+def message_box(text: str) -> None:
+    if WINDOWS:
+        import ctypes
+        ctypes.windll.user32.MessageBoxW(None, text, "MixTeam", 0x10)
+    else:
+        print(text, file=sys.stderr)
+
+
+def find_edge() -> str | None:
+    for base in (os.environ.get("ProgramFiles(x86)"), os.environ.get("ProgramFiles"), os.environ.get("LOCALAPPDATA")):
+        if base:
+            exe = Path(base) / "Microsoft" / "Edge" / "Application" / "msedge.exe"
+            if exe.exists():
+                return str(exe)
+    return shutil.which("msedge")
+
+
+def already_running(lock: Path) -> str | None:
+    """If MixTeam is open already, returns its address so we just show another window."""
+    try:
+        info = json.loads(lock.read_text(encoding="utf-8"))
+        token = info["url"].split("#", 1)[1]
+        req = urllib.request.Request(info["url"].split("#")[0] + "api/ping", data=b"{}", method="POST",
+                                     headers={"X-Token": token, "Content-Type": "application/json"})
+        with urllib.request.urlopen(req, timeout=2) as r:
+            if r.status == 200:
+                return info["url"]
+    except Exception:
+        return None
+    return None
+
+
+def open_window(url: str, home: Path) -> subprocess.Popen | None:
+    """A window of its own: Microsoft Edge in app mode (no tabs or address bar), else the browser."""
+    edge = find_edge() if WINDOWS else None
+    if edge:
+        return subprocess.Popen([edge, f"--app={url}", f"--user-data-dir={home / 'window'}",
+                                 "--window-size=1320,860", "--no-first-run", "--no-default-browser-check"])
+    webbrowser.open(url)
+    return None
+
+
+def selftest() -> int:
+    from desktop.server import App, serve_in_background
+    home = Path(os.environ.get("MIXTEAM_HOME") or data_dir())
+    app = App(home)
+    _, url = serve_in_background(app)
+    token = url.split("#", 1)[1]
+    req = urllib.request.Request(url.split("#")[0] + "api/state", headers={"X-Token": token})
+    state = json.loads(urllib.request.urlopen(req, timeout=60).read())
+    print("employees:", ", ".join(e["name"] for e in state["team"]["employees"]) or "(none installed)")
+    print("left out:", len(state["team"]["skipped"]))
+    print("apps:", {k: (v["installed"], v["version"]) for k, v in state["apps"].items()})
+    # The team server starts and offers its tools.
+    import asyncio
+    from mcp import ClientSession, StdioServerParameters
+    from mcp.client.stdio import stdio_client
+    root = Path(__file__).resolve().parent
+
+    async def tools() -> list[str]:
+        params = StdioServerParameters(command=python_console(), args=[
+            str(root / "mcp_server.py"), "--workspace", str(home), "--team", str(app.team_file),
+            "--log-dir", str(home / "runs" / "selftest")])
+        async with stdio_client(params) as (r, w), ClientSession(r, w) as s:
+            await s.initialize()
+            return sorted(t.name for t in (await s.list_tools()).tools)
+
+    names = asyncio.run(tools())
+    print("team tools:", names)
+    assert names == ["consult", "delegate", "results", "team_members"], names
+    print("SELFTEST OK")
+    return 0
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--selftest", action="store_true")
+    parser.add_argument("--no-window", action="store_true", help="Just serve; print the address")
+    parser.add_argument("--port", type=int, default=0)
+    args = parser.parse_args()
+    refresh_path()
+    if args.selftest:
+        sys.exit(selftest())
+
+    home = data_dir()
+    lock = home / "running.json"
+    url = already_running(lock)
+    if url:
+        open_window(url, home)
+        return
+
+    from desktop.server import App, serve_in_background
+    app = App()
+    server, url = serve_in_background(app, args.port)
+    lock.write_text(json.dumps({"url": url, "pid": os.getpid()}), encoding="utf-8")
+    try:
+        if args.no_window:
+            print(url, flush=True)
+            while True:
+                time.sleep(3600)
+        started = time.time()
+        window = open_window(url, home)
+        if window is not None:
+            window.wait()
+        if window is None or time.time() - started < 5:
+            # The window handed off to a browser that was already open: stay up while the
+            # page keeps checking in (it pings every few seconds while open).
+            while time.time() - app.last_ping < 180:
+                time.sleep(5)
+    finally:
+        app.manager.stop()
+        server.shutdown()
+        try:
+            lock.unlink()
+        except OSError:
+            pass
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except SystemExit:
+        raise
+    except BaseException:
+        crash = data_dir() / "crash.log"
+        crash.write_text(traceback.format_exc(), encoding="utf-8")
+        message_box(f"MixTeam stopped because of an error. Details were saved to:\n{crash}")
+        raise

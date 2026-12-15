@@ -7,6 +7,35 @@ They work together on one project folder on your PC.
 its own official command-line app, signed in with your normal account. Usage counts against
 each plan's limits.
 
+## Get the app (Windows)
+
+1. Open the [Releases page](https://github.com/Isaacnunez1/Multi-Agent-Platform/releases), download
+   **MixTeam-Setup-….exe** and run it. It installs for your user only, with no admin prompt, and
+   brings its own Python, so there is nothing else to install first.
+   The first time, Windows may say "Windows protected your PC": click **More info**, then
+   **Run anyway**. The app isn't signed with a paid certificate, so Windows doesn't know it yet.
+2. MixTeam opens on **Setup**:
+   - **Claude Code** (needed): press **Install**, then **Sign in** and finish in your browser.
+   - **Codex** (optional, for the GPT employees): press **Install**, then **Sign in** and choose
+     "Sign in with ChatGPT". If Node.js is missing, the app installs it first through winget
+     (Windows may ask for permission).
+   - **Project folder**: press **Browse…** and pick the folder the team works in. Start with a
+     test folder.
+3. Type what you want in the chat. The manager (Opus 5.5) hands out the work. The **Work board**
+   on the right shows each assignment as it runs, and each employee's report.
+
+**Where your things live:** settings, your own `team.toml` and conversation logs are in
+`%APPDATA%\MixTeam`. **Edit team** opens your `team.toml`; after saving it, press **Check again**
+in Setup. Updating the app (installing a newer Setup) keeps them.
+
+**What the manager can do in the app:** it reads your project and hands out work. It can't edit
+files or run commands itself, and it can't ask you for permission mid-task, so everything is
+done by employees. They edit files in the project folder; Codex employees run commands inside
+Codex's workspace sandbox.
+
+The rest of this page covers using the team from a terminal instead of the app, how the team
+works, and how to change it.
+
 ## How it's organized: a company
 
 **Claude Opus 5.5 is the manager (the CEO).** It's the Claude Code session you chat with. It
@@ -43,7 +72,7 @@ The costs are estimates in `team.toml`: tune them to how fast each plan runs out
 - `consult`: ask several employees the same question.
 - `results`: collect their reports.
 
-## Setup (once)
+## Setup without the app (terminal)
 
 1. **Install Python 3.11 or newer**, then the requirements from this folder:
    ```bash
@@ -131,3 +160,9 @@ python -m pytest tests -q
 - `mixteam/cli.py`: runs a teammate's app.
 - `mixteam/team.py`, `mixteam/models.py`, `mixteam/tools.py`: team logic and API mode.
 - `run.py`: `check`, `link`, and the API-mode commands.
+- `MixTeam.pyw`: starts the desktop app (a window over a local server only it can talk to).
+- `desktop/`: the app: setup checks and installs (`apps.py`), the manager runner (`manager.py`),
+  the local server (`server.py`) and the window (`ui/index.html`).
+- `packaging/`: how the Windows installer is built (`build.py`, `MixTeam.iss`).
+- `.github/workflows/windows-app.yml`: builds and tests the installer on Windows for every push,
+  and publishes it on the Releases page when a `v…` tag is pushed.
