@@ -164,5 +164,5 @@ python -m pytest tests -q
 - `desktop/`: the app: setup checks and installs (`apps.py`), the manager runner (`manager.py`),
   the local server (`server.py`) and the window (`ui/index.html`).
 - `packaging/`: how the Windows installer is built (`build.py`, `MixTeam.iss`).
-- `.github/workflows/windows-app.yml`: builds and tests the installer on Windows for every push,
-  and publishes it on the Releases page when a `v…` tag is pushed.
+- `.github/workflows/windows-app.yml`: builds and tests the installer on Windows for every push
+  and publishes it on the Releases page (the newest is always under "Latest").
