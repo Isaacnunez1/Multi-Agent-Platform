@@ -1,5 +1,5 @@
 __pycache__/
 .venv/
-outputs/
-# IDs of your own environment and agents, made by setup_team.py
-team.json
+.pytest_cache/
+# Transcripts of your team's runs
+runs/

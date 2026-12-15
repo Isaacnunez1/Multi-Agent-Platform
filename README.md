@@ -1,86 +1,104 @@
 # Multi-Agent Platform
 
-A software team of Claude agents that works on your GitHub repos together:
+A software team made of different AIs: **Claude, ChatGPT, Gemini, Grok and Meta's Muse**.
+They work together on one project folder on your PC, using the same tools.
 
-| Agent | Model | Does | Tools |
+| Seat | Default AI | Does | Tools |
 |---|---|---|---|
-| **Lead Engineer** | Claude Opus 5.5 | Plans, delegates, checks every report against the code, pushes a branch, writes the summary | All built-in tools |
-| **Coder** | Claude Sonnet 5.5 | Makes one well-scoped change | All built-in tools |
-| **Reviewer** | Claude Sonnet 5.5 | Read-only review with `file:line` findings | read, glob, grep |
-| **Tester** | Claude Sonnet 5.5 | Writes and runs tests, edits test files only | All built-in tools |
+| **Lead** | Claude Opus 5.5 | Talks to you, plans, delegates, checks every report against the code, delivers | all |
+| **Coder** | ChatGPT (GPT-5.5) | Makes one well-scoped change | all |
+| **Reviewer** | Gemini | Reviews code; read-only | list, read, search |
+| **Tester** | Grok | Writes and runs tests | all |
+| **Muse** | Meta Muse Spark | Second opinion on design and edge cases; read-only | list, read, search |
 
-All four share one sandbox container with the repo cloned under `/workspace`; each runs in its
-own thread with its own context, and they talk through the Lead. For big jobs (a whole-codebase
-review or migration) the Lead can start a **workflow run** that hands each file or module to its
-own Coder or Reviewer in parallel.
+Any seat can run on any provider: change `provider` and `model` in `team.toml`. Add seats
+by copying an `[[agents]]` block.
 
-It is built on **Claude Managed Agents** (beta): Anthropic runs the agent loop and the sandbox,
-so there is no server for you to host. You pay for tokens plus session runtime, and session
-history is kept until you delete it.
+## How they collaborate
+
+- **delegate**: the Lead hands a teammate a self-contained assignment and gets its report
+  back. Several assignments in one turn run **in parallel**. If one agent gets two at once,
+  a fresh copy of it takes the second.
+- **consult**: the Lead asks several teammates the same question at once (a roundtable),
+  e.g. "Muse and Reviewer: what could go wrong with this plan?", and weighs the answers.
+- Everyone shares the folder, not each other's conversation, so briefs and reports carry the
+  file paths and context. Each agent remembers its own earlier assignments.
+- If one AI is down, or its key is wrong, that agent reports the error and the Lead gives
+  the work to someone else.
+
+## Tools (the same for every AI)
+
+`list_files`, `read_file`, `write_file`, `edit_file`, `search`, `run_command`. Paths can't leave
+the project folder. **Every command needs your OK** (`Allow? [y/N]`) unless you set
+`commands = "auto"` in `team.toml`. If the folder is a git repo, the Lead works on a
+`team/<topic>` branch and commits, and doesn't push unless you ask.
 
 ## Setup
+
+You need Python 3.11 or newer.
 
 ```bash
 pip install -r requirements.txt
 ```
 
-Sign in to the Claude API (a Claude Console account; no key to copy):
+Set a key for each AI you want on the team. Seats without a key are left out, so you can start
+with Claude alone and add the others later.
+
+| AI | Environment variable | Get a key at |
+|---|---|---|
+| Claude | `ANTHROPIC_API_KEY` (or run `ant auth login`) | platform.claude.com |
+| ChatGPT | `OPENAI_API_KEY` | platform.openai.com |
+| Gemini | `GEMINI_API_KEY` | aistudio.google.com |
+| Grok | `XAI_API_KEY` | console.x.ai |
+| Muse | `META_API_KEY` | dev.meta.ai (public preview, US) |
+
+On Windows (PowerShell), set a key like this, then open a new terminal:
 
 ```bash
-ant auth login
+setx OPENAI_API_KEY "sk-..."
 ```
 
-Or set `ANTHROPIC_API_KEY` instead. Then create the team once:
+Each AI bills to its own account. Each provider only ever gets its own key.
+
+Then check that the keys work and the model names exist:
 
 ```bash
-python setup_team.py
+python run.py check
 ```
 
-This makes the sandbox environment and the four agents and saves their IDs in `team.json`.
-After you edit `team.py`, run it again: it updates the same agents in place.
-
-## Give the team a task
-
-The agents push to GitHub with a token you provide. Make a fine-grained token with
-**Contents: Read and write** on the repo(s), then:
+Model names change often. If one shows NOT FOUND, list the ones your key can use and put the
+right one in `team.toml`:
 
 ```bash
-export GITHUB_TOKEN=github_pat_...
+python run.py models gemini
 ```
+
+## Use it
 
 ```bash
-python run.py --repo https://github.com/you/your-project "Add a --dry-run flag to the CLI, with tests"
+python run.py task C:/code/my-app "Add a --dry-run flag to the CLI, with tests"
 ```
 
-What happens:
+You watch every hand-off live, color-coded per agent, approve commands, and after the Lead's
+answer you can keep talking to it. Leave out the task to start by chatting. Transcripts go to
+`runs/<time>/` (`log.jsonl` with everything, `summary.md` with the final answer).
 
-1. The task goes in as an **outcome** with a definition of done (`RUBRIC` in `run.py`): a
-   separate grader checks the result and sends the team back to work until it passes (max 3 rounds).
-2. You watch hand-offs live in the terminal, color-coded per agent. Every session also has a
-   Console link with the full transcript, including each agent's own thread.
-3. If a tool call needs your OK, the terminal asks `Allow? [y/N]`.
-4. The Lead pushes a `claude/<topic>` branch (never main) and writes `summary.md`, which is
-   downloaded to `outputs/<session id>/`.
-5. Type a follow-up to keep going in the same session, or press Enter to stop. Resume later with
-   `python run.py --session sesn_... "next thing"`.
+## Tests
 
-Options: `--budget 20` (hard USD cap per session, default $20), `--chat` (plain conversation, no
-grader), `--unattended` (deny held tool calls instead of asking), `--repo` repeatable for
-several repos.
+These run offline, with no keys, network or cost. Fake versions of each provider's API test
+the adapters, and a scripted team run tests delegation, the roundtable, file edits, commands
+and the folder boundary.
 
-## Cost controls
+```bash
+python -m pytest tests -q
+```
 
-- Every session has a hard budget; at the cap it pauses (not lost) until you raise it.
-- Workers run on Sonnet 5.5; only the Lead uses Opus 5.5.
-- Workflow runs are **on**: they start many agents at once, which is fast but uses more tokens.
-  To turn them off, set `"workflows": {"type": "disabled"}` in `team.multiagent()` and rerun
-  `setup_team.py`.
-- Async tools are on: agents keep working while long commands run.
+## How it's built
 
-## Customizing
-
-- **Roles and prompts**: `team.py`. Add an agent to `WORKERS` and to the roster in `multiagent()`
-  (up to 20).
-- **Web access**: off. Set `WEB = True` and list sites in `ALLOWED_HOSTS` in `team.py`.
-- **Opening pull requests**: the agents push branches; to have them open PRs too, add the GitHub
-  MCP server and a vault credential (see the Managed Agents docs on MCP servers and vaults).
+- `team.toml`: seats, providers and settings.
+- `mixteam/models.py`: one adapter per API style. These are Anthropic Messages (Claude),
+  OpenAI Responses (ChatGPT, Grok, Muse), and OpenAI Chat Completions (Gemini's
+  OpenAI-compatible endpoint). Each keeps its conversation in its provider's own format.
+- `mixteam/tools.py`: the shared tools and the folder boundary.
+- `mixteam/team.py`: the Lead, delegation, the roundtable, parallel work, approvals and logs.
+- `run.py`: the command line.
