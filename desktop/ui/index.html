@@ -172,6 +172,110 @@
   .desk.break { opacity: .45; }
   .desk.boss .table { width: 210px; }
   .desk.boss .avatar.l { width: 100px; height: 100px; }
+
+  /* the office: floor on the left, the live conversation on the right */
+  .office { display: grid; grid-template-columns: 1fr 300px; padding: 0 !important; overflow: hidden !important; }
+  .office .ofloor { overflow: auto; padding: 20px 26px; min-height: 0; position: relative; }
+  .office .meetbanner { max-width: 820px; margin: 0 auto 12px; display: flex; align-items: center; gap: 10px; border: 1px solid var(--gold); border-radius: 10px; padding: 8px 12px; background: rgba(200,180,138,.07); font-size: 13px; color: var(--bright); cursor: pointer; }
+  .office .meetbanner .live { width: 8px; height: 8px; border-radius: 50%; background: var(--amber); animation: livepulse 1.2s infinite; }
+  .olive { border-left: 1px solid var(--line); background: rgba(8,8,10,.55); display: grid; grid-template-rows: auto 1fr; min-height: 0; }
+  .olive .oh { padding: 12px 14px 8px; font: italic 400 16px var(--serif); color: var(--gold-light); border-bottom: 1px solid var(--line-soft); display: flex; align-items: center; gap: 8px; }
+  .olive .oh small { font: 400 11px var(--sans); color: var(--muted); margin-left: auto; font-style: normal; }
+  .olive .ol { overflow: auto; padding: 10px 12px 16px; display: flex; flex-direction: column; gap: 8px; }
+  .olive .li { display: flex; gap: 8px; align-items: flex-start; font-size: 12.5px; line-height: 1.45; animation: popin .35s ease; }
+  .olive .li .avatar.s { width: 26px; height: 26px; }
+  .olive .li .tx { min-width: 0; color: var(--soft); }
+  .olive .li .tx b { color: var(--bright); font-weight: 600; }
+  .olive .li.you { justify-content: flex-end; }
+  .olive .li.you .tx { background: rgba(200,180,138,.12); border: 1px solid var(--line-strong); border-radius: 10px 10px 2px 10px; padding: 6px 9px; color: var(--bright); max-width: 85%; }
+  .olive .li.boss .tx { background: #121214; border: 1px solid var(--line); border-radius: 2px 10px 10px 10px; padding: 6px 9px; }
+  .olive .li.boss .tx.body p { margin: 0 0 5px; } .olive .li.boss .tx.body ul { margin: 0 0 5px; padding-left: 16px; }
+  .olive .li.act .tx { font-style: italic; color: var(--muted); }
+  .olive .li.ok .tx b { color: var(--sage); } .olive .li.bad .tx b { color: var(--rose); }
+  .olive .typing { color: var(--muted); font-size: 12px; font-style: italic; padding-left: 34px; }
+  @media (max-width: 1000px) { .office { grid-template-columns: 1fr; } .olive { display: none; } }
+  @keyframes popin { from { opacity: 0; transform: translateY(6px) scale(.97) } to { opacity: 1; transform: none } }
+  @keyframes sway { 0%, 100% { transform: rotate(0) translateY(0) } 25% { transform: rotate(-2.5deg) translateY(-1px) } 75% { transform: rotate(2.5deg) translateY(-1px) } }
+  @keyframes stretch { 0%, 86%, 100% { transform: scale(1) } 90% { transform: scale(1.04, 1.1) translateY(-6px) } 94% { transform: scale(1) } }
+  @keyframes steam { 0% { opacity: 0; transform: translate(0, 0) scale(.6) } 30% { opacity: .7 } 100% { opacity: 0; transform: translate(4px, -22px) scale(1.4) } }
+  @keyframes zzz { 0% { opacity: 0; transform: translate(0, 0) scale(.7) } 25% { opacity: 1 } 100% { opacity: 0; transform: translate(16px, -34px) scale(1.25) } }
+  @keyframes keys { 0%, 100% { transform: scaleY(.3) } 50% { transform: scaleY(1) } }
+  @keyframes dots { 0%, 20% { opacity: .2 } 50% { opacity: 1 } 100% { opacity: .2 } }
+  @keyframes cheer { 0%, 100% { transform: translateY(-14px) scale(1.06) rotate(0) } 25% { transform: translateY(-20px) scale(1.08) rotate(-4deg) } 75% { transform: translateY(-20px) scale(1.08) rotate(4deg) } }
+  @keyframes glowring { 0%, 100% { box-shadow: 0 0 0 0 rgba(230,214,179,.0) } 50% { box-shadow: 0 0 0 6px rgba(230,214,179,.18), 0 0 26px rgba(230,214,179,.28) } }
+  .desk.free .who2 { animation: sway 6s ease-in-out infinite, stretch 17s ease-in-out infinite; animation-delay: var(--d, 0s), calc(var(--d, 0s) * 3); transform-origin: 50% 100%; }
+  .desk.reporting .who2 { animation: cheer 1.1s ease-in-out infinite; }
+  .desk .mug::before, .desk .mug::after { content: ""; position: absolute; left: 2px; top: -6px; width: 5px; height: 8px; border-radius: 50%; background: rgba(230,214,179,.35); filter: blur(1.5px); opacity: 0; }
+  .desk.free .mug::before, .desk.boss .mug::before { animation: steam 2.6s ease-out infinite; }
+  .desk.free .mug::after, .desk.boss .mug::after { animation: steam 2.6s ease-out 1.3s infinite; }
+  .desk .keys { position: absolute; left: 16px; top: 6px; width: 42px; height: 8px; display: flex; gap: 2px; justify-content: center; align-items: flex-end; opacity: 0; }
+  .desk .keys i { width: 3px; height: 8px; background: var(--gold); border-radius: 1px; transform-origin: bottom; }
+  .desk.working .keys { opacity: .85; }
+  .desk.working .keys i { animation: keys .45s ease-in-out infinite; }
+  .desk.working .keys i:nth-child(2) { animation-delay: .12s } .desk.working .keys i:nth-child(3) { animation-delay: .27s } .desk.working .keys i:nth-child(4) { animation-delay: .06s } .desk.working .keys i:nth-child(5) { animation-delay: .2s }
+  .desk .zz { position: absolute; left: 58%; top: 26px; font: italic 600 13px var(--serif); color: var(--gold-light); opacity: 0; pointer-events: none; }
+  .desk.break .zz { animation: zzz 3s ease-out infinite; } .desk.break .zz + .zz { animation-delay: 1.5s; }
+  .desk.break .who2 { transform: rotate(-8deg) translateY(4px); }
+  .desk.working .who2 .avatar { animation: glowring 2.4s ease-in-out infinite; }
+  .desk .say { animation: popin .35s ease; }
+  .desk .say .d { animation: dots 1.2s infinite; } .desk .say .d:nth-child(2) { animation-delay: .2s } .desk .say .d:nth-child(3) { animation-delay: .4s }
+  .desk.boss .say { max-width: 300px; }
+  .desk.boss.talking .say { border-color: var(--gold-light); color: var(--gold-light); }
+  .flyer { position: fixed; z-index: 60; pointer-events: none; font-size: 12px; color: var(--ink); background: var(--gold-light); border-radius: 8px; padding: 3px 8px; box-shadow: 0 6px 20px rgba(0,0,0,.5); white-space: nowrap; max-width: 220px; overflow: hidden; text-overflow: ellipsis;
+    transition: transform 1.1s cubic-bezier(.45,.05,.35,1), opacity .3s ease; }
+  .flyer.back { background: var(--sage); }
+  .flyer.you { background: #f4ecda; }
+  /* the meeting room */
+  .meeting { overflow: auto; padding: 18px 26px 30px; background: radial-gradient(ellipse at 50% 35%, rgba(200,180,138,.09), transparent 60%); }
+  .mroom { max-width: 900px; margin: 0 auto; }
+  .mhead { text-align: center; margin-bottom: 4px; }
+  .mhead .eb { font-size: 11px; letter-spacing: .14em; text-transform: uppercase; color: var(--muted); display: inline-flex; align-items: center; gap: 8px; }
+  .mhead .eb .live { width: 8px; height: 8px; border-radius: 50%; background: var(--amber); animation: livepulse 1.2s infinite; }
+  .mhead h2 { margin: 6px 0 0; font: italic 400 24px var(--serif); color: var(--gold-light); }
+  .mhead .rounds { display: inline-flex; gap: 6px; margin-top: 8px; }
+  .mhead .rounds span { font-size: 11px; color: var(--muted); border: 1px solid var(--line); border-radius: 20px; padding: 2px 10px; }
+  .mhead .rounds span.on { color: var(--ink); background: var(--gold); border-color: var(--gold); }
+  .mtable-wrap { position: relative; height: 470px; margin: 6px auto 0; }
+  .mtable { position: absolute; left: 21%; right: 21%; top: 30%; bottom: 30%; border-radius: 50%; border: 2px solid var(--gold);
+    background: radial-gradient(ellipse at 50% 40%, #2a2217, #14110c 70%); box-shadow: 0 20px 60px rgba(0,0,0,.6), inset 0 0 40px rgba(0,0,0,.6); display: flex; align-items: center; justify-content: center; text-align: center; padding: 0 12%; }
+  .mtable .center { font: italic 400 14px var(--serif); color: var(--soft); }
+  .mtable .center b { display: block; font: 500 11px var(--sans); letter-spacing: .12em; text-transform: uppercase; color: var(--muted); margin-bottom: 4px; font-style: normal; }
+  .seat { position: absolute; transform: translate(-50%, -50%); text-align: center; width: 120px; z-index: 2; }
+  .seat .avatar.l { width: 70px; height: 70px; margin: 0 auto; transition: transform .4s ease; }
+  .seat .nm { font: 500 14px var(--serif); color: var(--bright); margin-top: 7px; }
+  .seat .nm small { display: block; font: 400 10px var(--sans); color: var(--muted); }
+  .seat.thinking .avatar { animation: bob 1s infinite; }
+  .seat.speaking .avatar { animation: glowring 1.6s ease-in-out infinite; transform: scale(1.08); }
+  .seat.waiting { opacity: .55; }
+  .seat .bub { position: absolute; left: 50%; transform: translateX(-50%); width: 210px; font-size: 12px; line-height: 1.45; color: var(--bright); background: #121214; border: 1px solid var(--line-strong); border-radius: 12px; padding: 7px 10px; text-align: left; z-index: 4; box-shadow: 0 8px 24px rgba(0,0,0,.5); }
+  .seat .bub.fresh { animation: popin .45s ease; }
+  .seat.up .bub { top: 100%; margin-top: 6px; } .seat.down .bub { bottom: 100%; margin-bottom: 6px; }
+  .seat.side-l .bub { left: 100%; top: -24px; transform: none; margin-left: 4px; } .seat.side-r .bub { left: auto; right: 100%; top: -24px; transform: none; margin-right: 4px; }
+  .seat.boss.side-l .bub { top: 10px; }
+  .seat.speaking .bub { border-color: var(--gold); }
+  .seat .bub.think { width: auto; white-space: nowrap; color: var(--muted); font-style: italic; }
+  .seat .bub .d { animation: dots 1.2s infinite; } .seat .bub .d:nth-child(2) { animation-delay: .2s } .seat .bub .d:nth-child(3) { animation-delay: .4s }
+  .seat.boss .avatar.l { width: 84px; height: 84px; }
+  .seat.boss .bub { border-color: var(--gold); }
+  .resolution { margin: 10px auto 0; max-width: 680px; border: 1px solid var(--gold); border-radius: 14px; padding: 18px 22px; background: linear-gradient(180deg, rgba(200,180,138,.10), rgba(200,180,138,.03)); animation: popin .6s ease; box-shadow: 0 16px 50px rgba(0,0,0,.45); }
+  .resolution .eb { font-size: 11px; letter-spacing: .14em; text-transform: uppercase; color: var(--gold); }
+  .resolution h3 { margin: 6px 0 4px; font: 400 22px var(--serif); color: var(--bright); line-height: 1.3; }
+  .resolution .why { color: var(--soft); font-size: 13px; }
+  .resolution ol { margin: 12px 0 0; padding-left: 20px; font-size: 13px; color: var(--bright); } .resolution ol li { margin: 3px 0; }
+  .resolution .votes { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
+  .resolution .vote { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; border: 1px solid var(--line-strong); border-radius: 20px; padding: 2px 10px 2px 3px; color: var(--soft); }
+  .resolution .vote .avatar.s { width: 22px; height: 22px; }
+  .resolution .vote.yes { border-color: var(--sage); } .resolution .vote.yes b { color: var(--sage); }
+  .resolution .vote.no { border-color: var(--rose); } .resolution .vote.no b { color: var(--rose); }
+  .minutes { max-width: 680px; margin: 18px auto 0; }
+  .minutes summary { cursor: pointer; color: var(--muted); font-size: 12px; }
+  .minutes .m { display: flex; gap: 8px; font-size: 12.5px; color: var(--soft); margin: 7px 0; } .minutes .m b { color: var(--bright); white-space: nowrap; }
+  .minutes .m .r { color: var(--faint); font-size: 11px; white-space: nowrap; }
+  .meetcard { display: flex; align-items: center; gap: 12px; border: 1px solid var(--gold); border-radius: 12px; padding: 10px 14px; margin: 8px 0; background: rgba(200,180,138,.06); }
+  .meetcard .t1 { font: 400 16px var(--serif); color: var(--bright); } .meetcard .t2 { font-size: 12px; color: var(--muted); }
+  .meetcard button { margin-left: auto; }
+  .row .resolution { margin: 0; max-width: none; }
+  #meetTab .live { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--amber); margin-left: 6px; animation: livepulse 1.2s infinite; vertical-align: middle; }
   /* the live preview */
   .pview { display: grid; grid-template-rows: auto 1fr; min-height: 0; padding: 12px 22px 6px; gap: 10px; }
   .pbar { display: flex; gap: 8px; align-items: center; }
@@ -490,9 +594,11 @@
   </aside>
 
   <section class="center">
-    <div class="ctabs" id="ctabs"><button data-view="chat" class="on">Chat</button><button data-view="office">Office</button><button data-view="preview">Preview</button></div>
+    <div class="ctabs" id="ctabs"><button data-view="chat" class="on">Chat</button><button data-view="office">Office</button><button data-view="meeting" id="meetTab" hidden>Meeting</button><button data-view="preview">Preview</button></div>
     <div class="chat view" id="chat"></div>
-    <div class="office view" id="office" hidden></div>
+    <div class="office view" id="office" hidden><div class="ofloor" id="ofloor"></div>
+      <aside class="olive"><div class="oh">Conversation <small id="oliveState"></small></div><div class="ol" id="olive"><div class="empty">Ask something below and watch the team work on it here.</div></div></aside></div>
+    <div class="meeting view" id="meeting" hidden></div>
     <div class="pview view" id="pview" hidden>
       <div class="pbar"><div class="addr" id="pvAddr">Preview</div><button id="pvRun" style="display:none">Start the app</button>
         <button id="pvRefresh">Refresh</button><button id="pvOpen">Open in browser</button></div>
@@ -932,6 +1038,8 @@ function handle(ev) {
       if (!ev.restored) setTimeout(loadChats, 700);
       const picsIn = (String(ev.text).match(/\[Attached picture: ([^ \]]+)/g) || []).length;
       const shown = String(ev.text).replace(/\n*\[Attached picture:[^\]]*\]/g, "").trim();
+      liveAdd(`<div class="tx">${esc(shown)}</div>`, "you");
+      if (!ev.restored) fly($("input"), deskEl("manager"), "You: " + shown.slice(0, 60), "you");
       add(`<div class="row you"><div class="bubble">${esc(shown)}${picsIn ? `<div style="font-size:11px;color:var(--muted);margin-top:4px">+ ${picsIn} picture${picsIn > 1 ? "s" : ""}</div>` : ""}</div></div>`, true); break;
     }
     case "handover":
@@ -942,16 +1050,42 @@ function handle(ev) {
     case "manager": {
       const who = ev.backup ? nova : atlas;
       if (!ev.restored && booted) speak(ev.text);
-      add(`<div class="row">${avatar(who, "idle", "s")}<div class="content"><div class="who">${esc(who.nickname)}</div>
-        <div class="bubble body">${md(ev.text)}</div></div></div>`); break; }
+      const res = parseResolution(ev.text);
+      if (res && meeting && !meeting.result) {
+        meeting.result = res; meeting.boss = { state: "said", line: res.decision, changed: Date.now() };
+        meeting.minutes.push({ who: who.nickname, text: "Resolution: " + res.decision, round: Math.max(1, meeting.round) });
+        if (booted && !ev.restored && view !== "meeting") setTimeout(() => setView("meeting"), 300);
+        renderMeeting();
+      } else if (meeting && meeting.live) { meeting.boss = { state: "said", line: brief(ev.text, 160), changed: Date.now() }; renderMeeting(); }
+      if (!ev.restored) bossSay = { text: brief(ev.text, 110), until: Date.now() + 9000 };
+      liveAdd(`${avatar(who, "idle", "s")}<div class="tx body">${res ? `<b>Resolution:</b> ${esc(res.decision)}` : md(ev.text)}</div>`, "boss");
+      add(`<div class="row">${avatar(who, "idle", "s")}<div class="content"><div class="who">${esc(who.nickname)}${res ? "<small>meeting result</small>" : ""}</div>
+        ${res ? resolutionHtml(res) : `<div class="bubble body">${md(ev.text)}</div>`}</div></div>`); break; }
+    case "meeting_start":
+      meeting = { topic: ev.topic || "", round: 0, seats: {}, minutes: [], result: null, live: true, boss: { state: "said", line: "Thanks for coming, everyone. Let's hear what you think.", changed: Date.now() } };
+      add(`<div class="meetcard"><div><div class="t1">Team meeting: ${esc(ev.topic || "what to do next")}</div><div class="t2">Watch everyone discuss it around the table, live.</div></div><button class="primary" data-go-view="meeting">Open the meeting room</button></div>`);
+      liveAdd(`<div class="tx">Team meeting started: <b>${esc(ev.topic || "")}</b></div>`, "act");
+      if (booted && !ev.restored) setView("meeting"); else meetingTab();
+      break;
     case "tool": {
       const a = ev.args || {};
       if (ev.name === "delegate") {
         const p = person(a.agent);
+        liveAdd(`<div class="tx"><b>${esc(boss.nickname)} → ${esc(p.nickname)}</b> ${esc(brief(a.task, 120))}</div>`, "act");
+        fly(deskEl("manager"), deskEl(p.name), "Task for " + p.nickname);
         add(`<div class="assign"><div class="card">${avatar(p, "idle", "s")}<div style="min-width:0"><b>${esc(boss.nickname)} → ${esc(p.nickname)}</b>
           <div>${esc(brief(a.task, 150))}</div></div></div></div>`);
       } else if (ev.name === "consult") {
         const names = (a.agents || []).map(n => person(n).nickname).join(", ");
+        liveAdd(`<div class="tx"><b>${esc(boss.nickname)} asks ${esc(names)}</b> ${esc(brief(a.question, 120))}</div>`, "act");
+        for (const n of a.agents || []) fly(deskEl("manager"), deskEl(person(n).name), "Question for " + person(n).nickname);
+        if (meeting && meeting.live && !meeting.result) {
+          meeting.round++;
+          for (const n of a.agents || []) { const st = seatOf(n); st.state = "waiting"; }
+          meeting.boss = { state: "said", line: brief(a.question, 160), changed: Date.now() };
+          meeting.minutes.push({ who: boss.nickname, text: brief(a.question, 200), round: meeting.round });
+          renderMeeting();
+        }
         add(`<div class="assign"><div class="card"><div style="min-width:0"><b>${esc(boss.nickname)} asks ${esc(names)}</b>
           ${clampBlock(`<div>${esc(a.question)}</div>`, (a.question || "").length > 220)}</div></div></div>`);
       } else if (["Read", "Glob", "Grep"].includes(ev.name)) {
@@ -963,6 +1097,7 @@ function handle(ev) {
     case "job_start": {
       jobs.set(ev.job, { ...ev, state: "running" });
       const p = person(ev.agent);
+      if (meeting && meeting.live && !meeting.result && ev.mode === "consult") { const st = seatOf(ev.agent); st.state = "thinking"; renderMeeting(); }
       add(`<div class="row employee working" id="job-${esc(ev.job)}">${avatar(p, "working", "s")}<div class="content">
         <div class="who">${esc(p.nickname)}<small>${esc(p.title)}</small></div>
         <div class="bubble">${ev.mode === "consult" ? "Thinking about it" : "Working on it"}… <span data-live-job="${esc(ev.job)}">0s</span></div></div></div>`);
@@ -972,6 +1107,13 @@ function handle(ev) {
       const j = jobs.get(ev.job) || { job: ev.job, agent: ev.agent, brief: "", t: ev.t, mode: "delegate" };
       Object.assign(j, { state: ev.ok ? "done" : "failed", report: ev.report, seconds: ev.seconds, doneAt: ev.restored ? 0 : Date.now() }); jobs.set(ev.job, j);
       const p = person(ev.agent), short = brief(ev.report), more = (ev.report || "").trim().length > short.length + 30;
+      liveAdd(`${avatar(p, ev.ok ? "happy" : "worried", "s")}<div class="tx"><b>${esc(p.nickname)}</b> ${esc(ev.ok ? brief(ev.report, 160) || "Done." : "Ran into a problem.")}</div>`, ev.ok ? "ok" : "bad");
+      if (!ev.restored) fly(deskEl(p.name), deskEl("manager"), ev.ok ? (j.mode === "consult" ? "Answer from " : "Report from ") + p.nickname : p.nickname + " needs help", "back");
+      if (meeting && meeting.live && !meeting.result && j.mode === "consult") {
+        const st = seatOf(ev.agent); Object.assign(st, { state: ev.ok ? "said" : "waiting", line: ev.ok ? brief(ev.report, 190) : "Couldn't answer this time.", changed: Date.now() });
+        meeting.minutes.push({ who: p.nickname, text: ev.ok ? brief(ev.report, 220) : "Couldn't answer.", round: Math.max(1, meeting.round) });
+        renderMeeting();
+      }
       const html = `<div class="row employee" id="job-${esc(ev.job)}">${avatar(p, ev.ok ? "happy" : "worried", "s")}<div class="content">
         <div class="who">${esc(p.nickname)}<small>${ev.ok ? (j.mode === "consult" ? "answered" : "done") : "ran into a problem"}${ev.seconds != null ? " · took " + fmt(ev.seconds) : ""}</small></div>
         <div class="bubble">${esc(short || "Done.")}${more ? `<details class="full"><summary>See the full report</summary><div class="body">${md(ev.report)}</div></details>` : ""}</div></div></div>`;
@@ -986,6 +1128,7 @@ function handle(ev) {
         <div class="t2">${esc(ev.about)} Everyone else keeps their spot.</div></div></div>`); break;
     case "changes": {
       lastChange = ev.after;
+      liveAdd(`<div class="tx">${ev.count} file${ev.count === 1 ? "" : "s"} changed <span style="color:var(--sage)">+${ev.added}</span> <span style="color:var(--rose)">−${ev.removed}</span></div>`, "act");
       const label = { added: "Added", removed: "Removed", changed: "Changed", renamed: "Renamed" };
       const list = (ev.files || []).slice(0, 6).map(f => `<li><span class="k ${f.status}">${label[f.status] || f.status}</span><span class="f" title="${esc(f.path)}">${esc(f.path)}</span></li>`).join("");
       const more = ev.count > 6 ? `<details class="full"><summary>${ev.count - 6} more</summary><ul>${(ev.files || []).slice(6).map(f => `<li><span class="k ${f.status}">${label[f.status] || f.status}</span><span class="f">${esc(f.path)}</span></li>`).join("")}</ul></details>` : "";
@@ -1005,17 +1148,23 @@ function handle(ev) {
       add(`<div class="notice">${esc(ev.text)}${ev.url ? ` · <a data-open-url="${esc(ev.url)}">Open on GitHub</a>` : ""}</div>`);
       refreshGithub(); break;
     case "notice": add(`<div class="notice">${esc(ev.text)}</div>`); break;
-    case "error": add(`<div class="oops">${avatar(boss, "worried", "s")}<div class="bubble"><b>Something went wrong.</b>\n${esc(ev.text)}</div></div>`); break;
+    case "error": liveAdd(`<div class="tx"><b>Something went wrong.</b> ${esc(brief(ev.text, 140))}</div>`, "bad"); add(`<div class="oops">${avatar(boss, "worried", "s")}<div class="bubble"><b>Something went wrong.</b>\n${esc(ev.text)}</div></div>`); break;
     case "turn_done":
       if (view === "preview") setTimeout(() => loadPreview(true), 400);
       for (const j of jobs.values()) if (j.state === "running") { j.state = "stopped";
         const el = $("job-" + j.job); if (el) el.querySelector(".bubble").textContent = "Stopped before finishing."; }
       if (document.hidden) document.title = "✓ Done · QoreBit";
       deskNotify(ev);
+      if (meeting && meeting.live) {
+        meeting.live = false;
+        if (!meeting.result) { const last = [...document.querySelectorAll("#chat .row:not(.you):not(.employee) .bubble.body")].pop();
+          if (last) meeting.result = { decision: brief(last.textContent, 240), why: "", steps: [], votes: [] }; }
+        renderMeeting();
+      }
       loadChats();
       loadStats();
       refreshPanels(); break;
-    case "new_chat": jobs.clear(); welcome(); refreshPanels(); break;
+    case "new_chat": jobs.clear(); meeting = null; bossSay = null; liveClear(); renderMeeting(); welcome(); refreshPanels(); break;
   }
 }
 function refreshPanels() { renderTeam(); renderStage(); renderThinking(); renderPlans(); if (view === "office") renderOffice(); }
@@ -1025,32 +1174,151 @@ let view = "chat", pv = null;
 function setView(v) {
   view = v;
   document.querySelectorAll("#ctabs button").forEach(b => b.classList.toggle("on", b.dataset.view === v));
-  $("chat").hidden = v !== "chat"; $("office").hidden = v !== "office"; $("pview").hidden = v !== "preview";
-  if (v === "office") renderOffice();
+  $("chat").hidden = v !== "chat"; $("office").hidden = v !== "office"; $("pview").hidden = v !== "preview"; $("meeting").hidden = v !== "meeting";
+  if (v === "office") { renderOffice(); const ol = $("olive"); ol.scrollTop = ol.scrollHeight; }
+  if (v === "meeting") renderMeeting();
   if (v === "preview") loadPreview(true);
 }
-function deskOf(p, name, isBoss) {
+
+// -- the office: desks update in place, so everyone keeps moving --------------------------
+let bossSay = null;   // what Atlas just said, shown over the desk for a few seconds
+function deskState(p, name, isBoss) {
   const j = isBoss ? null : jobOf(name);
   const recent = isBoss ? null : [...jobs.values()].filter(x => x.agent === name && x.doneAt && Date.now() - x.doneAt < 9000).pop();
-  let cls = "free", say = "";
-  if (isBoss) { if (busy) { cls = "working"; say = running().length ? "Managing the team" : "Thinking it through…"; } }
-  else if (p.on_break) { cls = "break"; say = "Zz… on a break"; }
-  else if (j) { cls = "working"; say = statusLine(j, p).replace(p.nickname + " ", ""); }
+  let cls = "free", say = "", dots = false;
+  if (isBoss) {
+    if (bossSay && Date.now() < bossSay.until) { cls = "working talking"; say = bossSay.text; }
+    else if (busy) { cls = "working"; say = running().length ? `Managing ${running().length === 1 ? "the work" : running().length + " jobs"}` : "Thinking it through"; dots = !running().length; }
+  }
+  else if (p.on_break) { cls = "break"; say = "On a break"; }
+  else if (j) { cls = "working"; say = statusLine(j, p).replace(p.nickname + " ", "").replace(/…$/, ""); dots = true; }
   else if (recent) { cls = "reporting"; say = recent.state === "done" ? `Done! Telling ${boss.nickname}` : "Ran into a problem"; }
-  return `<div class="desk ${cls} ${isBoss ? "boss" : ""}" data-profile="${isBoss ? "manager" : esc(name)}" title="${esc(p.nickname)}: click for their profile">
-    ${say ? `<div class="say">${esc(say)}</div>` : ""}
-    <div class="who2">${avatar(p, cls === "working" ? "working" : cls === "reporting" ? "happy" : "idle", "l")}</div>
-    <div class="table"><div class="laptop"></div><div class="mug"></div></div>
-    <div class="nm">${esc(p.nickname)}${isBoss ? "" : stats[name] ? ` <span class="lv">LV ${stats[name].level}</span>` : ""}<small>${esc(p.title)}</small></div></div>`;
+  const mood = cls.startsWith("working") ? "working" : cls === "reporting" ? (recent && recent.state !== "done" ? "worried" : "happy") : cls === "break" ? "sleepy" : "idle";
+  return { cls, say, dots, mood };
+}
+function deskShell(p, name, isBoss, i) {
+  return `<div class="desk ${isBoss ? "boss" : ""}" data-desk="${esc(name)}" data-profile="${isBoss ? "manager" : esc(name)}" style="--d:-${(i * 1.7) % 6}s" title="${esc(p.nickname)}: click for their profile">
+    <div class="say" hidden></div><div class="zz">z</div><div class="zz">z</div>
+    <div class="who2"></div>
+    <div class="table"><div class="laptop"></div><div class="keys"><i></i><i></i><i></i><i></i><i></i></div><div class="mug"></div></div>
+    <div class="nm"></div></div>`;
+}
+function deskEl(name) { return document.querySelector(`#ofloor [data-desk="${CSS.escape(name)}"]`); }
+function updateDesk(el, p, name, isBoss) {
+  const d = deskState(p, name, isBoss);
+  const cls = `desk ${d.cls}${isBoss ? " boss" : ""}`;
+  if (el.className !== cls) el.className = cls;
+  const say = el.querySelector(".say"), sayHtml = d.say ? esc(d.say) + (d.dots ? `<span class="d">.</span><span class="d">.</span><span class="d">.</span>` : "") : "";
+  if (say.dataset.h !== sayHtml) { say.dataset.h = sayHtml; say.innerHTML = sayHtml; say.hidden = !d.say; say.style.animation = "none"; void say.offsetWidth; say.style.animation = ""; }
+  const who = el.querySelector(".who2");
+  if (who.dataset.m !== d.mood) { who.dataset.m = d.mood; who.innerHTML = avatar(p, d.mood === "sleepy" ? "idle" : d.mood, "l"); }
+  const nm = `${esc(p.nickname)}${isBoss ? "" : stats[name] ? ` <span class="lv">LV ${stats[name].level}</span>` : ""}<small>${esc(p.title)}</small>`;
+  const n = el.querySelector(".nm"); if (n.dataset.h !== nm) { n.dataset.h = nm; n.innerHTML = nm; }
 }
 function renderOffice() {
+  const floor = $("ofloor"); if (!floor || !state) return;
   const team = (state.team.employees || []);
+  const sig = [boss.nickname, ...team.map(e => e.name)].join("|");
+  if (floor.dataset.sig !== sig) {
+    floor.dataset.sig = sig;
+    floor.innerHTML = `<div class="wall"><div class="window"></div><span id="wallText"></span><div class="window"></div></div>
+      <div id="meetBanner"></div>
+      <div class="boss-row">${deskShell(boss, "manager", true, 0)}</div>
+      <div class="floor">${team.map((e, i) => deskShell(e, e.name, false, i + 1)).join("")}</div>`;
+  }
   const n = running().length;
-  $("office").innerHTML = `<div class="wall"><div class="window"></div><span>${n ? `${n} at work` : busy ? `${esc(boss.nickname)} is thinking` : "A quiet moment in the office"}</span><div class="window"></div></div>
-    <div class="boss-row">${deskOf(boss, "manager", true)}</div>
-    <div class="floor">${team.map(e => deskOf(e, e.name, false)).join("")}</div>`;
+  $("wallText").textContent = n ? `${n} at work` : busy ? `${boss.nickname} is thinking` : "A quiet moment in the office";
+  $("meetBanner").innerHTML = meeting && meeting.live ? `<div class="meetbanner" data-go-view="meeting"><span class="live"></span>A team meeting is going on: <b>${esc(meeting.topic)}</b><span style="margin-left:auto;color:var(--gold-light)">Join →</span></div>` : "";
+  updateDesk(deskEl("manager"), boss, "manager", true);
+  for (const e of team) { const el = deskEl(e.name); if (el) updateDesk(el, e, e.name, false); }
+  $("oliveState").innerHTML = busy ? `<span style="color:var(--amber)">● live</span>` : "";
 }
-setInterval(() => { if (view === "office" && state) renderOffice(); }, 2500);
+setInterval(() => { if (view === "office" && state) renderOffice(); }, 1000);
+// A note flies from one desk to another: work handed out, a report coming back, your message.
+function fly(from, to, text, cls) {
+  if (view !== "office" || !booted || !from || !to) return;
+  const a = from.getBoundingClientRect(), b = to.getBoundingClientRect();
+  if (!a.width || !b.width) return;
+  const f = document.createElement("div"); f.className = "flyer " + (cls || ""); f.textContent = text;
+  const x0 = a.left + a.width / 2, y0 = a.top + Math.min(a.height / 2, 60), x1 = b.left + b.width / 2, y1 = b.top + Math.min(b.height / 2, 60);
+  Object.assign(f.style, { left: x0 + "px", top: y0 + "px", transform: "translate(-50%, -50%) scale(.6)" });
+  document.body.appendChild(f);
+  requestAnimationFrame(() => requestAnimationFrame(() => { f.style.transform = `translate(calc(-50% + ${x1 - x0}px), calc(-50% + ${y1 - y0}px)) scale(1)`; }));
+  setTimeout(() => { f.style.opacity = "0"; }, 1150);
+  setTimeout(() => f.remove(), 1500);
+}
+// The conversation, kept next to the office so you can follow along (and reply) from there.
+function liveAdd(html, cls) {
+  const ol = $("olive"); if (!ol) return;
+  const e = ol.querySelector(".empty"); if (e) e.remove();
+  const d = document.createElement("div"); d.className = "li " + cls; d.innerHTML = html; ol.appendChild(d);
+  while (ol.children.length > 120) ol.firstChild.remove();
+  ol.scrollTop = ol.scrollHeight;
+}
+function liveClear() { const ol = $("olive"); if (ol) ol.innerHTML = `<div class="empty">Ask something below and watch the team work on it here.</div>`; }
+
+// -- the meeting room ------------------------------------------------------------------------
+let meeting = null;   // {topic, round, seats: {name: {state, line, changed}}, minutes, result, live, last}
+function clean(s) { return String(s || "").replace(/\*\*|__|`/g, "").replace(/^[\s>*_-]+/, "").trim(); }
+function parseResolution(text) {
+  const t = String(text || "");
+  const m = t.match(/^[\s>*_#-]*resolution\**\s*:\**\s*(.+)$/im);
+  if (!m) return null;
+  const why = (t.match(/^[\s>*_#-]*why\**\s*:\**\s*(.+)$/im) || [])[1] || "";
+  const after = t.split(/^[\s>*_#-]*next steps\**\s*:\**\s*$/im)[1] || "";
+  const steps = after.split(/^[\s>*_#-]*votes?\**\s*:/im)[0].split("\n").map(l => clean(l.replace(/^\s*(\d+[.)]|[-*•])\s*/, ""))).filter(Boolean).slice(0, 3);
+  const vline = (t.match(/^[\s>*_#-]*votes?\**\s*:\**\s*(.+)$/im) || [])[1] || "";
+  const votes = vline.split(/\s+[·|;]\s+|\s*·\s*/).map(v => { const i = v.indexOf(":"); if (i < 1) return null;
+    const name = clean(v.slice(0, i)), say = clean(v.slice(i + 1));
+    return { name, say, yes: /agree|yes|support|for it|in favou?r/i.test(say) && !/disagree|concern|against|not sure|unsure/i.test(say) }; }).filter(Boolean);
+  return { decision: clean(m[1]), why: clean(why), steps, votes };
+}
+function resolutionHtml(r, topic) {
+  return `<div class="resolution"><div class="eb">Resolution${topic ? ` · ${esc(topic)}` : ""}</div>
+    <h3>${esc(r.decision)}</h3>${r.why ? `<div class="why">${esc(r.why)}</div>` : ""}
+    ${r.steps && r.steps.length ? `<ol>${r.steps.map(s => `<li>${esc(s)}</li>`).join("")}</ol>` : ""}
+    ${r.votes && r.votes.length ? `<div class="votes">${r.votes.map(v => { const p = person(v.name);
+      return `<span class="vote ${v.yes ? "yes" : "no"}" title="${esc(v.say)}">${avatar(p, v.yes ? "happy" : "idle", "s")}<b>${esc(p.nickname || v.name)}</b> ${esc(v.yes ? "agrees" : v.say)}</span>`; }).join("")}</div>` : ""}</div>`;
+}
+function seatOf(name) {
+  const key = person(name).name || name;
+  if (!meeting.seats[key]) meeting.seats[key] = { state: "waiting", line: "", changed: 0 };
+  return meeting.seats[key];
+}
+function meetingTab() {
+  const t = $("meetTab"); if (!t) return;
+  t.hidden = !meeting; t.innerHTML = "Meeting" + (meeting && meeting.live ? `<span class="live"></span>` : "");
+  if (!meeting && view === "meeting") setView("chat");
+}
+function renderMeeting() {
+  meetingTab();
+  const box = $("meeting"); if (!box || view !== "meeting") return;
+  if (!meeting) { box.innerHTML = ""; return; }
+  const names = Object.keys(meeting.seats), n = names.length, now = Date.now();
+  const seat = (p, i, total, isBoss, s) => {
+    const ang = (-90 + 360 * i / total) * Math.PI / 180, x = 50 + 41 * Math.cos(ang), y = 50 + 37 * Math.sin(ang);
+    const side = isBoss ? "side-l" : Math.sin(ang) < -.35 ? "up" : Math.sin(ang) > .35 ? "down" : Math.cos(ang) < 0 ? "side-l" : "side-r";
+    const speaking = s && s.state === "said" && now - s.changed < 9000;
+    const st = s ? s.state : "";
+    const bub = s && s.state === "thinking" ? `<div class="bub think">thinking<span class="d">.</span><span class="d">.</span><span class="d">.</span></div>`
+      : s && s.line ? `<div class="bub ${now - s.changed < 1500 ? "fresh" : ""}">${esc(s.line)}</div>` : "";
+    return `<div class="seat ${side} ${st} ${isBoss ? "boss" : ""} ${speaking ? "speaking" : ""}" style="left:${x}%;top:${y}%" data-profile="${isBoss ? "manager" : esc(p.name)}">
+      ${avatar(p, st === "thinking" ? "working" : st === "said" ? "happy" : "idle", "l")}<div class="nm">${esc(p.nickname)}<small>${esc(p.title || "")}</small></div>${bub}</div>`;
+  };
+  const was = box.querySelector("details.minutes"), open = was ? was.open : !meeting.result;
+  const center = meeting.result ? "Resolved" : !meeting.round ? `${esc(boss.nickname)} is opening the meeting` : meeting.round === 1 ? "Round 1: everyone's view" : "Round 2: reacting to each other";
+  box.innerHTML = `<div class="mroom">
+    <div class="mhead"><div class="eb">${meeting.live ? `<span class="live"></span>Team meeting, live` : "Team meeting"}</div><h2>${esc(meeting.topic || "What should we do next?")}</h2>
+      <div class="rounds"><span class="${meeting.round === 1 ? "on" : ""}">Round 1 · views</span><span class="${meeting.round >= 2 && !meeting.result ? "on" : ""}">Round 2 · debate</span><span class="${meeting.result ? "on" : ""}">Resolution</span></div></div>
+    ${meeting.result ? resolutionHtml(meeting.result) : ""}
+    <div class="mtable-wrap"><div class="mtable">${names.length ? "" : `<div class="center">${center}</div>`}</div>
+      ${seat(boss, 0, n + 1, true, meeting.boss)}
+      ${names.map((k, i) => seat(person(k), i + 1, n + 1, false, meeting.seats[k])).join("")}</div>
+    ${meeting.minutes.length ? `<details class="minutes" ${open ? "open" : ""}><summary>Minutes (${meeting.minutes.length})</summary>
+      ${meeting.minutes.map(m => `<div class="m"><span class="r">R${m.round}</span><b>${esc(m.who)}</b><span>${esc(m.text)}</span></div>`).join("")}</details>` : ""}
+  </div>`;
+}
+setInterval(() => { if (view === "meeting" && meeting && meeting.live) renderMeeting(); }, 3000);
 async function loadPreview(fresh) {
   try { pv = (await api("/api/preview", {})).preview; } catch (e) { pv = { kind: "none" }; }
   const body = $("pvBody"), run = $("pvRun");
@@ -1490,7 +1758,7 @@ async function quick(what) {
   if (needsSetup()) return openSetup();
   let topic = "";
   if (what === "meeting") {
-    topic = await ask({ value: $("input").value.trim(), title: "What's the meeting about?", text: `${atlas.nickname} gathers a few teammates with different positions, hears what each one thinks and recommends what to do. Nothing gets changed.`, input: "Like: should we add accounts, or keep it simple?", ok: "Start the meeting" });
+    topic = await ask({ value: $("input").value.trim(), title: "What's the meeting about?", text: `${atlas.nickname} sits a few teammates around the table. You watch them give their views, debate each other, and land on one clear decision with next steps. Nothing in your project gets changed.`, input: "Like: should we add accounts, or keep it simple?", ok: "Start the meeting" });
     if (!topic) return;
     $("input").value = ""; autosize();
   }
@@ -1758,6 +2026,7 @@ $("newChat").onclick = async () => {
 };
 $("howBtn").onclick = openHow;
 $("ctabs").onclick = e => { const b = e.target.closest("[data-view]"); if (b) setView(b.dataset.view); };
+document.addEventListener("click", e => { const b = e.target.closest("[data-go-view]"); if (b) setView(b.dataset.goView); });
 $("pvRefresh").onclick = () => loadPreview(true);
 $("pvOpen").onclick = () => { if (!pv || !pv.url) return toast("Nothing to open yet."); window.open(pv.kind === "static" ? location.origin + pv.url : pv.url, "_blank"); };
 $("pvRun").onclick = async () => {

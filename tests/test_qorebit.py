@@ -569,3 +569,15 @@ def test_update_closes_the_old_window(tmp_path):
     assert str(tmp_path / "Isaac''s data" / "window").lower() in script   # quoted for PowerShell
     page = (Path(__file__).resolve().parents[1] / "desktop" / "ui" / "index.html").read_text(encoding="utf-8")
     assert 'u.state === "installing"' in page and "window.close()" in page
+
+
+def test_meeting_room_and_live_office():
+    """Meetings get their own room (seats, live bubbles, a resolution card), and the office
+    shows the conversation beside the desks."""
+    from desktop import starters
+    prompt = starters.ACTIONS["meeting"]
+    for part in ("Round 1", "Round 2", "Resolution:", "Next steps:", "Votes:"):
+        assert part in prompt
+    page = (Path(__file__).resolve().parents[1] / "desktop" / "ui" / "index.html").read_text(encoding="utf-8")
+    for part in ('id="meeting"', 'case "meeting_start"', "function parseResolution", 'id="olive"', "function fly(", "function liveAdd("):
+        assert part in page
