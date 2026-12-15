@@ -556,7 +556,8 @@ class App:
                 "meetings": self.meetings.listing(self.settings.get("project", ""))}
 
     def chat_list(self) -> dict:
-        return {"list": self.chats.listing(), "current": self.chats.current(self.settings.get("project", "")) or ""}
+        return {"list": self.chats.listing(), "current": self.chats.current(self.settings.get("project", "")) or "",
+                "folders": self.chats.folders}
 
     def open_chat(self, chat_id: str) -> dict:
         chat = self.chats.chats.get(chat_id)
@@ -741,6 +742,24 @@ class App:
             return {"team": self.team()}
         if path == "/api/project/new":
             return self.new_project(body)
+        if path == "/api/chat/pin":       # folder: "" = Pinned, a folder's id, or null to unpin
+            folder = body.get("folder")
+            self.chats.pin(str(body.get("id", "")), None if folder is None else str(folder), body.get("before"))
+            return {"chats": self.chat_list()}
+        if path == "/api/folder/new":
+            f = self.chats.new_folder(str(body.get("name", "")))
+            if body.get("chat"):
+                self.chats.pin(str(body["chat"]), f["id"])
+            return {"chats": self.chat_list(), "folder": f}
+        if path == "/api/folder/rename":
+            self.chats.rename_folder(str(body.get("id", "")), str(body.get("name", "")))
+            return {"chats": self.chat_list()}
+        if path == "/api/folder/move":
+            self.chats.move_folder(str(body.get("id", "")), body.get("before"))
+            return {"chats": self.chat_list()}
+        if path == "/api/folder/delete":
+            self.chats.delete_folder(str(body.get("id", "")))
+            return {"chats": self.chat_list()}
         if path == "/api/meeting/start":
             return self.meeting_start(body)
         if path == "/api/meeting/say":

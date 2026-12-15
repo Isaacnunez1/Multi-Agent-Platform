@@ -125,6 +125,39 @@
   .chatrow .live { width: 7px; height: 7px; border-radius: 50%; background: var(--amber); box-shadow: 0 0 0 0 rgba(224,168,80,.6); animation: livepulse 1.4s infinite; flex: none; }
   @keyframes livepulse { 0% { box-shadow: 0 0 0 0 rgba(224,168,80,.55); } 100% { box-shadow: 0 0 0 8px rgba(224,168,80,0); } }
   .chatrow .acts { display: none; gap: 2px; }
+  .chatrow[draggable=true] { cursor: grab; }
+  .chatrow.dragging, .folder.dragging { opacity: .35; }
+  .chatrow.drop-before { box-shadow: inset 0 2px 0 var(--gold); }
+  .pinhead { display: flex; align-items: center; }
+  .chatrow .acts button.pinon { color: var(--gold); }
+  .pinadd { margin-left: auto; padding: 1px 7px; font-size: 10px; border-color: var(--line); color: var(--muted); }
+  .pinned { display: grid; gap: 1px; margin: 0 -4px; padding: 2px 4px; border-radius: 6px; border: 1px dashed transparent; min-height: 6px; max-height: 34vh; overflow: auto; }
+  .pinned .rootdrop { display: none; font-size: 11px; color: var(--gold-light); padding: 6px 8px; border: 1px dashed var(--line-strong); border-radius: 4px; text-align: center; margin-top: 3px; }
+  body.dragging-chat .pinned .rootdrop { display: block; }
+  .pinned .rootdrop.drop-on { border-color: var(--gold); background: rgba(200,180,138,.1); }
+  .pinhead.drop-on { color: var(--gold-light); }
+  .pinned .hint { font-size: 11.5px; color: var(--faint); padding: 6px 8px; font-style: italic; }
+  body.dragging-chat .pinned { border-color: var(--line-strong); }
+  body.dragging-chat .pinned .hint { color: var(--gold-light); }
+  .pinned.drop-on, .recents.drop-on { border-color: var(--gold) !important; background: rgba(200,180,138,.06); }
+  body.dragging-chat .recents { border: 1px dashed var(--line); border-radius: 6px; }
+  .folder { border-radius: 5px; border: 1px solid transparent; }
+  .folder.drop-on { border-color: var(--gold); background: rgba(200,180,138,.07); }
+  .folder.drop-before { box-shadow: inset 0 2px 0 var(--gold); }
+  .folder .fh { display: flex; align-items: center; gap: 6px; padding: 6px 8px; cursor: pointer; border-radius: 4px; color: var(--soft); font-size: 12.5px; }
+  .folder .fh:hover { background: var(--raise); }
+  .folder .fh .ar { font-size: 9px; color: var(--muted); width: 10px; transition: transform .15s; }
+  .folder.shut .fh .ar { transform: rotate(-90deg); }
+  .folder .fh .ic { color: var(--gold); }
+  .folder .fh .nm { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--bright); }
+  .folder .fh .n { font-size: 10.5px; color: var(--muted); }
+  .folder .fh .acts { display: none; gap: 2px; }
+  .folder .fh:hover .acts { display: flex; } .folder .fh:hover .n { display: none; }
+  .folder .fh .acts button { padding: 1px 5px; font-size: 11px; border: none; color: var(--muted); letter-spacing: 0; text-transform: none; }
+  .folder .fb { padding-left: 12px; display: grid; gap: 1px; }
+  .folder.shut .fb { display: none; }
+  .folder .fb .empty2 { font-size: 11px; color: var(--faint); padding: 4px 10px 6px; font-style: italic; }
+  .fname { background: rgba(0,0,0,.4); border: 1px solid var(--gold); color: var(--bright); font: 400 12.5px var(--sans); padding: 2px 6px; border-radius: 3px; width: 100%; min-width: 0; outline: none; }
   .chatrow:hover .acts { display: flex; }
   .chatrow .acts button { padding: 2px 6px; font-size: 11px; border: none; color: var(--muted); letter-spacing: 0; text-transform: none; }
   .chatrow .acts button:hover { color: var(--bright); }
@@ -633,7 +666,9 @@
 <main>
   <aside class="side left">
     <button class="newchat" id="newChat" title="Start a fresh conversation (your current one stays in Recents)"><span>+</span>New chat</button>
-    <div class="eyebrow" style="margin-top:18px">Recents <input type="text" id="chatFilter" placeholder="Search" title="Search your chats"></div>
+    <div class="eyebrow pinhead" style="margin-top:18px">Pinned <button class="pinadd" id="newFolder" title="New folder">+ Folder</button></div>
+    <div class="pinned" id="pinned"></div>
+    <div class="eyebrow" style="margin-top:14px">Recents <input type="text" id="chatFilter" placeholder="Search" title="Search your chats"></div>
     <div class="recents" id="recents"><div class="empty">Your chats show up here.</div></div>
     <div class="eyebrow teamhead" id="teamHead" title="Show or hide your team" style="margin-top:16px">Your team <span class="fold" id="teamFold">▾</span></div>
     <div id="teamBox">
@@ -2497,26 +2532,137 @@ function dayGroup(t) {
   const d = new Date(t * 1000), now = new Date(), start = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime() / 1000;
   return t >= start ? "Today" : t >= start - 86400 ? "Yesterday" : t >= start - 7 * 86400 ? "This week" : "Earlier";
 }
+const PIN_ICON = `<svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 4h6l-1 6 3 3H7l3-3zM12 13v7"/></svg>`;
+let shutFolders = new Set(JSON.parse(localStorage.getItem("shutFolders") || "[]"));
+function chatRow(x, c, pinned) {
+  const on = x.id === c.current;
+  return `<div class="chatrow ${on ? "on" : ""}" data-chat="${x.id}" draggable="true" title="${esc(x.title)}">
+    <div class="w"><div class="t">${esc(x.title)}</div><div class="s">${esc(x.project_name)} · ${ago(x.t)}</div></div>
+    ${on && busy ? `<span class="live" title="The team is working in this chat"></span>` : ""}
+    <div class="acts"><button data-chat-pin="${x.id}" class="${pinned ? "pinon" : ""}" title="${pinned ? "Unpin" : "Pin"}">${PIN_ICON}</button><button data-chat-rename="${x.id}" title="Rename">✎</button><button data-chat-delete="${x.id}" title="Delete">✕</button></div></div>`;
+}
 function renderChats() {
   const c = state && state.chats; if (!c) return;
   const q = ($("chatFilter").value || "").trim().toLowerCase();
-  const list = c.list.filter(x => !q || (x.title + " " + x.project_name).toLowerCase().includes(q));
+  const match = x => !q || (x.title + " " + x.project_name).toLowerCase().includes(q);
   const projectNow = state.settings.project;
+  // Pinned: loose pinned chats first, then each folder
+  const pins = c.list.filter(x => x.pin != null).sort((a, b) => a.pin_order - b.pin_order);
+  const folders = c.folders || [];
+  let ph = pins.filter(x => x.pin === "" && match(x)).map(x => chatRow(x, c, true)).join("");
+  for (const f of folders) {
+    const mine = pins.filter(x => x.pin === f.id && match(x)), shut = shutFolders.has(f.id) && !q;
+    ph += `<div class="folder ${shut ? "shut" : ""}" data-folder="${esc(f.id)}">
+      <div class="fh" draggable="true" data-folder-head="${esc(f.id)}"><span class="ar">▼</span><span class="ic">▪</span><span class="nm" title="Double-click to rename">${esc(f.name)}</span><span class="n">${mine.length || ""}</span>
+        <span class="acts"><button data-folder-rename="${esc(f.id)}" title="Rename">✎</button><button data-folder-delete="${esc(f.id)}" title="Delete folder (its chats stay pinned)">✕</button></span></div>
+      <div class="fb">${mine.map(x => chatRow(x, c, true)).join("") || `<div class="empty2">Drag chats here</div>`}</div></div>`;
+  }
+  if (ph && folders.length) ph += `<div class="rootdrop">Drop here to pin without a folder</div>`;
+  $("pinned").innerHTML = ph || `<div class="hint">Drag a chat here to pin it, or use ${PIN_ICON} on a chat.</div>`;
+  // Recents: everything not pinned
+  const list = c.list.filter(x => x.pin == null && match(x));
   let html = "", last = "";
   if (!c.current && !q) html += `<div class="chatrow on"><div class="w"><div class="t">New chat</div><div class="s">${esc((projectNow || "").split(/[\\/]/).pop() || "")}</div></div>${busy ? `<span class="live" title="The team is working"></span>` : ""}</div>`;
   for (const x of list) {
     const g = dayGroup(x.t); if (g !== last) { html += `<div class="group">${g}</div>`; last = g; }
-    const on = x.id === c.current;
-    html += `<div class="chatrow ${on ? "on" : ""}" data-chat="${x.id}" title="${esc(x.title)}">
-      <div class="w"><div class="t">${esc(x.title)}</div><div class="s">${esc(x.project_name)} · ${ago(x.t)}</div></div>
-      ${on && busy ? `<span class="live" title="The team is working in this chat"></span>` : ""}
-      <div class="acts"><button data-chat-rename="${x.id}" title="Rename">✎</button><button data-chat-delete="${x.id}" title="Delete">✕</button></div></div>`;
+    html += chatRow(x, c, false);
   }
-  $("recents").innerHTML = html || `<div class="empty">${q ? "No chat matches." : "Your chats show up here."}</div>`;
+  $("recents").innerHTML = html || `<div class="empty">${q ? "No chat matches." : pins.length ? "Pinned chats are above." : "Your chats show up here."}</div>`;
 }
+async function pinChat(id, folder, before) {
+  try { state.chats = (await api("/api/chat/pin", { id, folder, before: before || null })).chats; renderChats(); } catch (e) { toast(e.message); }
+}
+async function renameFolder(id) {
+  const head = document.querySelector(`[data-folder-head="${CSS.escape(id)}"] .nm`); if (!head) return;
+  const f = (state.chats.folders || []).find(x => x.id === id); if (!f) return;
+  const inp = document.createElement("input"); inp.className = "fname"; inp.value = f.name; inp.maxLength = 40;
+  head.replaceWith(inp); inp.focus(); inp.select();
+  let done = false;
+  const finish = async save => { if (done) return; done = true;
+    const name = inp.value.trim();
+    if (save && name && name !== f.name) { try { state.chats = (await api("/api/folder/rename", { id, name })).chats; } catch (e) { toast(e.message); } }
+    renderChats(); };
+  inp.onkeydown = e => { if (e.key === "Enter") finish(true); if (e.key === "Escape") finish(false); e.stopPropagation(); };
+  inp.onblur = () => finish(true); inp.onclick = e => e.stopPropagation();
+}
+// drag and drop: chats into Pinned, into folders, back to Recents; folders reorder too
+let drag = null;   // {kind: "chat"|"folder", id}
+function clearDrop() { document.querySelectorAll(".drop-on, .drop-before").forEach(el => el.classList.remove("drop-on", "drop-before")); }
+document.addEventListener("dragstart", e => {
+  const head = e.target.closest && e.target.closest("[data-folder-head]");
+  const row = e.target.closest && e.target.closest(".chatrow[data-chat]");
+  if (head) { drag = { kind: "folder", id: head.dataset.folderHead }; head.parentElement.classList.add("dragging"); }
+  else if (row) { drag = { kind: "chat", id: row.dataset.chat }; row.classList.add("dragging"); document.body.classList.add("dragging-chat"); }
+  else return;
+  e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", drag.id);
+});
+document.addEventListener("dragend", () => { drag = null; clearDrop(); document.body.classList.remove("dragging-chat");
+  document.querySelectorAll(".dragging").forEach(el => el.classList.remove("dragging")); });
+function dropTarget(e) {   // where a drop would land, for the drag going on
+  if (!drag) return null;
+  const side = e.target.closest && e.target.closest(".side.left"); if (!side) return null;
+  if (drag.kind === "folder") {
+    const f = e.target.closest(".folder"); if (f && f.dataset.folder !== drag.id) return { el: f, cls: "drop-before", act: () => api("/api/folder/move", { id: drag.id, before: f.dataset.folder }) };
+    if (e.target.closest("#pinned")) return { el: $("pinned"), cls: "drop-on", act: () => api("/api/folder/move", { id: drag.id, before: null }) };
+    return null;
+  }
+  const id = drag.id;
+  const row = e.target.closest(".chatrow[data-chat]");
+  const folder = e.target.closest(".folder");
+  if (e.target.closest(".rootdrop") || e.target.closest(".pinhead")) {
+    const el = e.target.closest(".rootdrop") || e.target.closest(".pinhead");
+    return { el, cls: "drop-on", act: () => api("/api/chat/pin", { id, folder: "" }) };
+  }
+  if (e.target.closest("#pinned")) {
+    const into = folder ? folder.dataset.folder : "";
+    if (row && row.dataset.chat !== id) return { el: row, cls: "drop-before", act: () => api("/api/chat/pin", { id, folder: into, before: row.dataset.chat }) };
+    return { el: folder || $("pinned"), cls: "drop-on", act: () => api("/api/chat/pin", { id, folder: into }) };
+  }
+  if (e.target.closest("#recents") || e.target.closest(".eyebrow")) {
+    const x = state.chats.list.find(c => c.id === id);
+    if (x && x.pin != null) return { el: $("recents"), cls: "drop-on", act: () => api("/api/chat/pin", { id, folder: null }) };
+  }
+  return null;
+}
+document.addEventListener("dragover", e => {
+  const t = dropTarget(e); clearDrop();
+  if (!t) return;
+  e.preventDefault(); e.dataTransfer.dropEffect = "move"; t.el.classList.add(t.cls);
+});
+document.addEventListener("drop", async e => {
+  const t = dropTarget(e); clearDrop(); if (!t) return;
+  e.preventDefault();
+  try { const r = await t.act(); state.chats = r.chats; renderChats(); } catch (err) { toast(err.message); }
+});
+$("newFolder").onclick = async () => {
+  const name = await ask({ title: "New folder", text: "Group pinned chats, like by client or by feature. Drag chats into it.", input: "Folder name", ok: "Create" });
+  if (!name) return;
+  try { const r = await api("/api/folder/new", { name }); state.chats = r.chats; shutFolders.delete(r.folder.id); renderChats(); } catch (e) { toast(e.message); }
+};
 async function loadChats() { try { state.chats = (await api("/api/chats", {})).chats; renderChats(); } catch (e) {} }
 $("chatFilter").addEventListener("input", renderChats);
-$("recents").addEventListener("click", async e => {
+async function chatClick(e) {
+  const fh = e.target.closest("[data-folder-head]");
+  const frn = e.target.closest("[data-folder-rename]"), fdel = e.target.closest("[data-folder-delete]"), pin = e.target.closest("[data-chat-pin]");
+  if (frn) return renameFolder(frn.dataset.folderRename);
+  if (fdel) {
+    const f = (state.chats.folders || []).find(x => x.id === fdel.dataset.folderDelete);
+    if (!(await ask({ title: `Delete the folder “${esc(f ? f.name : "")}”?`, text: "Only the folder goes: its chats stay pinned.", ok: "Delete folder" }))) return;
+    try { state.chats = (await api("/api/folder/delete", { id: fdel.dataset.folderDelete })).chats; renderChats(); } catch (err) { toast(err.message); }
+    return;
+  }
+  if (pin) { const x = state.chats.list.find(c => c.id === pin.dataset.chatPin); return pinChat(pin.dataset.chatPin, x && x.pin != null ? null : ""); }
+  if (fh && !e.target.closest("button")) {
+    const id = fh.dataset.folderHead;
+    if (e.detail >= 2) {   // a double-click renames: undo the fold the first click made
+      if (e.detail === 2) { shutFolders.has(id) ? shutFolders.delete(id) : shutFolders.add(id); localStorage.setItem("shutFolders", JSON.stringify([...shutFolders])); }
+      return renameFolder(id);
+    }
+    shutFolders.has(id) ? shutFolders.delete(id) : shutFolders.add(id);
+    localStorage.setItem("shutFolders", JSON.stringify([...shutFolders]));
+    fh.parentElement.classList.toggle("shut", shutFolders.has(id));
+    return;
+  }
   const rn = e.target.closest("[data-chat-rename]"), del = e.target.closest("[data-chat-delete]"), row = e.target.closest("[data-chat]");
   if (rn) {
     const x = state.chats.list.find(c => c.id === rn.dataset.chatRename);
@@ -2536,7 +2682,9 @@ $("recents").addEventListener("click", async e => {
       if (r.project !== state.settings.project) { state = await api("/api/state"); renderAll(); } else renderChats();
     } catch (err) { toast(err.message); }
   }
-});
+}
+$("recents").addEventListener("click", chatClick);
+$("pinned").addEventListener("click", chatClick);
 $("teamHead").onclick = () => {
   const closed = $("teamHead").classList.toggle("closed");
   $("teamBox").style.display = closed ? "none" : ""; $("recents").classList.toggle("tall", closed);

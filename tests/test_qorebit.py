@@ -634,3 +634,29 @@ def test_meetings_are_rooms_of_their_own(tmp_path):
     # teammates in the meeting are handed the memory, outside it they aren't
     assert "Pip's view number" in with_memory(notes, "Haiku Scout", "Your view?") and with_memory(None, "x", "hi") == "hi"
     assert app.post("/api/meetings", {})["meetings"][0]["resolution"] == "Ship it."
+
+
+def test_pinned_chats_and_folders(tmp_path):
+    """Pinned works like Claude's: pin chats, group them in folders you name, reorder, unpin."""
+    from desktop.chats import Chats
+    from desktop.server import App
+    app = App(tmp_path / "home")
+    for i, title in enumerate(["alpha", "beta", "gamma"]):
+        app.chats.chats[f"c{i}"] = {"id": f"c{i}", "project": str(tmp_path), "title": title, "t": i, "messages": []}
+    app.post("/api/chat/pin", {"id": "c0", "folder": ""})
+    r = app.post("/api/folder/new", {"name": "Client work", "chat": "c1"})
+    fid = r["folder"]["id"]
+    app.post("/api/chat/pin", {"id": "c2", "folder": fid, "before": "c1"})     # dropped above beta
+    lst = {c["id"]: c for c in app.chat_list()["list"]}
+    assert lst["c0"]["pin"] == "" and lst["c1"]["pin"] == fid and lst["c2"]["pin_order"] < lst["c1"]["pin_order"]
+    app.post("/api/folder/rename", {"id": fid, "name": "  Acme   site "})
+    assert app.chat_list()["folders"] == [{"id": fid, "name": "Acme site"}]
+    second = app.post("/api/folder/new", {"name": "Ideas"})["folder"]["id"]
+    app.post("/api/folder/move", {"id": second, "before": fid})
+    assert [f["name"] for f in app.chat_list()["folders"]] == ["Ideas", "Acme site"]
+    app.post("/api/chat/pin", {"id": "c0", "folder": None})                     # back to Recents
+    app.post("/api/folder/delete", {"id": fid})                                 # its chats stay pinned
+    lst = {c["id"]: c for c in Chats(app.home / "chats.json").listing()}        # and it all survives a restart
+    assert lst["c0"]["pin"] is None and lst["c1"]["pin"] == "" and lst["c2"]["pin"] == ""
+    with pytest.raises(ValueError):
+        app.post("/api/chat/pin", {"id": "c1", "folder": "nope"})
