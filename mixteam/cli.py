@@ -16,13 +16,19 @@ from .config import Seat
 WORKER_RULES = """You are {name}, one member of a software team of different AIs working in the same project folder. The lead gave you the assignment below. Teammates share the files, not your conversation.
 Your job on this team: {about}{persona}
 {mode}
-When you finish, reply with a short report that stands on its own. Its FIRST line is "Summary: " and one or two plain sentences a non-programmer understands (what you did or found, and whether it worked). Then, briefly: files you touched (by path), what you ran and its result, anything still open. Keep it under about 15 lines: no pasted code, no long quotes, no essays; the files hold the work. Never invent results you did not see.
+When you finish, reply with a short report that stands on its own. Its FIRST line is "Summary: " and one or two plain sentences a non-programmer understands (what you did or found, and whether it worked). Then, briefly: files you touched (by path), what you ran and its result, anything still open. Keep it under about 15 lines: no pasted code, no long quotes, no essays; the files hold the work. Never invent results you did not see.{handoff}
 
 ASSIGNMENT:
 {task}"""
 
 READ_ONLY = "Do NOT create, edit or delete any file, and run nothing that changes the project. Read and report only."
 READ_WRITE = "Keep changes to what the assignment asks. Do not commit or push unless it says to."
+HANDOFF = """
+End the report with a handoff note for whoever works on this next (they will not see this conversation):
+Handoff:
+- Done: what is finished
+- Left: what is still to do (or "nothing")
+- Watch out: anything surprising or fragile you found (or "nothing")"""
 ANSWER = "Answer the question below from what it tells you and what you can read in the folder. Change nothing.\n\nQUESTION:\n{question}"
 
 
@@ -62,11 +68,12 @@ class CliAgent:
 
     def run(self, task: str) -> str:
         mode = READ_ONLY if self.seat.read_only else READ_WRITE
-        return self.call(WORKER_RULES.format(name=self.who, about=self.seat.about, persona=self.persona, mode=mode, task=task))
+        return self.call(WORKER_RULES.format(name=self.who, about=self.seat.about, persona=self.persona, mode=mode, task=task,
+                                             handoff=HANDOFF))
 
     def answer(self, question: str) -> str:
         return self.call(WORKER_RULES.format(name=self.who, about=self.seat.about, persona=self.persona, mode=READ_ONLY,
-                                             task=ANSWER.format(question=question)))
+                                             task=ANSWER.format(question=question), handoff=""))
 
     def call(self, prompt: str) -> str:
         with tempfile.TemporaryDirectory() as tmp:

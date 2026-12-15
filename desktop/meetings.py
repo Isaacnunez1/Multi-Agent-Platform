@@ -157,7 +157,8 @@ class Meetings:
             if not m:
                 return
             keep = {k: v for k, v in ev.items() if k in ("type", "t", "text", "shown", "name", "args", "job", "agent",
-                                                         "mode", "ok", "report", "seconds", "backup")}
+                                                         "mode", "ok", "report", "seconds", "backup",
+                                                         "handoff")}
             keep["fid"], keep["run"] = ev.get("id"), run
             if isinstance(keep.get("report"), str):
                 keep["report"] = keep["report"][:4000]

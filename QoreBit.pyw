@@ -53,12 +53,28 @@ def already_running(lock: Path) -> str | None:
     return None
 
 
+def mark_clean_exit(profile: Path) -> None:
+    """Tells Edge its last window closed normally, so it never opens with a "didn't shut down
+    correctly" message (an update has to close the old window, which Edge can take for a crash)."""
+    prefs = profile / "Default" / "Preferences"
+    try:
+        data = json.loads(prefs.read_text(encoding="utf-8"))
+        p = data.setdefault("profile", {})
+        if p.get("exit_type") != "Normal" or p.get("exited_cleanly") is not True:
+            p["exit_type"], p["exited_cleanly"] = "Normal", True
+            prefs.write_text(json.dumps(data), encoding="utf-8")
+    except (OSError, ValueError, AttributeError):
+        pass
+
+
 def open_window(url: str, home: Path) -> subprocess.Popen | None:
     """A window of its own: Microsoft Edge in app mode (no tabs or address bar), else the browser."""
     edge = find_edge() if WINDOWS else None
     if edge:
+        mark_clean_exit(home / "window")
         return subprocess.Popen([edge, f"--app={url}", f"--user-data-dir={home / 'window'}",
-                                 "--window-size=1320,860", "--no-first-run", "--no-default-browser-check"])
+                                 "--window-size=1320,860", "--no-first-run", "--no-default-browser-check",
+                                 "--hide-crash-restore-bubble", "--disable-session-crashed-bubble"])
     webbrowser.open(url)
     return None
 

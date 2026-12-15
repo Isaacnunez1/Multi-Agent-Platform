@@ -129,6 +129,17 @@
   .chatrow.dragging, .folder.dragging { opacity: .35; }
   .chatrow.drop-before { box-shadow: inset 0 2px 0 var(--gold); }
   .pinhead { display: flex; align-items: center; }
+  .ctx { position: fixed; z-index: 90; min-width: 210px; background: #111113; border: 1px solid var(--line-strong); border-radius: 8px; padding: 5px; box-shadow: 0 14px 40px rgba(0,0,0,.6); animation: popin .12s ease; }
+  .ctx .it { display: flex; align-items: center; gap: 9px; width: 100%; text-align: left; border: none; background: none; color: var(--bright); font: 400 13px var(--sans); letter-spacing: 0; text-transform: none; padding: 7px 10px; border-radius: 5px; cursor: pointer; position: relative; }
+  .ctx .it:hover, .ctx .it.open { background: rgba(200,180,138,.12); }
+  .ctx .it .ic { width: 16px; text-align: center; color: var(--gold); flex: none; }
+  .ctx .it.danger { color: #f0c9c0; } .ctx .it.danger .ic { color: var(--rose); }
+  .ctx .it .more { margin-left: auto; color: var(--muted); font-size: 10px; }
+  .ctx .it[disabled] { opacity: .4; pointer-events: none; }
+  .ctx .sep { height: 1px; background: var(--line); margin: 4px 6px; }
+  .ctx .sub { display: none; position: absolute; left: 100%; top: -6px; margin-left: 4px; }
+  .ctx .it.open > .sub { display: block; }
+  .chatrow.ctxon { background: rgba(200,180,138,.08); }
   .chatrow .acts button.pinon { color: var(--gold); }
   .pinadd { margin-left: auto; padding: 1px 7px; font-size: 10px; border-color: var(--line); color: var(--muted); }
   .pinned { display: grid; gap: 1px; margin: 0 -4px; padding: 2px 4px; border-radius: 6px; border: 1px dashed transparent; min-height: 6px; max-height: 34vh; overflow: auto; }
@@ -568,6 +579,20 @@
   .pmenu .sep { height: 1px; background: var(--line); margin: 6px 4px; }
   .pmenu .item.act .n { font: 400 13px var(--sans); color: var(--soft); }
   /* what changed, milestones, the daily report, stats */
+  .qc { display: flex; gap: 8px; align-items: flex-start; margin-top: 10px; padding: 8px 11px; border-radius: 4px; font-size: 12.5px;
+    border: 1px solid rgba(143,191,143,.35); background: rgba(143,191,143,.07); color: var(--text); }
+  .qc .ic { color: var(--sage); font-weight: 700; }
+  .qc.bad { border-color: rgba(214,130,130,.4); background: rgba(214,130,130,.07); } .qc.bad .ic { color: var(--rose); }
+  .decs { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+  .decs button { text-transform: none; letter-spacing: 0; font-weight: 400; font-family: inherit; height: auto; line-height: 1.4; font-size: 12px; padding: 5px 10px; border-radius: 99px; border: 1px solid rgba(212,175,90,.4); background: rgba(212,175,90,.07); color: var(--text); cursor: pointer; text-align: left; }
+  .decs button b { color: var(--gold); font-weight: 600; margin-right: 4px; }
+  .handoff { margin-top: 10px; padding: 8px 11px; border-left: 2px solid var(--gold); background: rgba(212,175,90,.05); font-size: 12.5px; }
+  .handoff .h { font-size: 10.5px; letter-spacing: .14em; text-transform: uppercase; color: var(--gold); margin-bottom: 4px; }
+  .handoff ul { margin: 0; padding-left: 16px; } .handoff p { margin: 0; }
+  .declist { display: flex; flex-direction: column; gap: 8px; max-height: 46vh; overflow: auto; margin: 6px 0 14px; }
+  .decrow { display: flex; gap: 12px; align-items: flex-start; padding: 10px 12px; border: 1px solid var(--line-strong); border-radius: 4px; }
+  .decrow .w { flex: 1; min-width: 0; } .decrow b { display: block; font-weight: 600; }
+  .decrow .why { color: var(--soft); font-size: 12.5px; margin-top: 2px; } .decrow .src { color: var(--muted); font-size: 11.5px; margin-top: 4px; }
   .changes { max-width: 780px; margin: 0 auto 18px; border: 1px solid var(--line-strong); border-radius: 4px; background: rgba(255,255,255,.015); padding: 14px 16px; }
   .changes .top { display: flex; align-items: center; gap: 10px; }
   .changes .top .t { font: 500 18px/1.2 var(--serif); color: var(--bright); flex: 1; }
@@ -696,6 +721,7 @@
         <button data-quick="explain">Explain this project</button>
         <button data-quick="bughunt">Bug hunt</button>
         <button data-quick="meeting">Team meeting</button>
+        <button data-quick="decisions">Decisions</button>
         <button data-quick="explore">Explore a GitHub project</button>
         <button data-quick="schedule">Scheduled jobs</button>
         <button data-quick="publish">Publish</button>
@@ -753,6 +779,8 @@
       <span>Open QoreBit when my computer starts</span></label>
     <label class="switch" style="margin:10px 2px 0;display:flex"><input type="checkbox" id="askFirst"><span class="track"></span>
       <span>Ask before big jobs <small style="color:var(--muted)">· Atlas shows the plan and the rough cost first</small></span></label>
+    <label class="switch" style="margin:10px 2px 0;display:flex"><input type="checkbox" id="qualityCheck"><span class="track"></span>
+      <span>Quality check before "done" <small style="color:var(--muted)">· a second employee reviews and tests code changes first</small></span></label>
     <div style="display:flex;align-items:center;gap:12px;margin:14px 2px 0;flex-wrap:wrap"><span id="brainLabel">Atlas's brain</span>
       <select id="bossModel"><option value="claude-opus-5-5">Claude Opus 5.5 · recommended</option><option value="claude-fable-5-2">Claude Fable 5.2 · smartest, uses your plan 2-3× faster</option></select></div>
     <label class="switch" style="margin:10px 2px 0;display:flex"><input type="checkbox" id="safeMode"><span class="track"></span>
@@ -858,6 +886,7 @@
 <div class="modal-bg" id="pub"><div class="modal" id="pubBody"></div></div>
 <div class="modal-bg" id="shareBg"><div class="modal wide" id="shareBody"></div></div>
 <div class="modal-bg" id="sched"><div class="modal wide" id="schedBody"></div></div>
+<div class="modal-bg" id="decModal"><div class="modal wide" id="decBody"></div></div>
 <div class="modal-bg" id="maker"><div class="modal wide" id="makerBody"></div></div>
 <div class="modal-bg" id="newProj"><div class="modal wide" id="newProjBody"></div></div>
 <div class="toast" id="toast"></div>
@@ -1116,6 +1145,55 @@ function add(html, force) {
   const el = d.firstElementChild; chat.insertBefore(el, $("thinkingRow")); scrollDown(force); return el;
 }
 // One or two plain sentences out of an employee's report (they start it with "Summary:").
+let turnNo = 0, lastQc = null;
+// "Quality check: …" and "Decision: … — Why: …" lines in Atlas's replies become badges.
+function extras(text) {
+  let qc = null; const decs = [];
+  const out = String(text || "").split("\n").filter(line => {
+    const q = line.match(/^[\s>*_#-]*quality check\**\s*:\**\s*(.+)$/i);
+    if (q) { const t = q[1].replace(/\*\*/g, "").trim(); qc = { text: "Quality check: " + t, ok: !/(still open|not fixed|\bfound (?!no\b|nothing)|\bfail(s|ed|ing)?\b|couldn't|could not)/i.test(t) }; return false; }
+    const d = line.match(/^[\s>*_#-]*decision\**\s*:\**\s*(.+)$/i);
+    if (d) { const parts = d[1].replace(/\*\*/g, "").split(/\s*[—–-]*\s*\(?\bwhy\s*:\s*/i); decs.push({ what: parts[0].replace(/[\s.—–-]+$/, ""), why: (parts[1] || "").replace(/\)$/, "") }); return false; }
+    return true;
+  });
+  return { text: out.join("\n").trim(), qc, decs };
+}
+function qcHtml(qc) {
+  return qc ? `<div class="qc ${qc.ok ? "" : "bad"}"><span class="ic">${qc.ok ? "✓" : "!"}</span><span>${esc(qc.text)}</span></div>` : "";
+}
+function decsHtml(decs) {
+  return decs && decs.length ? `<div class="decs">${decs.map(d => `<button data-open-decisions title="${esc(d.why ? "Why: " + d.why : "")}"><b>Decision saved</b>${esc(d.what)}</button>`).join("")}</div>` : "";
+}
+async function openDecisions() {
+  if (!state.settings.project) return openSetup();
+  let r; try { r = await api("/api/decisions", {}); } catch (e) { return toast(e.message); }
+  renderDecisions(r.decisions); $("decModal").classList.add("open");
+}
+function renderDecisions(list) {
+  const src = { meeting: "From a team meeting", chat: `Made with ${atlas.nickname} in the chat`, you: "Added by you" };
+  $("decBody").innerHTML = `<div class="eyebrow top">Decision history</div>
+    <h1>What we <em class="g">decided</em>, and why.</h1>
+    <p>The big choices made in ${esc((state.settings.project || "").split(/[\\/]/).pop())}. ${esc(atlas.nickname)} reads this list before every job, so the team keeps to it until you change your mind. Meeting results and decisions made in the chat are added by themselves.</p>
+    <div class="declist">${list.length ? list.map(d => `<div class="decrow"><div class="w"><b>${esc(d.decision)}</b>${d.why ? `<div class="why">Why: ${esc(d.why)}</div>` : ""}
+      <div class="src">${esc(src[d.source] || d.source)} · ${new Date(d.t * 1000).toLocaleDateString([], { month: "short", day: "numeric", year: "numeric" })}</div></div>
+      <button class="ghost" data-dec-delete="${esc(d.id)}" title="Take it off the list">Remove</button></div>`).join("") : `<div class="empty">No decisions yet. Conclude a team meeting, or add one here.</div>`}</div>
+    <div class="eyebrow" style="margin-left:0">Add a decision</div>
+    <div class="formgrid">
+      <label class="full">The decision<input type="text" id="decWhat" placeholder="Like: we use Stripe for payments"></label>
+      <label class="full">Why <small style="color:var(--muted)">(optional)</small><input type="text" id="decWhy" placeholder="Like: it's what the client already uses"></label>
+    </div>
+    <div class="foot"><button id="decClose">Close</button><button class="primary" id="decAdd">Add it</button></div>`;
+  $("decClose").onclick = () => $("decModal").classList.remove("open");
+  $("decAdd").onclick = async () => {
+    try { const r = await api("/api/decision/add", { decision: $("decWhat").value, why: $("decWhy").value }); renderDecisions(r.decisions); toast("Added to the decision history."); }
+    catch (e) { toast(e.message); }
+  };
+}
+document.addEventListener("click", async e => {
+  if (e.target.closest("[data-open-decisions]")) return openDecisions();
+  const del = e.target.closest("[data-dec-delete]");
+  if (del) { try { const r = await api("/api/decision/delete", { id: del.dataset.decDelete }); renderDecisions(r.decisions); } catch (err) { toast(err.message); } }
+});
 function brief(text, max = 260) {
   const r = String(text || "");
   const m = r.match(/^[\s>*_#-]*summary\s*[:\-]\**\s*(.+)$/im);
@@ -1143,6 +1221,7 @@ function handle(ev) {
 function handleOne(ev) {
   switch (ev.type) {
     case "you": {
+      turnNo++;
       if (!ev.restored) setTimeout(loadChats, 700);
       const picsIn = (String(ev.text).match(/\[Attached picture: ([^ \]]+)/g) || []).length;
       const shown = String(ev.text).replace(/\n*\[Attached picture:[^\]]*\]/g, "").trim();
@@ -1160,9 +1239,14 @@ function handleOne(ev) {
       if (!ev.restored && booted) speak(ev.text);
       const res = parseResolution(ev.text);
       if (!ev.restored) bossSay = { text: brief(ev.text, 110), until: Date.now() + 9000 };
-      liveAdd(`${avatar(who, "idle", "s")}<div class="tx body">${res ? `<b>Resolution:</b> ${esc(res.decision)}` : md(ev.text)}</div>`, "boss");
+      const ex = res ? { text: ev.text, qc: null, decs: [] } : extras(ev.text);
+      liveAdd(`${avatar(who, "idle", "s")}<div class="tx body">${res ? `<b>Resolution:</b> ${esc(res.decision)}` : md(ex.text)}</div>`, "boss");
+      if (ex.qc) { lastQc = { ...ex.qc, turn: turnNo }; liveAdd(`<div class="tx">${ex.qc.ok ? "✓" : "!"} ${esc(ex.qc.text)}</div>`, ex.qc.ok ? "ok" : "bad"); }
       add(`<div class="row">${avatar(who, "idle", "s")}<div class="content"><div class="who">${esc(who.nickname)}${res ? "<small>meeting result</small>" : ""}</div>
-        ${res ? resolutionHtml(res) : `<div class="bubble body">${md(ev.text)}</div>`}</div></div>`); break; }
+        ${res ? resolutionHtml(res) : `<div class="bubble body">${md(ex.text)}${qcHtml(ex.qc)}${decsHtml(ex.decs)}</div>`}</div></div>`);
+      if (ex.qc) { const cards = document.querySelectorAll("#chat .changes"), c = cards[cards.length - 1];
+        if (c && +c.dataset.turn === turnNo && !c.querySelector(".qc")) c.querySelector(".acts").insertAdjacentHTML("beforebegin", qcHtml(ex.qc)); }
+      break; }
     case "tool": {
       const a = ev.args || {};
       if (ev.name === "delegate") {
@@ -1199,7 +1283,7 @@ function handleOne(ev) {
       if (!ev.restored) fly(deskEl(p.name), deskEl("manager"), ev.ok ? (j.mode === "consult" ? "Answer from " : "Report from ") + p.nickname : p.nickname + " needs help", "back");
       const html = `<div class="row employee" id="job-${esc(ev.job)}">${avatar(p, ev.ok ? "happy" : "worried", "s")}<div class="content">
         <div class="who">${esc(p.nickname)}<small>${ev.ok ? (j.mode === "consult" ? "answered" : "done") : "ran into a problem"}${ev.seconds != null ? " · took " + fmt(ev.seconds) : ""}</small></div>
-        <div class="bubble">${esc(short || "Done.")}${more ? `<details class="full"><summary>See the full report</summary><div class="body">${md(ev.report)}</div></details>` : ""}</div></div></div>`;
+        <div class="bubble">${esc(short || "Done.")}${ev.handoff ? `<div class="handoff"><div class="h">Handoff note</div><div class="body">${md(ev.handoff)}</div></div>` : ""}${more ? `<details class="full"><summary>See the full report</summary><div class="body">${md(ev.report)}</div></details>` : ""}</div></div></div>`;
       const old = $("job-" + ev.job);
       if (old) { old.outerHTML = html; scrollDown(); } else add(html);
       setTimeout(() => { const el = $("job-" + ev.job); const av = el && el.querySelector(".avatar");
@@ -1215,9 +1299,9 @@ function handleOne(ev) {
       const label = { added: "Added", removed: "Removed", changed: "Changed", renamed: "Renamed" };
       const list = (ev.files || []).slice(0, 6).map(f => `<li><span class="k ${f.status}">${label[f.status] || f.status}</span><span class="f" title="${esc(f.path)}">${esc(f.path)}</span></li>`).join("");
       const more = ev.count > 6 ? `<details class="full"><summary>${ev.count - 6} more</summary><ul>${(ev.files || []).slice(6).map(f => `<li><span class="k ${f.status}">${label[f.status] || f.status}</span><span class="f">${esc(f.path)}</span></li>`).join("")}</ul></details>` : "";
-      add(`<div class="changes" id="ch-${esc(ev.after)}" data-before="${esc(ev.before)}" data-after="${esc(ev.after)}" data-message="${esc(ev.message || "")}">
+      add(`<div class="changes" data-turn="${turnNo}" id="ch-${esc(ev.after)}" data-before="${esc(ev.before)}" data-after="${esc(ev.after)}" data-message="${esc(ev.message || "")}">
         <div class="top"><div class="t">What changed</div><span class="n">${ev.count} file${ev.count === 1 ? "" : "s"} · <span class="plus">+${ev.added}</span> <span class="minus">−${ev.removed}</span></span></div>
-        <ul>${list}</ul>${more}
+        <ul>${list}</ul>${more}${lastQc && lastQc.turn === turnNo ? qcHtml(lastQc) : ""}
         <div class="acts"><span class="why">${ev.safe ? "Safe mode: keep these changes?" : "Changed your mind? Undo puts every file back."}</span>
           ${ev.safe ? `<button data-undo>Undo</button><button class="primary" data-keep>Keep</button>` : `<button data-undo>Undo</button>`}</div></div>`);
       break;
@@ -1587,7 +1671,7 @@ function renderSetup() {
   $("notifyDesk").checked = localStorage.getItem("deskNotify") === "1"; $("notifyPhone").checked = !!state.settings.notify_phone; renderPhoneHow();
   $("bossModel").value = state.settings.model === "claude-fable-5-2" ? "claude-fable-5-2" : "claude-opus-5-5";
   $("brainLabel").textContent = `${atlas.nickname}'s brain`;
-  $("askFirst").checked = state.settings.ask_first !== false; $("safeMode").checked = !!state.settings.safe_mode;
+  $("askFirst").checked = state.settings.ask_first !== false; $("qualityCheck").checked = state.settings.quality_check !== false; $("safeMode").checked = !!state.settings.safe_mode;
   $("autostart").checked = state.settings.autostart !== false;
   $("recent").innerHTML = (state.settings.recent || []).filter(r => r !== p).slice(0, 5).map(r => `<button data-recent="${esc(r)}">${esc(r)}</button>`).join("");
   renderHire();
@@ -1939,6 +2023,7 @@ async function quick(what) {
   if (what === "schedule") return openSched();
   if (what === "publish") return openPublish();
   if (what === "share") return openShare();
+  if (what === "decisions") return openDecisions();
   if (busy) return toast("The team is busy. Try again when they're done.");
   if (needsSetup()) return openSetup();
   let topic = "";
@@ -2203,6 +2288,8 @@ $("usageRefresh").onclick = async () => { $("usageRefresh").textContent = "Check
 $("useProject").onclick = () => { renderSetup.changing = false; useProject($("projectInput").value); };
 $("askFirst").onchange = async (e) => { const r = await api("/api/settings", { ask_first: e.target.checked }); state.settings = r.settings;
   toast(e.target.checked ? `For big jobs, ${atlas.nickname} will show the plan and rough cost first.` : `${atlas.nickname} will start big jobs straight away.`); };
+$("qualityCheck").onchange = async (e) => { const r = await api("/api/settings", { quality_check: e.target.checked }); state.settings = r.settings;
+  toast(e.target.checked ? "Before code work is called done, a second employee will review and test it." : "Quality checks are off: work is reported as soon as it's done."); };
 $("safeMode").onchange = async (e) => { const r = await api("/api/settings", { safe_mode: e.target.checked }); state.settings = r.settings;
   toast(e.target.checked ? "Safe mode is on: after each task you choose to keep or undo the changes." : "Safe mode is off: the team's changes are kept and saved by themselves."); };
 $("autostart").onchange = async (e) => { const r = await api("/api/settings", { autostart: e.target.checked }); state.settings = r.settings;
@@ -2684,6 +2771,75 @@ async function chatClick(e) {
   }
 }
 $("recents").addEventListener("click", chatClick);
+// -- right-click menus: chats and folders ---------------------------------------------------------
+function closeCtx() { document.querySelectorAll(".ctx").forEach(m => m.remove()); document.querySelectorAll(".ctxon").forEach(el => el.classList.remove("ctxon")); }
+function ctxHtml(items) {
+  return items.map(it => it === "-" ? `<div class="sep"></div>`
+    : `<button class="it ${it.danger ? "danger" : ""}" ${it.disabled ? "disabled" : ""} data-ctx="${it.key || ""}"><span class="ic">${it.icon || ""}</span>${esc(it.label)}${it.sub ? `<span class="more">▶</span><div class="ctx sub">${ctxHtml(it.sub)}</div>` : ""}</button>`).join("");
+}
+function showCtx(x, y, items) {
+  closeCtx();
+  const acts = {}; const walk = l => l.forEach(it => { if (it !== "-") { if (it.key) acts[it.key] = it.run; if (it.sub) walk(it.sub); } }); walk(items);
+  const m = document.createElement("div"); m.className = "ctx"; m.innerHTML = ctxHtml(items); document.body.appendChild(m);
+  const r = m.getBoundingClientRect();
+  m.style.left = Math.min(x, innerWidth - r.width - 8) + "px"; m.style.top = Math.min(y, innerHeight - r.height - 8) + "px";
+  m.addEventListener("click", e => { const b = e.target.closest(".it"); if (!b) return; e.stopPropagation();
+    if (b.querySelector(":scope > .sub")) { m.querySelectorAll(".it.open").forEach(o => o !== b && o.classList.remove("open")); b.classList.toggle("open"); return; }
+    const run = acts[b.dataset.ctx]; closeCtx(); if (run) run(); });
+  m.addEventListener("mouseover", e => { const b = e.target.closest(".it"); if (!b || b.closest(".sub") ) return;
+    m.querySelectorAll(":scope > .it.open").forEach(o => o !== b && o.classList.remove("open")); if (b.querySelector(":scope > .sub")) b.classList.add("open"); });
+}
+document.addEventListener("click", e => { if (!e.target.closest(".ctx")) closeCtx(); });
+document.addEventListener("keydown", e => { if (e.key === "Escape") closeCtx(); });
+window.addEventListener("blur", closeCtx); window.addEventListener("resize", closeCtx);
+async function chatsCall(path, body, done) {
+  try { const r = await api(path, body); if (r.chats) { state.chats = r.chats; renderChats(); } if (done) done(r); } catch (e) { toast(e.message); }
+}
+function chatMenu(id, x, y) {
+  const c = state.chats.list.find(v => v.id === id); if (!c) return;
+  const folders = state.chats.folders || [], pinned = c.pin != null;
+  const row = document.querySelector(`[data-chat="${CSS.escape(id)}"]`); if (row) row.classList.add("ctxon");
+  showCtx(x, y, [
+    { key: "open", icon: "↗", label: "Open", disabled: id === state.chats.current, run: () => row && row.click() },
+    { key: "rename", icon: "✎", label: "Rename", run: async () => {
+      const title = await ask({ title: "Rename this chat", input: "A short name", value: c.title, ok: "Rename" });
+      if (title) chatsCall("/api/chat/rename", { id, title }); } },
+    { key: "pin", icon: PIN_ICON, label: pinned ? "Unpin" : "Pin", run: () => pinChat(id, pinned ? null : "") },
+    { icon: "▪", label: "Move to folder", sub: [
+      ...folders.map(f => ({ key: "mv-" + f.id, icon: c.pin === f.id ? "✓" : "", label: f.name, run: () => pinChat(id, f.id) })),
+      ...(folders.length ? ["-"] : []),
+      { key: "mv-new", icon: "+", label: "New folder…", run: async () => {
+        const name = await ask({ title: "New folder", text: "This chat goes straight into it.", input: "Folder name", ok: "Create" });
+        if (name) chatsCall("/api/folder/new", { name, chat: id }); } },
+      ...(c.pin ? [{ key: "mv-out", icon: "↑", label: "Take out of the folder", run: () => pinChat(id, "") }] : []),
+    ] },
+    "-",
+    { key: "meet", icon: "◎", label: "Start a meeting about this", run: () => { setView("meeting"); openMeetNew(c.title); } },
+    { key: "export", icon: "⤓", label: "Save as a text file", run: () => chatsCall("/api/chat/export", { id }, r => toast(`Saved to ${r.saved.split(/[\\/]/).slice(-2).join("\\")}`)) },
+    { key: "folder", icon: "▤", label: "Show the project folder", run: () => chatsCall("/api/chat/folder", { id }, r => { if (!state.windows) toast(r.opened); }) },
+    "-",
+    { key: "delete", icon: "✕", label: "Delete", danger: true, run: async () => {
+      if (!(await ask({ title: "Delete this chat?", text: "It's removed from your chats for good. The work the team did in your project stays.", ok: "Delete", danger: true }))) return;
+      chatsCall("/api/chat/delete", { id }); } },
+  ]);
+}
+function folderMenu(id, x, y) {
+  showCtx(x, y, [
+    { key: "fr", icon: "✎", label: "Rename", run: () => renameFolder(id) },
+    { key: "fn", icon: "+", label: "New folder…", run: () => $("newFolder").click() },
+    "-",
+    { key: "fd", icon: "✕", label: "Delete folder", danger: true, run: async () => {
+      const f = (state.chats.folders || []).find(v => v.id === id);
+      if (!(await ask({ title: `Delete the folder “${esc(f ? f.name : "")}”?`, text: "Only the folder goes: its chats stay pinned.", ok: "Delete folder" }))) return;
+      chatsCall("/api/folder/delete", { id }); } },
+  ]);
+}
+document.querySelector(".side.left").addEventListener("contextmenu", e => {
+  const row = e.target.closest(".chatrow[data-chat]"), head = e.target.closest("[data-folder-head]");
+  if (!row && !head) return;
+  e.preventDefault();
+  row ? chatMenu(row.dataset.chat, e.clientX, e.clientY) : folderMenu(head.dataset.folderHead, e.clientX, e.clientY);
+});
 $("pinned").addEventListener("click", chatClick);
 $("teamHead").onclick = () => {
   const closed = $("teamHead").classList.toggle("closed");

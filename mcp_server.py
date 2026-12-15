@@ -16,6 +16,8 @@ assignments never hit a tool-call time limit. `python run.py link <folder>` sets
 import argparse
 import asyncio
 import itertools
+import json
+import re
 import sys
 import threading
 import time
@@ -56,6 +58,9 @@ Choosing who does a job:
   when an employee can. Ask a cheap employee for a summary instead of reading it all.
 
 How to hand out work:
+- Every finished assignment ends with a "Handoff:" note (done / left / watch out). The notes are
+  saved in the project and handed to the next employee automatically; read them in reports, and
+  pass anything that matters on when you brief someone.
 - delegate gives one employee a complete, self-contained assignment and returns a job id
   at once. Start several in one turn for independent pieces (never two that edit the same file).
 - consult asks several employees the same question (options, a second opinion, a challenge
@@ -81,6 +86,7 @@ class JobBoard:
         self.jobs: dict[str, dict] = {}
         self.ids = itertools.count(1)
         self.lock = threading.Lock()
+        self.workspace: Path | None = None
 
     def start(self, agent: str, kind: str, text: str, brief: str | None = None) -> str:
         worker = self.team.workers[agent]
@@ -101,7 +107,10 @@ class JobBoard:
                                report=f"Failed: {type(e).__name__}: {e}", seconds=round(time.time() - started))
                 raise
             say(agent, f"[{job_id}] done: {' '.join(report.split())[:500]}", "report")
-            console.record(kind="job_done", job=job_id, agent=agent, ok=True, report=report,
+            note = parse_handoff(report) if kind == "delegate" else ""
+            if note and self.workspace:
+                save_handoff(self.workspace, worker.label, brief or text, note)
+            console.record(kind="job_done", job=job_id, agent=agent, ok=True, report=report, handoff=note,
                            seconds=round(time.time() - started))
             return report
 
@@ -121,6 +130,57 @@ class JobBoard:
             return f"{head}\n{future.result()}"
         except Exception as e:
             return f"{head}\nFailed: {type(e).__name__}: {e}"
+
+
+HANDOFF_FILE = Path(".qorebit") / "handoffs.jsonl"
+HANDOFF_RE = re.compile(r"^[\s*#>_]*handoff\**\s*:\**\s*$", re.I | re.M)
+
+
+def parse_handoff(report: str) -> str:
+    """The "Handoff:" block at the end of an employee's report ("" when there is none)."""
+    found = list(HANDOFF_RE.finditer(report or ""))
+    if not found:
+        return ""
+    lines = [l.rstrip() for l in report[found[-1].end():].strip().splitlines()]
+    return "\n".join(l for l in lines if l.strip())[:1200]
+
+
+def save_handoff(workspace: Path, agent: str, brief: str, note: str) -> None:
+    if not note:
+        return
+    path = workspace / HANDOFF_FILE
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        with path.open("a", encoding="utf-8") as f:
+            f.write(json.dumps({"t": time.time(), "agent": agent, "task": " ".join(brief.split())[:200],
+                                "note": note}) + "\n")
+    except OSError:
+        pass
+
+
+def recent_handoffs(workspace: Path, n: int = 5) -> list[dict]:
+    try:
+        lines = (workspace / HANDOFF_FILE).read_text(encoding="utf-8").splitlines()
+    except OSError:
+        return []
+    out = []
+    for line in lines[-n:]:
+        try:
+            out.append(json.loads(line))
+        except ValueError:
+            pass
+    return out
+
+
+def with_handoffs(workspace: Path, text: str) -> str:
+    """Each assignment starts with the last few handoff notes teammates left in this project."""
+    notes = recent_handoffs(workspace)
+    if not notes:
+        return text
+    lines = "\n\n".join(f"{h['agent']} ({time.strftime('%b %d %H:%M', time.localtime(h['t']))}), on: {h['task']}\n{h['note']}"
+                          for h in notes)
+    return ("NOTES LEFT BY TEAMMATES WHO WORKED HERE BEFORE YOU (newest last). Read them before you start; "
+            "they may save you time or warn you of a trap:\n" + lines + "\n\n---\n\n" + text)
 
 
 MEMORY = """THIS IS A TEAM MEETING. Here is the meeting's memory: everything said in it so far, by the
@@ -155,6 +215,7 @@ def build(workspace: Path, team_file: Path, log_dir: Path | None = None,
     if conf.commands == "ask":
         team.workspace.approve = lambda who, command: False
     board = JobBoard(team)
+    board.workspace = workspace
     server = MCPServer(name="team", instructions=GUIDE)
     names = list(team.workers)
 
@@ -193,7 +254,7 @@ def build(workspace: Path, team_file: Path, log_dir: Path | None = None,
         problem = check([agent])
         if problem:
             return problem
-        job_id = board.start(agent, "delegate", with_memory(notes, agent, task), task)
+        job_id = board.start(agent, "delegate", with_handoffs(workspace, with_memory(notes, agent, task)), task)
         return f"Started {job_id} for {agent}. Collect it with results([\"{job_id}\"])."
 
     @server.tool()

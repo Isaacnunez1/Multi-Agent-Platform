@@ -566,6 +566,15 @@ def test_update_closes_the_old_window(tmp_path):
     cmd = close_windows_command(tmp_path / "Isaac's data")
     script = cmd[-1]
     assert cmd[0] == "powershell.exe" and "msedge.exe" in script and "Stop-Process" in script
+    assert script.index("CloseMainWindow") < script.index("Stop-Process")      # politely first, force last
+    import importlib.machinery, json as _json
+    main = importlib.machinery.SourceFileLoader("qorebit_main", str(Path(__file__).resolve().parents[1] / "QoreBit.pyw")).load_module()
+    prefs = tmp_path / "window" / "Default" / "Preferences"
+    prefs.parent.mkdir(parents=True)
+    prefs.write_text(_json.dumps({"profile": {"exit_type": "Crashed", "exited_cleanly": False}, "other": 1}))
+    main.mark_clean_exit(tmp_path / "window")       # Edge won't say it crashed after an update
+    data = _json.loads(prefs.read_text())
+    assert data["profile"] == {"exit_type": "Normal", "exited_cleanly": True} and data["other"] == 1
     assert str(tmp_path / "Isaac''s data" / "window").lower() in script   # quoted for PowerShell
     page = (Path(__file__).resolve().parents[1] / "desktop" / "ui" / "index.html").read_text(encoding="utf-8")
     assert 'u.state === "installing"' in page and "window.close()" in page
@@ -660,3 +669,84 @@ def test_pinned_chats_and_folders(tmp_path):
     assert lst["c0"]["pin"] is None and lst["c1"]["pin"] == "" and lst["c2"]["pin"] == ""
     with pytest.raises(ValueError):
         app.post("/api/chat/pin", {"id": "c1", "folder": "nope"})
+
+
+def test_handoff_notes_are_saved_and_passed_on(tmp_path):
+    """Every finished assignment ends with a handoff note; the next employee in the project is handed the latest ones."""
+    import mcp_server
+    from mixteam import cli
+    assert "Handoff:" in cli.HANDOFF and "{handoff}" in cli.WORKER_RULES
+    report = "Summary: Built the login page.\nFiles: login.py\n\n**Handoff:**\n- Done: login form\n- Left: password reset\n- Watch out: tests need the DB"
+    note = mcp_server.parse_handoff(report)
+    assert note.startswith("- Done: login form") and "password reset" in note
+    assert mcp_server.parse_handoff("Summary: no note here") == ""
+    for i in range(7):
+        mcp_server.save_handoff(tmp_path, "Sunny", f"task {i}", f"- Done: step {i}")
+    brief = mcp_server.with_handoffs(tmp_path, "ASSIGNMENT")
+    assert brief.endswith("ASSIGNMENT") and "step 6" in brief and "step 1" not in brief   # only the latest five
+    assert mcp_server.with_handoffs(tmp_path / "empty", "ASSIGNMENT") == "ASSIGNMENT"
+    ui = (Path(__file__).parent.parent / "desktop" / "ui" / "index.html").read_text(encoding="utf-8")
+    assert "Handoff note" in ui and "ev.handoff" in ui
+
+
+def test_quality_check_setting_and_rules(tmp_path):
+    from desktop.server import App
+    app = App(tmp_path / "home")
+    assert app.settings["quality_check"] is True
+    assert "QUALITY CHECK" in app.manager.extra_rules() and "Quality check:" in app.manager.extra_rules()
+    app.post("/api/settings", {"quality_check": False})
+    assert app.settings["quality_check"] is False and "QUALITY CHECK" not in app.manager.extra_rules()
+    ui = (Path(__file__).parent.parent / "desktop" / "ui" / "index.html").read_text(encoding="utf-8")
+    assert 'id="qualityCheck"' in ui and "function qcHtml" in ui
+
+
+def test_decision_history(tmp_path):
+    """Decisions come from meetings, from Atlas's "Decision:" lines and from the user; Atlas is reminded of them."""
+    from desktop.decisions import Decisions, from_text
+    from desktop.server import App
+    assert from_text("Done.\n**Decision:** Use SQLite — Why: one file, no server") == [("Use SQLite", "one file, no server")]
+    assert from_text("Decision: keep the footer\nWhy: users like it") == [("keep the footer", "users like it")]
+    assert from_text("nothing decided") == []
+    app = App(tmp_path / "home")
+    proj = tmp_path / "proj"; proj.mkdir()
+    app.settings["project"] = str(proj)
+    app.manager.feed.add("manager", text="All set.\nDecision: Use Stripe for payments — Why: the client already uses it")
+    app.manager.feed.add("manager", text="Decision: Use Stripe for payments — Why: again")       # not twice
+    r = app.post("/api/decision/add", {"decision": "No accounts in v1", "why": "keep it small"})
+    got = r["decisions"]
+    assert [d["decision"] for d in got] == ["No accounts in v1", "Use Stripe for payments"]
+    assert got[1]["source"] == "chat" and got[1]["why"] == "the client already uses it" and got[0]["source"] == "you"
+    rules = app.manager.extra_rules()
+    assert "DECISIONS ALREADY MADE" in rules and "Use Stripe for payments" in rules and "Decision: <the choice>" in rules
+    app.post("/api/decision/delete", {"id": got[0]["id"]})
+    assert [d["decision"] for d in Decisions(app.home).listing(str(proj))] == ["Use Stripe for payments"]   # survives a restart
+    with pytest.raises(ValueError):
+        app.post("/api/decision/add", {"decision": "  "})
+
+
+def test_meeting_resolution_becomes_a_decision(tmp_path):
+    from desktop.server import App
+    app = App(tmp_path / "home")
+    proj = tmp_path / "proj"; proj.mkdir()
+    app.settings["project"] = str(proj)
+    m = app.meetings.start(str(proj), "Payments", "", [])
+    app.meetings.set_status(m["id"], "concluding")
+    app.manager.feed.extra = {"meeting": m["id"]}
+    app.manager.feed.add("manager", text="Resolution: Go with Stripe.\nWhy: Cheapest to run.\nNext steps:\n- Sign up")
+    app.manager.feed.extra = {}
+    d = app.decisions.listing(str(proj))
+    assert len(d) == 1 and d[0]["decision"] == "Go with Stripe." and d[0]["why"] == "Cheapest to run." and d[0]["source"] == "meeting"
+
+
+def test_chat_export_writes_a_readable_file(tmp_path, monkeypatch):
+    from desktop.server import App
+    monkeypatch.setattr(Path, "home", lambda: tmp_path)
+    (tmp_path / "Downloads").mkdir()
+    app = App(tmp_path / "home")
+    app.chats.chats["c1"] = {"id": "c1", "project": str(tmp_path), "title": "Fix: the footer?", "t": 1, "messages": [
+        {"type": "you", "text": "fix the footer"}, {"type": "manager", "text": "Done, it's fixed."}]}
+    app.post("/api/chat/export", {"id": "c1"})
+    out = (tmp_path / "Downloads" / "Fix  the footer - QoreBit chat.md").read_text(encoding="utf-8")
+    assert out.startswith("# Fix: the footer?") and "**You:**" in out and "Done, it's fixed." in out
+    ui = (Path(__file__).parent.parent / "desktop" / "ui" / "index.html").read_text(encoding="utf-8")
+    assert "function chatMenu" in ui and "contextmenu" in ui

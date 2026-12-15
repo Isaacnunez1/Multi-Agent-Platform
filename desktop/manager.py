@@ -379,6 +379,17 @@ class Manager:
                       "requests: just do them.")
             rules += (" Bringing in Fable (Orion) always counts as a big request: say why first and wait "
                       "for their OK, unless they asked for him.")
+        if self.settings.get("quality_check", True):
+            rules += (" QUALITY CHECK: before you tell the user that work which changed code is done, have a DIFFERENT, "
+                      "cheaper employee review the change and run the project's tests or a quick check (delegate it "
+                      "read-only in spirit: review, run, report; no rewrites). If they find a real problem, send the "
+                      "fix back to the employee who did the work (at most two rounds), then check again. End that "
+                      "reply with one line: \"Quality check: <name> reviewed and tested it: <short result>\" (or "
+                      "\"Quality check: <name> found <problem>; still open\" if it isn't fixed). Skip it for answers, "
+                      "plans, docs and text-only changes.")
+        rules += (" DECISIONS: when the user and the team settle a BIG choice (an approach, a tool or library, a design "
+                  "direction, what is in or out of scope), write it on its own line as \"Decision: <the choice> — Why: "
+                  "<the reason>\". The app saves these as the project's decision history. Not for small, routine choices.")
         for extra in self.prompt_extras:
             try:
                 rules += extra() or ""
@@ -445,7 +456,8 @@ class Manager:
                                   mode=rec.get("mode"), brief=rec.get("brief", ""))
                 elif rec.get("kind") == "job_done":
                     self.feed.add("job_done", job=rec["job"], agent=rec.get("agent"), ok=rec.get("ok", True),
-                                  report=rec.get("report", ""), seconds=rec.get("seconds"))
+                                  report=rec.get("report", ""), seconds=rec.get("seconds"),
+                                  handoff=rec.get("handoff", ""))
 
 
 def kill_tree(proc: subprocess.Popen) -> None:

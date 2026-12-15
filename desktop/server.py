@@ -30,6 +30,7 @@ from . import employees, notify, share
 from .publish import Publisher
 from .inbox import Inbox
 from .meetings import Meetings
+from .decisions import Decisions, from_text
 from .manager import Feed, Manager
 from .usage import Usage
 from .updater import Updater, run_installer_after_exit
@@ -50,9 +51,15 @@ def close_windows_command(home: Path) -> list[str]:
     window to a background Edge process and exits at once, so ending the process we started
     doesn't close the window: without this, an update left the old window stuck on "Restarting…"."""
     folder = str(home / "window").replace("'", "''").lower()
-    script = (f"$d = '{folder}'; Get-CimInstance Win32_Process -Filter \"Name='msedge.exe'\" | "
-              "Where-Object { $_.CommandLine -and $_.CommandLine.ToLower().Contains($d) } | "
-              "ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }")
+    # Close the window the way its close button would (Edge then saves and exits cleanly), wait up
+    # to five seconds, and only force what's still open: a forced end looks like a crash to Edge.
+    script = (f"$d = '{folder}'; $p = @(Get-CimInstance Win32_Process -Filter \"Name='msedge.exe'\" | "
+              "Where-Object { $_.CommandLine -and $_.CommandLine.ToLower().Contains($d) }); "
+              "foreach ($x in $p) { try { [void](Get-Process -Id $x.ProcessId -ErrorAction Stop).CloseMainWindow() } catch {} }; "
+              "$end = (Get-Date).AddSeconds(5); "
+              "while ((Get-Date) -lt $end -and @($p | Where-Object { Get-Process -Id $_.ProcessId -ErrorAction SilentlyContinue }).Count) "
+              "{ Start-Sleep -Milliseconds 200 }; "
+              "$p | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }")
     return ["powershell.exe", "-NoProfile", "-NonInteractive", "-WindowStyle", "Hidden", "-Command", script]
 
 
@@ -73,7 +80,7 @@ class App:
         self.settings_file = self.home / "settings.json"
         self.settings = {"model": "claude-opus-5-5", "effort": "medium", "project": "", "recent": [], "bench": [],
                          "autosave": True, "autostart": True,
-                         "safe_mode": False, "ask_first": True, "notify_phone": False, "notify_topic": ""}
+                         "safe_mode": False, "ask_first": True, "quality_check": True, "notify_phone": False, "notify_topic": ""}
         if self.settings_file.exists():
             try:
                 self.settings.update(json.loads(self.settings_file.read_text(encoding="utf-8")))
@@ -101,6 +108,8 @@ class App:
         self.manager.before_turn = self._before_turn
         self.feed.listeners.append(self._on_event)
         self.meetings = Meetings(self.home)
+        self.decisions = Decisions(self.home)
+        self.manager.prompt_extras.append(lambda: self.decisions.reminder(self.settings.get("project", "")))
         self.run = secrets.token_hex(4)   # this run of the app (feed event ids start again each run)
         self.manager.after_room = lambda room: self.meetings.turn_over(room["id"], room.get("session_id"), room.get("log_dir"))
         self.schedules = Schedules(self.home)
@@ -221,6 +230,8 @@ class App:
         self.turn_before = self.checkpoints.snapshot(self.settings.get("project", ""), "Before: " + text[:150])
 
     def _on_event(self, ev: dict) -> None:
+        if ev["type"] == "manager" and not ev.get("restored") and not ev.get("meeting"):
+            self._note_decisions(ev)
         if ev.get("meeting"):
             self._meeting_event(ev)
         if ev["type"] == "job_done" and not ev.get("restored"):
@@ -479,9 +490,22 @@ class App:
         return {"project": str(folder), "projects": self.projects()}
 
     # -- team meetings -------------------------------------------------------------------
+    def _note_decisions(self, ev: dict) -> None:
+        """Big choices Atlas wrote down ("Decision: … Why: …") go into the project's decision history."""
+        project = self.settings.get("project", "")
+        for what, why in from_text(ev.get("text", "")):
+            self.decisions.add(project, what, why, "meeting" if ev.get("meeting") else "chat", ev.get("meeting") or "")
+            ev.setdefault("decided", []).append(what)
+
     def _meeting_event(self, ev: dict) -> None:
         mid = ev["meeting"]
         self.meetings.record(ev, self.run)
+        if ev["type"] == "manager":
+            m = self.meetings.get(mid)
+            if m and m.get("status") == "concluded" and m.get("resolution"):
+                why = re.search(r"^[\s>*_#-]*why\**\s*:\**\s*(.+)$", ev.get("text", ""), re.I | re.M)
+                self.decisions.add(m.get("project", ""), m["resolution"], why.group(1).strip("* ") if why else "",
+                                   "meeting", "meeting:" + mid + ":" + m.get("topic", "")[:80])
         if ev["type"] not in ("you", "manager", "job_done"):
             return
         who = self.team_names()
@@ -656,7 +680,7 @@ class App:
                 self.settings["effort"] = body["effort"]
             if "autosave" in body:
                 self.settings["autosave"] = bool(body["autosave"])
-            for key in ("safe_mode", "ask_first"):
+            for key in ("safe_mode", "ask_first", "quality_check"):
                 if key in body:
                     self.settings[key] = bool(body[key])
             if "notify_phone" in body:
@@ -705,10 +729,8 @@ class App:
             return {"ok": True}
         if path == "/api/github/open":
             url = str(body.get("url", ""))
-            import re
             if not (url.startswith("https://github.com/") or re.match(r"https://[A-Za-z0-9-]+\.github\.io/", url)):
                 raise ValueError("Not a GitHub address.")
-            import webbrowser
             webbrowser.open(url)
             return {"ok": True}
         if path == "/api/apps/install":
@@ -742,6 +764,30 @@ class App:
             return {"team": self.team()}
         if path == "/api/project/new":
             return self.new_project(body)
+        if path == "/api/chat/export":    # the chat as a readable file in Downloads
+            chat = self.chats.chats.get(str(body.get("id", "")))
+            if not chat:
+                raise ValueError("That chat doesn't exist any more.")
+            boss = self.team().get("manager", {}).get("nickname", "Atlas")
+            lines = [f"# {chat.get('title') or 'Chat'}", "",
+                     f"Project: {Path(chat['project']).name} · {time.strftime('%d %B %Y, %H:%M', time.localtime(chat.get('t', time.time())))}", ""]
+            for m in chat.get("messages", []):
+                lines += [f"**{'You' if m.get('type') == 'you' else boss}:**", "", str(m.get("text", "")).strip(), ""]
+            name = re.sub(r'[<>:"/\\|?*\x00-\x1f]+', " ", chat.get("title") or "Chat").strip()[:60] or "Chat"
+            downloads = Path.home() / "Downloads"
+            target = (downloads if downloads.is_dir() else self.home) / f"{name} - QoreBit chat.md"
+            target.write_text("\n".join(lines), encoding="utf-8")
+            if WINDOWS:
+                subprocess.Popen(["explorer", "/select,", str(target)])
+            return {"saved": str(target)}
+        if path == "/api/chat/folder":    # the project folder a chat belongs to
+            chat = self.chats.chats.get(str(body.get("id", "")))
+            folder = Path(chat["project"]) if chat else None
+            if not folder or not folder.is_dir():
+                raise ValueError("That chat's project folder isn't on this PC any more.")
+            if WINDOWS:
+                os.startfile(str(folder))  # noqa: S606 - a project folder the user chose
+            return {"opened": str(folder)}
         if path == "/api/chat/pin":       # folder: "" = Pinned, a folder's id, or null to unpin
             folder = body.get("folder")
             self.chats.pin(str(body.get("id", "")), None if folder is None else str(folder), body.get("before"))
@@ -779,6 +825,20 @@ class App:
             self.meetings.set_status(m["id"], "open")
             self.meetings.set_current(m["id"])
             return self.meeting_state()
+        if path == "/api/decisions":
+            return {"decisions": self.decisions.listing(self.settings.get("project", ""))}
+        if path == "/api/decision/add":
+            project = self.settings.get("project", "")
+            if not project:
+                raise ValueError("Choose a project first.")
+            if not str(body.get("decision", "")).strip():
+                raise ValueError("Write the decision first.")
+            self.decisions.add(project, str(body.get("decision", "")), str(body.get("why", "")), "you")
+            return {"decisions": self.decisions.listing(project)}
+        if path == "/api/decision/delete":
+            project = self.settings.get("project", "")
+            self.decisions.delete(project, str(body.get("id", "")))
+            return {"decisions": self.decisions.listing(project)}
         if path == "/api/meeting/delete":
             if self.manager.busy and self.meetings.current_id == body.get("id"):
                 raise ValueError("The team is busy in this meeting. Wait, or press Stop.")
