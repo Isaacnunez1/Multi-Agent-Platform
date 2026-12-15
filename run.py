@@ -74,8 +74,11 @@ def cmd_link(team_file: str, workspace: str) -> None:
           "(approve the server the first time it asks).\n")
     print("For Codex as the lead instead, run once:")
     print("  codex mcp add team -- " + " ".join(f'"{a}"' for a in [server["command"], *server["args"]]))
-    print("\nThen open the app in the folder and say what you want, for example:")
-    print('  "Use the team: have Coder add a --dry-run flag, Tester cover it, and Reviewer and Muse review it."')
+    print("\nThen start the manager (Claude Opus 5.5) in that folder:")
+    print(f'  cd "{folder}"')
+    print("  claude --model claude-opus-5-5")
+    print('and give it the job, for example: "Add a --dry-run flag to the CLI, with tests. '
+          'Delegate to the team: cheapest employee that can do each part well."')
 
 
 def cmd_models(team_file: str, provider_name: str) -> None:

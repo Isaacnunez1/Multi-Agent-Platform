@@ -1,77 +1,138 @@
-# Who is on the team.
+# The company.
 #
-# SUBSCRIPTION MODE (no API credits): each teammate is an AI's own command-line app,
-# signed in once with your normal account (ChatGPT, Gemini, SuperGrok, Muse Code, Claude).
-# The AI app you chat with (Claude Code or Codex) is the lead: `python run.py link <folder>`
-# connects it to this team.
+# The MANAGER is Claude Opus 5.5: the Claude Code session you chat with. Start it with
+#   claude --model claude-opus-5-5
+# in a project linked with `python run.py link <folder>`. It hands work to the employees
+# below, picking the cheapest one that can do each job well.
 #
-#   cli      : the command that runs the app once, without a chat window ("headless").
-#              {prompt} is replaced by the assignment; {output_file} by a temp file the app
-#              writes its final answer to. Or set stdin = true to send the assignment on input.
-#   read_only: the teammate is told to change nothing (also set the app's own read-only flag).
-#
-# Flags marked "check" come from each app's docs, which change often. `python run.py check`
-# confirms each app is installed; run `<app> --help` to confirm its flags.
-# A seat whose app isn't installed is left out, so add apps whenever you like.
+# Each employee is an AI's own command-line app, run once per assignment and signed in with
+# your normal subscription (no API credits):
+#   cli       the command that runs the app without a chat window. {prompt} = the assignment,
+#             {output_file} = a temp file for its final answer; or stdin = true to send the
+#             assignment on input.
+#   cost      relative cost of an assignment (1 = cheapest). The manager reads the list
+#             cheapest first. These are estimates: tune them to how fast each plan runs out.
+#   plan      which subscription it uses up. The manager spreads work across plans.
+#   read_only told to change nothing.
+# Employees whose app isn't installed are left out, so the Gemini, Grok and Muse seats wait
+# quietly until you install those apps.
 
 [run]
-# For API teammates only: "ask" (approve each command; refused in subscription mode) or "auto".
-commands = "ask"
+commands = "ask"   # API-mode only
 max_steps = 60
 
+# ----------------------------------------------------------------- Claude plan (Claude Code)
+# In headless mode Claude employees can read and (with acceptEdits) edit files, but commands
+# they want to run are refused: give jobs that need running tests to a GPT employee.
+
 [[agents]]
-name = "Coder"
-about = "Implements one well-scoped code change, builds or runs it, and reports the diff. Give it the files to change, the behavior wanted and constraints."
-# Codex, signed in with your ChatGPT plan (`codex`, then "Sign in with ChatGPT").
-# workspace-write: may edit files in the project folder; commands run in Codex's sandbox.
-cli = ["codex", "exec", "--sandbox", "workspace-write", "--skip-git-repo-check", "-o", "{output_file}", "-"]
+name = "Haiku Scout"
+plan = "Claude plan"
+cost = 1
+read_only = true
+about = "Fast, cheap reader. Finds where things are, reads and summarises files or a whole codebase, answers 'how does X work?'. Changes nothing."
+cli = ["claude", "-p", "--model", "claude-haiku-5-5", "--permission-mode", "default"]
 stdin = true
 
 [[agents]]
-name = "Reviewer"
-about = "Code reviewer. Give it changed file paths and the intent; it reports bugs and risky edge cases with file:line evidence."
-# Gemini, through Google's Antigravity CLI signed in with your Google account. (check)
-cli = ["agy", "-p", "{prompt}"]
-read_only = true
+name = "Haiku Clerk"
+plan = "Claude plan"
+cost = 1
+about = "Cheap hands for simple, clearly specified edits: renames, docs and comments, formatting, boilerplate, small mechanical changes across files."
+cli = ["claude", "-p", "--model", "claude-haiku-5-5", "--permission-mode", "acceptEdits"]
+stdin = true
 
 [[agents]]
-name = "Tester"
-about = "Writes and runs tests. Give it the behavior to pin down and the test command if known."
-# Grok Build, signed in with SuperGrok or X Premium+ (`grok login`). (check: the flag that
-# lets it edit files and run tests without asking in headless mode)
-cli = ["grok", "-p", "{prompt}"]
+name = "Sonnet"
+plan = "Claude plan"
+cost = 3
+about = "Solid everyday engineer: features, bug fixes, refactors and code reviews of normal difficulty."
+cli = ["claude", "-p", "--model", "claude-sonnet-5-5", "--permission-mode", "acceptEdits"]
+stdin = true
+
+[[agents]]
+name = "Opus"
+plan = "Claude plan"
+cost = 6
+about = "Senior engineer for the hardest pieces: tricky debugging, architecture, subtle or security-sensitive code. Use when a cheaper employee has failed or the job clearly needs it."
+cli = ["claude", "-p", "--model", "claude-opus-5-5", "--effort", "high", "--permission-mode", "acceptEdits"]
+stdin = true
+
+# ----------------------------------------------------------------- ChatGPT plan (Codex)
+# Same model at four thinking intensities. Codex can edit files AND run commands (builds,
+# tests) inside its sandbox, limited to the project folder.
+# Model name: check it matches what Codex offers you (run `codex`, then /model). If the
+# name is wrong every GPT employee fails: fix it here, or delete the two "-m" entries to use
+# Codex's default model.
+
+[[agents]]
+name = "GPT Light"
+plan = "ChatGPT plan"
+cost = 2
+about = "Quick and cheap: simple fixes, running the build or tests and reporting results, small scripts. Can run commands."
+cli = ["codex", "exec", "-m", "gpt-6-astra", "-c", "model_reasoning_effort=\"low\"",
+       "--sandbox", "workspace-write", "--skip-git-repo-check", "-o", "{output_file}", "-"]
+stdin = true
+
+[[agents]]
+name = "GPT Medium"
+plan = "ChatGPT plan"
+cost = 3
+about = "Everyday engineer that can run commands: features, bug fixes, writing and running tests."
+cli = ["codex", "exec", "-m", "gpt-6-astra", "-c", "model_reasoning_effort=\"medium\"",
+       "--sandbox", "workspace-write", "--skip-git-repo-check", "-o", "{output_file}", "-"]
+stdin = true
+
+[[agents]]
+name = "GPT High"
+plan = "ChatGPT plan"
+cost = 5
+about = "Strong engineer for harder features and debugging that needs running code to find the cause."
+cli = ["codex", "exec", "-m", "gpt-6-astra", "-c", "model_reasoning_effort=\"high\"",
+       "--sandbox", "workspace-write", "--skip-git-repo-check", "-o", "{output_file}", "-"]
+stdin = true
+
+[[agents]]
+name = "GPT Extra High"
+plan = "ChatGPT plan"
+cost = 8
+about = "Deepest thinking on the ChatGPT side: very hard algorithms, stubborn bugs, large careful changes. Slow and expensive; use rarely."
+cli = ["codex", "exec", "-m", "gpt-6-astra", "-c", "model_reasoning_effort=\"xhigh\"",
+       "--sandbox", "workspace-write", "--skip-git-repo-check", "-o", "{output_file}", "-"]
+stdin = true
+
+# ----------------------------------------------------------------- other AIs (optional)
+# Left out until you install and sign in to their apps. Flags marked (check) are unverified:
+# run `<app> --help` and adjust if one fails.
+
+[[agents]]
+name = "Gemini"
+plan = "Google account"
+cost = 3
+read_only = true
+about = "Independent reviewer from a different AI family: catches what the others miss. Give it changed files and the intent."
+cli = ["agy", "-p", "{prompt}"]   # Antigravity CLI (check)
+
+[[agents]]
+name = "Grok"
+plan = "SuperGrok / X Premium+"
+cost = 3
+about = "Second engineer from a different AI family: features, fixes, tests."
+cli = ["grok", "-p", "{prompt}"]  # Grok Build (check: flag that allows edits in headless mode)
 
 [[agents]]
 name = "Muse"
-about = "Second opinion on design, approach and edge cases. Good for brainstorming options before building, or challenging a plan."
-# Meta's Muse Code CLI, signed in with your Meta Model API account and a Muse Code plan. (check)
-cli = ["muse", "-p", "{prompt}"]
+plan = "Muse Code plan"
+cost = 2
 read_only = true
-
-[[agents]]
-name = "Claude"
-about = "Strong all-round coder and reviewer. Useful when the lead is Codex, or for a second pair of hands in parallel."
-# Claude Code, signed in with your Claude Pro/Max plan. acceptEdits: may edit files;
-# commands it wants to run are refused in headless mode.
-cli = ["claude", "-p", "--permission-mode", "acceptEdits"]
-stdin = true
+about = "Second opinion on design, approach and edge cases; good for brainstorming before building."
+cli = ["muse", "-p", "{prompt}"]  # Muse Code (check)
 
 
-# ---------------------------------------------------------------- API mode (optional)
-# If you ever buy API credits, a seat can use a provider's API instead of an app:
-#   [[agents]]
-#   name = "Coder"
-#   provider = "openai"
-#   model = "gpt-5.5"
-#   tools = "all"
-# and `python run.py task <folder> "<task>"` runs a lead on the API:
-#   [[agents]]
-#   name = "Lead"
-#   role = "lead"
-#   provider = "claude"
-#   model = "claude-opus-5-5"
-#   effort = "high"
-#   about = "Plans the work, delegates, checks every report against the code, and delivers."
+# ----------------------------------------------------------------- API mode (optional)
+# If you ever buy API credits, a seat can call an AI's API directly instead of an app
+# (provider = "...", model = "...", tools = "all"), and `python run.py task` runs a lead on
+# the API. See README.
 
 [providers.claude]
 kind = "anthropic"

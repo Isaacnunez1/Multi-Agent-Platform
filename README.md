@@ -7,24 +7,41 @@ They work together on one project folder on your PC.
 its own official command-line app, signed in with your normal account. Usage counts against
 each plan's limits.
 
-| Teammate | App | Sign in with |
-|---|---|---|
-| **Coder** | Codex CLI (`codex`) | your ChatGPT plan |
-| **Reviewer** | Antigravity CLI (`agy`) | your Google account (Gemini) |
-| **Tester** | Grok Build (`grok`) | SuperGrok or X Premium+ |
-| **Muse** | Muse Code (`muse`) | your Meta Model API account + a Muse Code plan |
-| **Claude** | Claude Code (`claude`) | your Claude Pro/Max plan |
+## How it's organized: a company
 
-**The lead is the app you chat with:** Claude Code (or Codex). It gets four extra tools:
+**Claude Opus 5.5 is the manager (the CEO).** It's the Claude Code session you chat with. It
+plans, splits the work, picks who does each part, makes the hard calls and checks the
+result. It doesn't clean the floors: reading piles of files, boilerplate, running tests and
+simple edits go to cheaper employees.
 
-- `team_members`: who's available and what each is good at.
-- `delegate(agent, task)`: hand a teammate an assignment. It runs in the background, and
-  several can run in parallel.
-- `consult(agents, question)`: ask several teammates the same question, for options, a
-  second opinion or a challenge to a plan.
-- `results(job_ids)`: collect their reports.
+**The employees are different tiers of each AI**, cheapest first:
 
-You talk to one AI; it runs the team.
+| Employee | Plan it uses | Cost | Good at |
+|---|---|---|---|
+| Haiku Scout | Claude | 1 | Reading, searching, summarising the codebase (read-only) |
+| Haiku Clerk | Claude | 1 | Simple, clearly specified edits, docs, formatting |
+| GPT Light | ChatGPT | 2 | Quick fixes, running builds and tests |
+| Sonnet | Claude | 3 | Everyday features, fixes, reviews |
+| GPT Medium | ChatGPT | 3 | Features and tests (can run commands) |
+| GPT High | ChatGPT | 5 | Harder features, debugging by running code |
+| Opus | Claude | 6 | Hardest pieces: architecture, tricky bugs |
+| GPT Extra High | ChatGPT | 8 | Deepest thinking; rare, very hard jobs |
+| Gemini / Grok / Muse | their own | 2-3 | Joined automatically once you install their apps |
+
+The GPT employees are the same model (`gpt-6-astra`) at four thinking intensities: low,
+medium, high and extra high.
+
+**How the manager chooses:** it gives each job to the cheapest employee who can do it well,
+and only moves a job up a tier if the cheaper result is weak. It spreads work across your
+Claude and ChatGPT plans, and if one plan hits its usage limit, it switches to the other.
+The costs are estimates in `team.toml`: tune them to how fast each plan runs out for you.
+
+**Its tools:**
+- `team_members`: the list above.
+- `delegate`: give an employee an assignment. It runs in the background, and several can
+  run in parallel.
+- `consult`: ask several employees the same question.
+- `results`: collect their reports.
 
 ## Setup (once)
 
@@ -52,14 +69,19 @@ You talk to one AI; it runs the team.
 
 ## Use it
 
-Open Claude Code in your project folder (approve the `team` server the first time) and ask,
-for example:
+Start the manager in your project folder (approve the `team` server the first time):
 
-> Use the team. Have Coder add a --dry-run flag to the CLI, have Tester cover it with tests,
-> then ask Reviewer and Muse to review the change. Fix what they find.
+```bash
+claude --model claude-opus-5-5
+```
 
-The lead briefs each teammate, runs pieces in parallel, checks their reports against the
-code, and tells you the outcome. Everything is logged in `runs/<time>/log.jsonl` in this folder.
+Then give it the job, for example:
+
+> Add a --dry-run flag to the CLI, with tests. Delegate to the team.
+
+The manager picks the employees, briefs each one, runs pieces in parallel, checks the
+results, and tells you who did what. You can also steer it: "have Haiku Scout map the
+codebase first" or "use GPT High for the parser". Everything is logged in `runs/<time>/log.jsonl` in this folder.
 
 ## Tuning a teammate
 

@@ -29,13 +29,37 @@ from mixteam.team import Team
 
 HERE = Path(__file__).parent
 
-GUIDE = """You lead a team of other AIs that work in this same project folder.
-Use team_members to see who is available and what each is good at.
-- delegate gives one teammate a self-contained assignment and returns a job id at once. Start several in one turn for independent pieces (never two that edit the same file).
-- consult asks several teammates the same question (options, a second opinion, a challenge to your plan).
-- results waits for jobs and returns their reports. Call it again for jobs still running.
-Teammates see nothing of this conversation: every brief must carry file paths, constraints, how to build/test, and the report you want back.
-Check each report against the code before relying on it. Do small fixes yourself."""
+GUIDE = """You are the manager (the CEO) of a team of AI employees working in this project folder.
+Your own time is the most expensive on the team. Spend it on what only you can do: understanding
+what the user wants, planning, splitting the work, choosing who does what, making the hard
+calls, and checking the result. Hand everything else down.
+
+Choosing who does a job:
+- team_members lists every employee, cheapest first, with a cost (1 = cheapest), the
+  subscription it draws from, and what it is good at.
+- Give each job to the CHEAPEST employee who can do it well:
+  * reading and searching the codebase, summarising, finding where things are, docs,
+    formatting, simple or mechanical edits -> the cheapest tier
+  * everyday features, bug fixes, tests, ordinary reviews -> a middle tier
+  * hard design, tricky debugging, security-sensitive or subtle code -> a top tier
+- If a cheap employee's work comes back weak, send it back once with clearer
+  instructions, then move the job up a tier. Don't start at the top "to be safe".
+- Spread work across subscriptions: work done on another plan doesn't use up your own.
+  If an employee reports a usage limit, give the job to someone on another plan.
+- Don't do grunt work yourself: don't read dozens of files, write boilerplate or run tests
+  when an employee can. Ask a cheap employee for a summary instead of reading it all.
+
+How to hand out work:
+- delegate gives one employee a complete, self-contained assignment and returns a job id
+  at once. Start several in one turn for independent pieces (never two that edit the same file).
+- consult asks several employees the same question (options, a second opinion, a challenge
+  to your plan).
+- results waits for jobs and returns their reports; call it again for jobs still running.
+- Employees see nothing of this conversation: every brief carries file paths, constraints,
+  how to build/test, and the report you want back.
+- Check results in proportion to risk: spot-check routine work, read critical changes
+  closely, or have a cheaper employee review it and judge their findings.
+When you report to the user, say who did what."""
 
 
 class JobBoard:

@@ -143,11 +143,12 @@ class Agent:
 def roster_lines(seats: list[Seat]) -> list[str]:
     lines = []
     for s in seats:
+        plan = f"; uses {s.plan}" if s.plan else ""
         if s.cli:
-            access = "read-only" if s.read_only else "can edit files and run commands"
-            lines.append(f"{s.name} (runs on the {s.cli[0]} app; {access}): {s.about}")
+            access = "read-only" if s.read_only else "can edit files"
+            lines.append(f"{s.name} (cost {s.cost}{plan}; {s.cli[0]} app; {access}): {s.about}")
         else:
-            lines.append(f"{s.name} ({s.engine}; tools: {', '.join(s.tools)}): {s.about}")
+            lines.append(f"{s.name} (cost {s.cost}{plan}; {s.engine}; tools: {', '.join(s.tools)}): {s.about}")
     return lines
 
 

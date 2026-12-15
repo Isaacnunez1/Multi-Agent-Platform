@@ -46,6 +46,9 @@ class Seat:
     stdin: bool = False          # send the prompt on standard input instead of in {prompt}
     read_only: bool = False      # told not to change files (set the app's own read-only flags too)
     timeout: int = 1800
+    # How the manager chooses
+    cost: int = 5                # relative cost per assignment, 1 = cheapest
+    plan: str = ""               # which subscription/account it draws from
 
     @property
     def engine(self) -> str:
@@ -88,6 +91,7 @@ def load(path: str | Path = "team.toml") -> TeamConfig:
             raise ValueError(f"Two agents are named {name!r}")
         names.add(name)
         seat = Seat(name, a.get("about", ""), a.get("role", "worker"))
+        seat.cost, seat.plan = int(a.get("cost", 5)), a.get("plan", "")
         if "cli" in a:
             seat.cli = list(a["cli"])
             seat.stdin = bool(a.get("stdin", False))
@@ -117,4 +121,5 @@ def load(path: str | Path = "team.toml") -> TeamConfig:
     commands = run.get("commands", "ask")
     if commands not in ("ask", "auto"):
         raise ValueError('run.commands must be "ask" or "auto"')
+    workers.sort(key=lambda s: (s.cost, s.name))  # cheapest first: that is how the manager reads the list
     return TeamConfig(commands, int(run.get("max_steps", 60)), providers, lead, workers, skipped)

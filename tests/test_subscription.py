@@ -92,10 +92,23 @@ def test_mcp_server_end_to_end(tmp_path, fake_app):
 
     r = asyncio.run(scenario())
     assert r["tools"] == {"team_members", "delegate", "consult", "results"}
-    assert "Coder (runs on the fakeai app" in r["members"] and "Unavailable: Missing" in r["members"]
+    assert "Coder (cost 5; fakeai app; can edit files)" in r["members"] and "Unavailable: Missing" in r["members"]
     assert "Started job-1" in r["started"][0] and "Started job-2" in r["started"][1]
     assert "Unknown teammate" in r["bad"]
     assert "Coder did: piece 1" in r["done"] and "Coder did: piece 2" in r["done"]
     assert "Reviewer did:" in r["done"] and "Still running" not in r["done"]
     assert (ws / "note-Coder.txt").exists()
     assert list((ROOT / "runs").glob("*/log.jsonl"))
+
+
+def test_real_team_file_lists_cheapest_first(fake_app, monkeypatch):
+    # Pretend every app is installed, then check the manager sees the company cheapest first.
+    monkeypatch.setattr(cfg.shutil, "which", lambda name: "/usr/bin/" + name)
+    conf = cfg.load(ROOT / "team.toml")
+    costs = [s.cost for s in conf.workers]
+    assert costs == sorted(costs) and conf.workers[0].name.startswith("Haiku")
+    assert {s.plan for s in conf.workers} >= {"Claude plan", "ChatGPT plan"}
+    from mixteam.team import roster_lines
+    assert roster_lines(conf.workers)[0].startswith("Haiku Clerk (cost 1; uses Claude plan; claude app")
+    gpt = next(s for s in conf.workers if s.name == "GPT Extra High")
+    assert 'model_reasoning_effort="xhigh"' in gpt.cli and gpt.stdin

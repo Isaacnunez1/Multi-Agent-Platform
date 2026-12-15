@@ -71,8 +71,11 @@ class CliAgent:
             text = out_file.read_text(errors="replace").strip() if out_file.exists() else done.stdout.strip()
             if done.returncode != 0:
                 detail = (done.stderr or done.stdout).strip()[-3000:]
-                hint = ""
-                if any(w in detail.lower() for w in ("login", "log in", "sign in", "auth", "unauthorized", "401")):
+                hint, low = "", detail.lower()
+                if any(w in low for w in ("usage limit", "rate limit", "quota", "429", "limit reached", "too many requests")):
+                    hint = (f"\n(Hint: {self.seat.plan or 'this plan'} looks out of usage for now. "
+                            "Give the work to a teammate on another plan.)")
+                elif any(w in low for w in ("login", "log in", "sign in", "auth", "unauthorized", "401")):
                     hint = f"\n(Hint: run `{self.seat.cli[0]}` once in a terminal and sign in.)"
                 return f"{self.seat.name}'s app exited with code {done.returncode}.\n{text}\n{detail}{hint}".strip()
             return text or "(no output)"
