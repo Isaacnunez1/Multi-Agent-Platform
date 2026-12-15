@@ -112,7 +112,51 @@
   .hire-cta { margin: 16px 4px 0; width: calc(100% - 8px); }
   .hire-note { color: var(--muted); font-size: 11.5px; text-align: center; margin: 8px 6px 0; }
 
-  .center { display: grid; grid-template-rows: 1fr auto; min-height: 0; }
+  .center { display: grid; grid-template-rows: auto 1fr auto; min-height: 0; }
+  .ctabs { display: flex; gap: 2px; justify-content: center; padding: 12px 0 0; }
+  .ctabs button { border: none; border-bottom: 1px solid transparent; border-radius: 0; color: var(--muted); padding: 8px 16px; background: none; }
+  .ctabs button.on { color: var(--gold-light); border-bottom-color: var(--gold); }
+  .ctabs button:hover { background: none; color: var(--bright); }
+  .view { min-height: 0; }
+  .view[hidden] { display: none !important; }
+  /* the office */
+  .office { overflow: auto; padding: 20px 26px; position: relative;
+    background: radial-gradient(ellipse at 50% 0%, rgba(200, 180, 138, .07), transparent 60%),
+      repeating-linear-gradient(90deg, rgba(200, 180, 138, .035) 0 1px, transparent 1px 120px),
+      repeating-linear-gradient(0deg, rgba(200, 180, 138, .025) 0 1px, transparent 1px 60px); }
+  .office .wall { display: flex; justify-content: space-between; align-items: flex-end; max-width: 820px; margin: 0 auto 6px; color: var(--soft); font: italic 400 16px var(--serif); }
+  .office .window { width: 150px; height: 54px; border: 1px solid var(--line-strong); border-radius: 2px; background: linear-gradient(180deg, rgba(150, 170, 200, .12), rgba(200, 180, 138, .06)); position: relative; }
+  .office .window::after { content: ""; position: absolute; left: 50%; top: 0; bottom: 0; width: 1px; background: var(--line-strong); }
+  .office .plant { font-size: 26px; filter: grayscale(.3); }
+  .floor { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 26px 18px; max-width: 820px; margin: 0 auto; }
+  .boss-row { display: flex; justify-content: center; margin: 0 auto 30px; }
+  .desk { position: relative; text-align: center; cursor: pointer; padding-top: 30px; }
+  .desk .who2 { display: flex; justify-content: center; position: relative; z-index: 1; transition: transform .8s ease; }
+  .desk .avatar.l { width: 84px; height: 84px; }
+  .desk .table { position: relative; margin: -6px auto 0; width: 150px; height: 46px; border: 1px solid var(--line-strong); border-top: 2px solid var(--gold); border-radius: 3px; background: linear-gradient(180deg, #17140f, #0d0c0a); z-index: 2; }
+  .desk .laptop { position: absolute; left: 16px; top: -24px; width: 42px; height: 26px; border: 1px solid var(--line-strong); border-radius: 3px 3px 0 0; background: #121214; }
+  .desk .laptop::after { content: ""; position: absolute; inset: 3px; border-radius: 1px; background: rgba(200, 180, 138, .12); }
+  .desk.working .laptop::after { background: rgba(230, 214, 179, .55); box-shadow: 0 0 18px rgba(230, 214, 179, .45); animation: twinkle 1.6s infinite; }
+  .desk .mug { position: absolute; right: 18px; top: -10px; width: 10px; height: 12px; border: 1px solid var(--gold); border-radius: 0 0 3px 3px; }
+  .desk.free .mug::before { content: "~"; position: absolute; top: -15px; left: 0; color: var(--faint); font-size: 12px; animation: bob 2.2s infinite; }
+  .desk .nm { margin-top: 8px; font: 500 16px var(--serif); color: var(--bright); }
+  .desk .nm small { display: block; font: 400 11px var(--sans); color: var(--muted); }
+  .desk .say { position: absolute; top: 0; left: 50%; transform: translateX(-50%); white-space: nowrap; max-width: 190px; overflow: hidden; text-overflow: ellipsis; font-size: 11px; color: var(--bright); background: #121214; border: 1px solid var(--line-strong); border-radius: 10px; padding: 3px 9px; z-index: 3; }
+  .desk.working .say { border-color: var(--gold); }
+  .desk.working .who2 { animation: bob .9s infinite; }
+  .desk.reporting .who2 { transform: translateY(-14px) scale(1.06); }
+  .desk.reporting .say { border-color: var(--sage); color: var(--sage); }
+  .desk.break { opacity: .45; }
+  .desk.boss .table { width: 210px; }
+  .desk.boss .avatar.l { width: 100px; height: 100px; }
+  /* the live preview */
+  .pview { display: grid; grid-template-rows: auto 1fr; min-height: 0; padding: 12px 22px 6px; gap: 10px; }
+  .pbar { display: flex; gap: 8px; align-items: center; }
+  .pbar .addr { flex: 1; min-width: 0; font-size: 12px; color: var(--soft); border: 1px solid var(--line); border-radius: 3px; padding: 8px 12px; background: rgba(0,0,0,.3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .pframe { width: 100%; height: 100%; border: 1px solid var(--line-strong); border-radius: 4px; background: #fff; }
+  .pempty { display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; color: var(--soft); border: 1px dashed var(--line-strong); border-radius: 4px; padding: 30px; }
+  .pempty h2 { font: 400 28px var(--serif); color: var(--bright); margin: 0 0 6px; }
+  .pempty pre { max-width: 640px; max-height: 180px; overflow: auto; text-align: left; font-size: 11px; color: var(--muted); }
   .chat { overflow: auto; padding: 26px 30px 10px; scroll-behavior: smooth; }
   .row { display: flex; gap: 12px; max-width: 780px; margin: 0 auto 18px; align-items: flex-start; }
   .row .content { min-width: 0; flex: 1; }
@@ -391,7 +435,14 @@
   </aside>
 
   <section class="center">
-    <div class="chat" id="chat"></div>
+    <div class="ctabs" id="ctabs"><button data-view="chat" class="on">Chat</button><button data-view="office">Office</button><button data-view="preview">Preview</button></div>
+    <div class="chat view" id="chat"></div>
+    <div class="office view" id="office" hidden></div>
+    <div class="pview view" id="pview" hidden>
+      <div class="pbar"><div class="addr" id="pvAddr">Preview</div><button id="pvRun" style="display:none">Start the app</button>
+        <button id="pvRefresh">Refresh</button><button id="pvOpen">Open in browser</button></div>
+      <div id="pvBody" style="min-height:0"></div>
+    </div>
     <div class="composer" id="composer">
       <div class="quick" id="quick">
         <button data-quick="new"><b>+</b>New project</button>
@@ -842,7 +893,7 @@ function handle(ev) {
     }
     case "job_done": {
       const j = jobs.get(ev.job) || { job: ev.job, agent: ev.agent, brief: "", t: ev.t, mode: "delegate" };
-      Object.assign(j, { state: ev.ok ? "done" : "failed", report: ev.report, seconds: ev.seconds }); jobs.set(ev.job, j);
+      Object.assign(j, { state: ev.ok ? "done" : "failed", report: ev.report, seconds: ev.seconds, doneAt: ev.restored ? 0 : Date.now() }); jobs.set(ev.job, j);
       const p = person(ev.agent), short = brief(ev.report), more = (ev.report || "").trim().length > short.length + 30;
       const html = `<div class="row employee" id="job-${esc(ev.job)}">${avatar(p, ev.ok ? "happy" : "worried", "s")}<div class="content">
         <div class="who">${esc(p.nickname)}<small>${ev.ok ? (j.mode === "consult" ? "answered" : "done") : "ran into a problem"}${ev.seconds != null ? " · took " + fmt(ev.seconds) : ""}</small></div>
@@ -879,6 +930,7 @@ function handle(ev) {
     case "notice": add(`<div class="notice">${esc(ev.text)}</div>`); break;
     case "error": add(`<div class="oops">${avatar(boss, "worried", "s")}<div class="bubble"><b>Something went wrong.</b>\n${esc(ev.text)}</div></div>`); break;
     case "turn_done":
+      if (view === "preview") setTimeout(() => loadPreview(true), 400);
       for (const j of jobs.values()) if (j.state === "running") { j.state = "stopped";
         const el = $("job-" + j.job); if (el) el.querySelector(".bubble").textContent = "Stopped before finishing."; }
       if (document.hidden) document.title = "✓ Done · QoreBit";
@@ -887,7 +939,68 @@ function handle(ev) {
     case "new_chat": jobs.clear(); welcome(); refreshPanels(); break;
   }
 }
-function refreshPanels() { renderTeam(); renderStage(); renderThinking(); renderPlans(); }
+function refreshPanels() { renderTeam(); renderStage(); renderThinking(); renderPlans(); if (view === "office") renderOffice(); }
+
+// -- views: chat, office, preview -----------------------------------------------------------
+let view = "chat", pv = null;
+function setView(v) {
+  view = v;
+  document.querySelectorAll("#ctabs button").forEach(b => b.classList.toggle("on", b.dataset.view === v));
+  $("chat").hidden = v !== "chat"; $("office").hidden = v !== "office"; $("pview").hidden = v !== "preview";
+  if (v === "office") renderOffice();
+  if (v === "preview") loadPreview(true);
+}
+function deskOf(p, name, isBoss) {
+  const j = isBoss ? null : jobOf(name);
+  const recent = isBoss ? null : [...jobs.values()].filter(x => x.agent === name && x.doneAt && Date.now() - x.doneAt < 9000).pop();
+  let cls = "free", say = "";
+  if (isBoss) { if (busy) { cls = "working"; say = running().length ? "Managing the team" : "Thinking it through…"; } }
+  else if (p.on_break) { cls = "break"; say = "Zz… on a break"; }
+  else if (j) { cls = "working"; say = statusLine(j, p).replace(p.nickname + " ", ""); }
+  else if (recent) { cls = "reporting"; say = recent.state === "done" ? `Done! Telling ${boss.nickname}` : "Ran into a problem"; }
+  return `<div class="desk ${cls} ${isBoss ? "boss" : ""}" data-profile="${isBoss ? "manager" : esc(name)}" title="${esc(p.nickname)}: click for their profile">
+    ${say ? `<div class="say">${esc(say)}</div>` : ""}
+    <div class="who2">${avatar(p, cls === "working" ? "working" : cls === "reporting" ? "happy" : "idle", "l")}</div>
+    <div class="table"><div class="laptop"></div><div class="mug"></div></div>
+    <div class="nm">${esc(p.nickname)}${isBoss ? "" : stats[name] ? ` <span class="lv">LV ${stats[name].level}</span>` : ""}<small>${esc(p.title)}</small></div></div>`;
+}
+function renderOffice() {
+  const team = (state.team.employees || []);
+  const n = running().length;
+  $("office").innerHTML = `<div class="wall"><div class="window"></div><span>${n ? `${n} at work` : busy ? `${esc(boss.nickname)} is thinking` : "A quiet moment in the office"}</span><div class="window"></div></div>
+    <div class="boss-row">${deskOf(boss, "manager", true)}</div>
+    <div class="floor">${team.map(e => deskOf(e, e.name, false)).join("")}</div>`;
+}
+setInterval(() => { if (view === "office" && state) renderOffice(); }, 2500);
+async function loadPreview(fresh) {
+  try { pv = (await api("/api/preview", {})).preview; } catch (e) { pv = { kind: "none" }; }
+  const body = $("pvBody"), run = $("pvRun");
+  run.style.display = "none";
+  if (pv.kind === "static" || (pv.kind === "server" && pv.state === "running")) {
+    const url = pv.url, frame = body.querySelector("iframe");
+    $("pvAddr").textContent = pv.kind === "static" ? pv.page : url;
+    if (pv.kind === "static" && pv.can_run) { run.style.display = ""; run.textContent = "Start the app"; }
+    if (pv.kind === "server") { run.style.display = ""; run.textContent = "Stop the app"; }
+    if (!frame || frame.dataset.url !== url) {
+      body.innerHTML = `<iframe class="pframe" data-url="${esc(url)}" src="${esc(url)}" sandbox="allow-scripts allow-forms allow-popups allow-modals${pv.kind === "server" ? " allow-same-origin" : ""}"></iframe>`;
+    } else if (fresh) frame.src = url;
+    return;
+  }
+  $("pvAddr").textContent = "Preview";
+  if (pv.kind === "server") {
+    const starting = pv.state === "starting";
+    run.style.display = ""; run.textContent = starting ? "Starting…" : "Start the app";
+    body.innerHTML = `<div class="pempty" style="height:100%"><h2>${starting ? "Starting your app…" : "Ready to try your app?"}</h2>
+      <p>${starting ? `Running <code>${esc(pv.what)}</code>. The first time can take a minute.` : `This project runs with <code>${esc(pv.what)}</code>. Start it to see it here, live.`}</p>
+      ${starting ? "" : `<button class="primary" data-pv-start>Start the app</button>`}
+      ${pv.error || (starting && pv.log) ? `<pre>${esc(pv.error || pv.log)}</pre>` : ""}</div>`;
+    if (starting) setTimeout(() => view === "preview" && loadPreview(), 1500);
+    return;
+  }
+  body.innerHTML = `<div class="pempty" style="height:100%"><h2>Nothing to show yet</h2>
+    <p>When the team builds a website, game or app, it shows up here, live, and refreshes after every task.</p>
+    <button class="primary" data-quick="new">Start a new project</button></div>`;
+}
 document.addEventListener("visibilitychange", () => { if (!document.hidden) document.title = "QoreBit"; });
 
 function setBusy(b) {
@@ -1290,6 +1403,7 @@ const TOUR = [
   ["#members", "Your team", () => "Everyone who works for you. Click anyone to see their personality, stats and level, give them a break or let them go."],
   ["#composer", "Tell the team what you want", () => "Type, speak (the microphone) or paste a picture. The buttons above are shortcuts: start a new project, hunt for bugs, hold a team meeting."],
   ["#projectChip", "Your projects", () => "Switch projects here, like switching repositories. Each one keeps its own chat."],
+  ["#ctabs", "Chat, Office, Preview", () => "Chat is your conversation. Office shows everyone at their desks, working or taking a coffee. Preview shows what they're building, live."],
   ["#stage", "Watch them work", () => "See who's working right now. Finished jobs appear below."],
   ["#plans", "Plan usage", () => "How much of your Claude and ChatGPT plans you've used, and when they reset."],
   ["#hireBtn", "Grow the team", () => "Hire more AIs, like Gemini or Grok. Each one joins with its own people."],
@@ -1389,7 +1503,7 @@ async function send() {
 }
 function autosize() { const t = $("input"); t.style.height = "auto"; t.style.height = Math.min(t.scrollHeight, 200) + "px"; }
 async function useProject(path) {
-  try { const pr = await api("/api/project", { path }); state = await api("/api/state"); $("projectInput").value = state.settings.project; renderAll(); refreshGithub();
+  try { const pr = await api("/api/project", { path }); state = await api("/api/state"); $("projectInput").value = state.settings.project; renderAll(); refreshGithub(); if (view === "preview") loadPreview(true);
         const pname = state.settings.project.split(/[\\/]/).filter(Boolean).pop(), had = (pr.projects || []).find(x => x.path === pr.project);
         toast(had && had.chat ? `Back in ${pname}. Its chat is just as you left it.` : `Your team is now working in ${pname}.`); }
   catch (e) { toast(e.message); }
@@ -1506,6 +1620,18 @@ $("projectInput").addEventListener("keydown", e => { if (e.key === "Enter") { re
 $("browse").onclick = async () => { const r = await api("/api/browse", {}); if (r.path) { $("projectInput").value = r.path; renderSetup.changing = false; useProject(r.path); } };
 $("newChat").onclick = async () => { if (busy && !(await ask({ title: "Start a new chat?", text: "The team is still working. Starting a new chat stops them.", ok: "Stop and start fresh" }))) return; await api("/api/new", {}); };
 $("howBtn").onclick = openHow;
+$("ctabs").onclick = e => { const b = e.target.closest("[data-view]"); if (b) setView(b.dataset.view); };
+$("pvRefresh").onclick = () => loadPreview(true);
+$("pvOpen").onclick = () => { if (!pv || !pv.url) return toast("Nothing to open yet."); window.open(pv.kind === "static" ? location.origin + pv.url : pv.url, "_blank"); };
+$("pvRun").onclick = async () => {
+  const stop = pv && pv.kind === "server" && pv.state === "running";
+  try { await api("/api/preview", { action: stop ? "stop" : "start" }); } catch (e) { return toast(e.message); }
+  loadPreview(true);
+};
+$("pvBody").onclick = async e => {
+  if (e.target.closest("[data-pv-start]")) { try { await api("/api/preview", { action: "start" }); } catch (err) { return toast(err.message); } loadPreview(true); }
+  const q = e.target.closest("[data-quick]"); if (q) quick(q.dataset.quick);
+};
 $("quick").onclick = e => { const b = e.target.closest("[data-quick]"); if (b) quick(b.dataset.quick); };
 $("picBtn").onclick = () => $("picFile").click();
 $("picFile").onchange = e => { [...e.target.files].forEach(addPic); e.target.value = ""; };

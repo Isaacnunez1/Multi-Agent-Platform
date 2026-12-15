@@ -23,6 +23,7 @@ from .chats import Chats, repo_of
 from .checkpoints import Checkpoints
 from .history import History
 from . import starters
+from .preview import Preview
 from .manager import Feed, Manager
 from .usage import Usage
 from .updater import Updater, run_installer_after_exit
@@ -66,6 +67,7 @@ class App:
         self.manager.save_settings = self.save
         self.chats = Chats(self.home / "chats.json")
         self.history = History(self.home)
+        self.preview = Preview()
         self.checkpoints = Checkpoints(self.home)
         self.turn_before = ""
         self.manager.before_turn = self._before_turn
@@ -236,6 +238,7 @@ class App:
 
     def quit(self) -> None:
         self.manager.stop()
+        self.preview.stop()
         self.chats.stash(self.settings.get("project", ""), self.manager)
         for name in list(self.signins.procs):
             self.signins.cancel(name)
@@ -307,6 +310,7 @@ class App:
             raise ValueError("Wait for the manager to finish (or press Stop) before switching projects.")
         old = self.settings.get("project")
         if old and str(folder) != old:  # each project keeps its own chat
+            self.preview.stop()
             self.chats.stash(old, self.manager)
             self.manager.new_chat()
             self.chats.restore(str(folder), self.manager)
@@ -450,6 +454,13 @@ class App:
         if path == "/api/github/explore":
             self.github.explore(str(body.get("repo", "")))
             return {"ok": True}
+        if path == "/api/preview":
+            project = self.settings.get("project", "")
+            if body.get("action") == "start":
+                self.preview.start(project)
+            elif body.get("action") == "stop":
+                self.preview.stop()
+            return {"preview": self.preview.info(project)}
         if path == "/api/undo":
             return self.undo(body)
         if path == "/api/keep":
@@ -519,6 +530,15 @@ def make_server(app: App, port: int = 0) -> ThreadingHTTPServer:
                 if "/" not in name and "\\" not in name and f.suffix in kinds and f.is_file():
                     return self.send(200, f.read_bytes(), kinds[f.suffix])
                 return self.json(404, {"error": "not found"})
+            if url.path.startswith("/preview/"):
+                host, port_ = self.headers.get("Host", ""), self.server.server_address[1]
+                key, _, rel = url.path.removeprefix("/preview/").partition("/")
+                from urllib.parse import unquote
+                got = app.preview.file(app.settings.get("project", ""), key, unquote(rel)) \
+                    if host in (f"127.0.0.1:{port_}", f"localhost:{port_}") else None
+                if not got:
+                    return self.send(404, b"Not found", "text/plain")
+                return self.send(200, got[0], got[1])
             if not self.allowed():
                 return self.json(403, {"error": "forbidden"})
             app.last_ping = time.time()
@@ -542,7 +562,8 @@ def make_server(app: App, port: int = 0) -> ThreadingHTTPServer:
                 return self.json(403, {"error": "forbidden"})
             app.last_ping = time.time()
             try:
-                length = min(int(self.headers.get("Content-Length", 0)), 2_000_000)
+                limit = 20_000_000 if self.path.startswith("/api/attach") else 2_000_000
+                length = min(int(self.headers.get("Content-Length", 0)), limit)
                 body = json.loads(self.rfile.read(length) or b"{}")
                 return self.json(200, app.post(urlparse(self.path).path, body))
             except LookupError:

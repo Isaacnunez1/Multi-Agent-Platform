@@ -273,3 +273,28 @@ def test_explore_understands_github_links(monkeypatch):
     assert calls == ["anthropics/claude-code", "a/b", "a/b", "a/b", "a/b"]
     with pytest.raises(ValueError):
         g.explore("hello there")
+
+
+def test_preview_finds_and_serves_the_page(tmp_path):
+    from desktop.preview import Preview, find_page, find_runner
+    site = tmp_path / "site"
+    (site / "public").mkdir(parents=True)
+    (site / "public" / "index.html").write_text("<h1>Hi</h1>")
+    (site / ".git").mkdir()
+    (site / ".git" / "config").write_text("secret")
+    (tmp_path / "outside.txt").write_text("no")
+    assert find_page(site) == "public/index.html" and find_runner(site) is None
+    pv = Preview()
+    info = pv.info(str(site))
+    assert info["kind"] == "static" and info["url"] == f"/preview/{pv.key}/public/index.html"
+    body, ctype = pv.file(str(site), pv.key, "public/index.html")
+    assert body == b"<h1>Hi</h1>" and ctype.startswith("text/html")
+    assert pv.file(str(site), "wrong", "public/index.html") is None
+    assert pv.file(str(site), pv.key, "../outside.txt") is None
+    assert pv.file(str(site), pv.key, ".git/config") is None
+    app = tmp_path / "app"
+    app.mkdir()
+    (app / "index.html").write_text("<script src=/src/main.js></script>")
+    (app / "package.json").write_text('{"scripts": {"dev": "vite"}}')
+    if shutil.which("npm"):
+        assert find_runner(app)[1] == "npm run dev" and pv.info(str(app))["kind"] == "server"
