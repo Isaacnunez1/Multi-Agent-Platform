@@ -45,12 +45,18 @@ class Feed:
     def __init__(self):
         self.items: list[dict] = []
         self.lock = threading.Lock()
+        self.listeners = []   # called with each new event
 
     def add(self, type_: str, **fields) -> dict:
         with self.lock:
             ev = {"id": len(self.items), "type": type_, "t": time.time(), **fields}
             self.items.append(ev)
-            return ev
+        for listen in self.listeners:
+            try:
+                listen(ev)
+            except Exception:
+                pass
+        return ev
 
     def since(self, n: int) -> list[dict]:
         with self.lock:
@@ -99,6 +105,8 @@ class Manager:
         self.stopping = False
         self.lock = threading.Lock()
         self.after_turn = None   # called with (your message, ok) when a turn ends
+        self.before_turn = None
+        self.prompt_extras = []  # functions adding situation-specific rules (plan balance, say)  # called with your message when a turn starts
         self.reset_hint = None   # returns when Claude's plan resets (epoch seconds), if known
         self.save_settings = lambda: None
         threading.Thread(target=self._tail_jobs, daemon=True).start()
@@ -194,7 +202,7 @@ class Manager:
         history = "\n".join(f"{'USER' if e['type'] == 'you' else 'MANAGER'}: {e.get('text', '')[:1500]}" for e in said)
         brief = APPEND.format(name=me.get("nickname", "the acting manager"),
                               personality=me.get("personality", "Calm, quick and organised."))
-        return (f"{brief} You are standing in for {boss}, the usual manager, whose Claude plan is out of usage "
+        return (f"{brief}{self.extra_rules()} You are standing in for {boss}, the usual manager, whose Claude plan is out of usage "
                 "for now; Claude's employees are on break too. You have the team tools (team_members, delegate, "
                 "consult, results) and must not edit files or run commands yourself.\n\n"
                 + (f"THE CONVERSATION SO FAR:\n{history}\n\n" if history else "") + f"THE USER NOW SAYS:\n{text}")
@@ -203,6 +211,11 @@ class Manager:
     def _turn(self, text: str, project: Path) -> None:
         started = time.time()
         refresh_path()
+        if self.before_turn:
+            try:
+                self.before_turn(text)
+            except Exception:
+                pass
         ok = False
         if self.leader() == "claude":
             ok, detail = self._run_claude(text, project)
@@ -321,10 +334,25 @@ class Manager:
                "--mcp-config", str(mcp_file), "--strict-mcp-config",
                "--allowedTools", ",".join(MANAGER_ALLOWED),
                "--disallowedTools", ",".join(MANAGER_DENIED),
-               "--append-system-prompt", self.manager_prompt()]
+               "--append-system-prompt", self.manager_prompt() + self.extra_rules()]
         if self.session_id:
             cmd += ["--resume", self.session_id]
         return cmd
+
+    def extra_rules(self) -> str:
+        """Rules that follow the user's settings."""
+        rules = ""
+        if self.settings.get("ask_first", True):
+            rules += (" Before a BIG request (one that needs more than about three employee jobs, or your most "
+                      "expensive employees), first reply with a two-line plan, a rough cost (light, medium or heavy "
+                      "use of their plan) and a cheaper option if there is one, then wait for their OK. Small "
+                      "requests: just do them.")
+        for extra in self.prompt_extras:
+            try:
+                rules += extra() or ""
+            except Exception:
+                pass
+        return rules
 
     @staticmethod
     def manager_prompt() -> str:

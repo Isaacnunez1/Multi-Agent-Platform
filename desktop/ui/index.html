@@ -304,6 +304,41 @@
   .pmenu .item .now { font: 500 9.5px var(--sans); letter-spacing: .16em; text-transform: uppercase; color: var(--gold); }
   .pmenu .sep { height: 1px; background: var(--line); margin: 6px 4px; }
   .pmenu .item.act .n { font: 400 13px var(--sans); color: var(--soft); }
+  /* what changed, milestones, the daily report, stats */
+  .changes { max-width: 780px; margin: 0 auto 18px; border: 1px solid var(--line-strong); border-radius: 4px; background: rgba(255,255,255,.015); padding: 14px 16px; }
+  .changes .top { display: flex; align-items: center; gap: 10px; }
+  .changes .top .t { font: 500 18px/1.2 var(--serif); color: var(--bright); flex: 1; }
+  .changes .top .n { font-size: 12px; color: var(--muted); }
+  .changes .top .plus { color: var(--sage); } .changes .top .minus { color: var(--rose); }
+  .changes ul { list-style: none; margin: 10px 0 0; padding: 0; font-size: 12.5px; }
+  .changes li { display: flex; gap: 10px; padding: 4px 0; color: var(--body); }
+  .changes li .k { width: 62px; flex: none; font: 500 9.5px/2 var(--sans); letter-spacing: .14em; text-transform: uppercase; }
+  .changes li .k.added { color: var(--sage); } .changes li .k.removed { color: var(--rose); } .changes li .k.changed, .changes li .k.renamed { color: var(--gold); }
+  .changes li .f { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: ui-monospace, Consolas, monospace; font-size: 12px; }
+  .changes .acts { display: flex; gap: 8px; margin-top: 12px; align-items: center; }
+  .changes .acts .why { margin-right: auto; font-size: 12px; color: var(--muted); }
+  .changes.done .acts button { display: none; }
+  .milestone { border-color: var(--gold) !important; background: rgba(200, 180, 138, .07) !important; }
+  .milestone .star { width: 46px; height: 46px; flex: none; border: 1px solid var(--gold); border-radius: 50%; display: flex; align-items: center; justify-content: center; color: var(--amber); font-size: 20px; }
+  .report { text-align: left; border: 1px solid var(--line); border-radius: 4px; padding: 16px 18px; margin: 0 auto 22px; max-width: 560px; background: rgba(0,0,0,.25); }
+  .report .t { font: 500 20px var(--serif); color: var(--bright); margin-bottom: 6px; }
+  .report .row2 { display: flex; gap: 22px; margin: 8px 0; }
+  .report .row2 b { display: block; font: 500 26px/1 var(--serif); color: var(--gold-light); }
+  .report .row2 span { font-size: 11px; color: var(--muted); letter-spacing: .1em; text-transform: uppercase; }
+  .report .small { font-size: 12.5px; color: var(--soft); }
+  .lv { font: 500 9px var(--sans); letter-spacing: .12em; color: var(--gold); border: 1px solid var(--line); border-radius: 2px; padding: 1px 5px; margin-left: 6px; vertical-align: 2px; }
+  .statbar { max-width: 480px; margin: 0 auto 16px; display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+  .statbar div { border: 1px solid var(--line); border-radius: 3px; padding: 9px 6px; }
+  .statbar b { display: block; font: 500 22px/1.1 var(--serif); color: var(--bright); }
+  .statbar span { font-size: 9.5px; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); }
+  .levelbar { max-width: 480px; margin: 0 auto 14px; text-align: left; font-size: 11.5px; color: var(--soft); }
+  .levelbar .track2 { height: 3px; background: var(--line); margin-top: 5px; } .levelbar .track2 div { height: 100%; background: var(--gold); }
+  .badges { display: flex; gap: 6px; justify-content: center; flex-wrap: wrap; margin: 0 0 14px; }
+  .badges span { font: 500 9.5px var(--sans); letter-spacing: .14em; text-transform: uppercase; color: var(--amber); border: 1px solid var(--gold); border-radius: 2px; padding: 4px 8px; }
+  .miles { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; max-width: 520px; margin: 4px auto 0; text-align: left; }
+  .miles div { border: 1px solid var(--line); border-radius: 3px; padding: 8px 10px; font-size: 12px; color: var(--muted); }
+  .miles div b { display: block; font: 500 15px var(--serif); color: var(--soft); }
+  .miles div.on { border-color: var(--gold); color: var(--soft); } .miles div.on b { color: var(--gold-light); }
 </style>
 </head>
 <body>
@@ -378,6 +413,10 @@
     </div>
     <label class="switch" id="autostartRow" style="margin:14px 2px 0;display:none"><input type="checkbox" id="autostart"><span class="track"></span>
       <span>Open QoreBit when my computer starts</span></label>
+    <label class="switch" style="margin:10px 2px 0;display:flex"><input type="checkbox" id="askFirst"><span class="track"></span>
+      <span>Ask before big jobs <small style="color:var(--muted)">· Atlas shows the plan and the rough cost first</small></span></label>
+    <label class="switch" style="margin:10px 2px 0;display:flex"><input type="checkbox" id="safeMode"><span class="track"></span>
+      <span>Safe mode <small style="color:var(--muted)">· you approve the team's changes before they're kept</small></span></label>
     <details class="more" style="margin:14px 2px 0;display:block"><summary>More settings</summary>
       <div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap">
         <button id="editTeam">Edit the team file</button>
@@ -457,6 +496,23 @@ const $ = (id) => document.getElementById(id);
 const FOCUS = { low: "Quick", medium: "Balanced", high: "Thorough", xhigh: "Deep", max: "Deepest" };
 const ROMAN = ["i", "ii", "iii", "iv", "v", "vi", "vii", "viii"];
 let state = null, since = 0, busy = false, people = {}, boss = { nickname: "Atlas", title: "Manager", look: {} }, atlas = boss, nova = boss;
+let stats = {}, miles = [], lastChange = "";
+async function loadStats() { try { const r = await api("/api/stats", {}); stats = r.stats || {}; miles = r.milestones || []; renderTeam(); } catch (e) {} }
+function statsBlock(name) {
+  const st = stats[name];
+  if (!st) return `<div class="levelbar">Level 1 · no jobs yet. Their stats show up here after their first job.</div>`;
+  const prev = st.level * st.level - 1, next = st.next_level_at, pct = Math.round(100 * (st.done - prev) / Math.max(1, next - prev));
+  const t = st.avg_seconds < 60 ? `${st.avg_seconds}s` : `${Math.round(st.avg_seconds / 60)}m`;
+  return `${st.badges.length ? `<div class="badges">${st.badges.map(b => `<span>${esc(b)}</span>`).join("")}</div>` : ""}
+    <div class="statbar"><div><b>${st.done}</b><span>Jobs done</span></div><div><b>${st.rate}%</b><span>Success</span></div><div><b>${t}</b><span>Average</span></div><div><b>${st.cost}</b><span>Plan points</span></div></div>
+    <div class="levelbar">Level ${st.level} · ${Math.max(0, next - st.done)} more job${next - st.done === 1 ? "" : "s"} to level ${st.level + 1}<div class="track2"><div style="width:${Math.min(100, Math.max(4, pct))}%"></div></div></div>`;
+}
+function milesBlock() {
+  if (!miles.length) return "";
+  const got = miles.filter(m => m.reached).length;
+  return `<div class="eyebrow top" style="margin:18px 0 8px;text-align:left">Milestones · ${got} of ${miles.length}</div>
+    <div class="miles">${miles.map(m => `<div class="${m.reached ? "on" : ""}"><b>${m.reached ? "★ " : ""}${esc(m.title)}</b>${esc(m.text)}</div>`).join("")}</div>`;
+}
 function whenText(ts) {
   const d = new Date(ts * 1000), same = d.toDateString() === new Date().toDateString();
   return same ? d.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" }) : d.toLocaleString(undefined, { weekday: "short", hour: "numeric", minute: "2-digit" });
@@ -549,7 +605,7 @@ function renderTeam() {
     const status = e.on_break ? (e.plan_break ? "On a break: Claude plan used up" : "On a break") : j ? (j.mode === "consult" ? "Thinking about a question" : "Working…") : "";
     return `<div class="member ${e.on_break ? "break" : ""}" data-profile="${esc(e.name)}">
       ${avatar(e, j ? "working" : "idle", "m", e.on_break ? "" : j ? "busy" : "free")}
-      <div class="info"><div class="name">${esc(e.nickname)}</div><div class="sub">${esc(e.title)} · ${esc(appInfo(e.app).title || e.app)}</div>
+      <div class="info"><div class="name">${esc(e.nickname)}${stats[e.name] ? `<span class="lv">LV ${stats[e.name].level}</span>` : ""}</div><div class="sub">${esc(e.title)} · ${esc(appInfo(e.app).title || e.app)}</div>
       ${status ? `<div class="status" style="${e.on_break ? "color:var(--muted)" : ""}">${status}</div>` : ""}</div></div>`;
   }).join("") : `<div class="empty">Nobody's here yet. Open Settings to set up Claude, and your team will show up.</div>`;
   const waiting = Object.values(state.apps || {}).filter(a => !a.installed).length;
@@ -563,6 +619,7 @@ function openProfile(id) {
   $("profile").innerHTML = `${avatar(p, j ? "working" : "happy", "xl")}
     <h1>${esc(p.nickname)}</h1><div class="title">${esc(p.title)}</div>
     ${p.personality ? `<div class="quote">“${esc(p.personality)}”</div>` : ""}
+    ${e ? statsBlock(e.name) : ""}
     <dl class="facts">
       ${e ? `<dt>Position</dt><dd>${esc(e.title)}</dd>
       <dt>Good at</dt><dd>${esc(e.about)}</dd>
@@ -578,6 +635,7 @@ function openProfile(id) {
       <dt>Access</dt><dd>Reads your project and hands out the work; the team makes the changes</dd>`}
     </dl>
     ${e ? `<label class="switch"><input type="checkbox" id="onTeam" ${e.on_break ? "" : "checked"}><span class="track"></span><span id="onTeamText">${e.on_break ? "On a break" : "On the team"}</span></label>` : ""}
+    ${e ? "" : milesBlock()}
     <div class="foot">${e ? `<button class="danger" data-fire="${esc(e.name)}" style="margin-right:auto">Fire</button>` : ""}<button class="primary" id="closeProfile">Close</button></div>`;
   $("profileBg").classList.add("open");
   $("closeProfile").onclick = () => $("profileBg").classList.remove("open");
@@ -651,12 +709,25 @@ setInterval(() => {  // keep timers and status lines moving
 setInterval(() => api("/api/usage", {}).catch(() => {}), 5 * 60000);   // refresh plan usage every 5 minutes
 
 // -- the chat -------------------------------------------------------------------
+function reportBlock() {
+  const r = state && state.report;
+  if (!r) return "";
+  const names = Object.entries(r.by_person || {}).sort((a, b) => b[1] - a[1]).slice(0, 4)
+    .map(([n, c]) => `${esc((people[n] || {}).nickname || n)} (${c})`).join(", ");
+  const hour = new Date().getHours(), hello = hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening";
+  return `<div class="report"><div class="t">${hello}. Here's your daily report.</div>
+    <div class="row2"><div><b>${r.tasks}</b><span>Tasks done</span></div><div><b>${r.jobs}</b><span>Employee jobs</span></div><div><b>${r.saves}</b><span>Saves to GitHub</span></div></div>
+    ${names ? `<div class="small">Busiest: ${names}.</div>` : ""}
+    ${r.asks && r.asks.length ? `<div class="small" style="margin-top:4px">Finished: ${r.asks.map(a => "“" + esc(a) + "”").join(" · ")}</div>` : ""}
+    ${r.failed ? `<div class="small" style="margin-top:4px;color:var(--rose)">${r.failed} task${r.failed === 1 ? "" : "s"} didn't finish.</div>` : ""}</div>`;
+}
 function welcome() {
   const crew = Object.values(people).filter(e => !e.on_break).slice(0, 9);
   $("chat").innerHTML = `<div class="welcome">${avatar(boss, "happy", "l")}
     <h1>Hello. I'm ${esc(boss.nickname)}, <em class="g">your manager</em>.</h1>
     <p>Tell me what you'd like done. I'll split it up and hand each part to whoever on the team does it best, for the least of your plan.</p>
     ${crew.length ? `<div class="crew">${crew.map(e => avatar(e, "idle", "m")).join("")}</div>` : ""}
+    ${reportBlock()}
     <div class="how-link" data-how>New here? See what QoreBit is <b>How it works →</b></div>
     <div class="examples">
       <button data-example="Look through this project and give me a short, plain-English summary of how it's organised and anything that looks broken."><span class="rn">i.</span><span>Tell me about this project<span class="d">A quick tour, and anything that looks broken</span></span></button>
@@ -741,6 +812,23 @@ function handle(ev) {
     case "hired":
       add(`<div class="event">${avatar(ev, "happy", "m")}<div><div class="t1">${esc(ev.by || boss.nickname)} hired ${esc(ev.nickname)} as ${esc(ev.title)}</div>
         <div class="t2">${esc(ev.about)} Everyone else keeps their spot.</div></div></div>`); break;
+    case "changes": {
+      lastChange = ev.after;
+      const label = { added: "Added", removed: "Removed", changed: "Changed", renamed: "Renamed" };
+      const list = (ev.files || []).slice(0, 6).map(f => `<li><span class="k ${f.status}">${label[f.status] || f.status}</span><span class="f" title="${esc(f.path)}">${esc(f.path)}</span></li>`).join("");
+      const more = ev.count > 6 ? `<details class="full"><summary>${ev.count - 6} more</summary><ul>${(ev.files || []).slice(6).map(f => `<li><span class="k ${f.status}">${label[f.status] || f.status}</span><span class="f">${esc(f.path)}</span></li>`).join("")}</ul></details>` : "";
+      add(`<div class="changes" id="ch-${esc(ev.after)}" data-before="${esc(ev.before)}" data-after="${esc(ev.after)}" data-message="${esc(ev.message || "")}">
+        <div class="top"><div class="t">What changed</div><span class="n">${ev.count} file${ev.count === 1 ? "" : "s"} · <span class="plus">+${ev.added}</span> <span class="minus">−${ev.removed}</span></span></div>
+        <ul>${list}</ul>${more}
+        <div class="acts"><span class="why">${ev.safe ? "Safe mode: keep these changes?" : "Changed your mind? Undo puts every file back."}</span>
+          ${ev.safe ? `<button data-undo>Undo</button><button class="primary" data-keep>Keep</button>` : `<button data-undo>Undo</button>`}</div></div>`);
+      break;
+    }
+    case "undone": { const c = $("ch-" + ev.after); if (c) { c.classList.add("done"); c.querySelector(".why").textContent = "Undone: the files are back as they were."; } break; }
+    case "kept": { const c = $("ch-" + ev.after); if (c) { c.classList.add("done"); c.querySelector(".why").textContent = "Kept and saved."; } break; }
+    case "milestone":
+      add(`<div class="event milestone"><div class="star">★</div><div><div class="t1">Milestone: ${esc(ev.title)}</div><div class="t2">${esc(ev.text)}</div></div></div>`);
+      break;
     case "saved":
       add(`<div class="notice">${esc(ev.text)}${ev.url ? ` · <a data-open-url="${esc(ev.url)}">Open on GitHub</a>` : ""}</div>`);
       refreshGithub(); break;
@@ -750,6 +838,7 @@ function handle(ev) {
       for (const j of jobs.values()) if (j.state === "running") { j.state = "stopped";
         const el = $("job-" + j.job); if (el) el.querySelector(".bubble").textContent = "Stopped before finishing."; }
       if (document.hidden) document.title = "✓ Done · QoreBit";
+      loadStats();
       refreshPanels(); break;
     case "new_chat": jobs.clear(); welcome(); refreshPanels(); break;
   }
@@ -804,7 +893,8 @@ function renderSetup() {
   $("projectTag").innerHTML = "";
   if (document.activeElement !== $("projectInput") && !$("projectInput").value) $("projectInput").value = p || "";
   $("browse").style.display = state.windows ? "" : "none";
-  $("autostartRow").style.display = state.autostart_supported ? "inline-flex" : "none";
+  $("autostartRow").style.display = state.autostart_supported ? "flex" : "none";
+  $("askFirst").checked = state.settings.ask_first !== false; $("safeMode").checked = !!state.settings.safe_mode;
   $("autostart").checked = state.settings.autostart !== false;
   $("recent").innerHTML = (state.settings.recent || []).filter(r => r !== p).slice(0, 5).map(r => `<button data-recent="${esc(r)}">${esc(r)}</button>`).join("");
   renderHire();
@@ -1143,6 +1233,19 @@ document.addEventListener("click", async (e) => {
   }
   if (e.target.closest("[data-install-update]")) { openUpdate(); return; }
   if (e.target.closest("[data-how]")) { openHow(); return; }
+  const ch = e.target.closest(".changes");
+  if (ch && e.target.closest("[data-undo]")) {
+    if (busy) return toast("Wait until the team is done (or press Stop), then undo.");
+    const latest = ch.dataset.after === lastChange;
+    const ok = await ask({ title: latest ? "Undo these changes?" : "Go back to before this?",
+      text: latest ? "Every file goes back to how it was before this task. Nothing else is touched." : "This puts your project back to how it was before this task, so the changes made after it are undone too.",
+      ok: latest ? "Undo" : "Go back", danger: !latest });
+    if (!ok) return;
+    try { const r = await api("/api/undo", { before: ch.dataset.before, after: ch.dataset.after }); toast(`Undone: ${r.count} file${r.count === 1 ? "" : "s"} put back.`); }
+    catch (err) { toast(err.message); }
+    return;
+  }
+  if (ch && e.target.closest("[data-keep]")) { try { await api("/api/keep", { after: ch.dataset.after, message: ch.dataset.message }); } catch (err) { toast(err.message); } return; }
   if (e.target.closest("[data-boss-back]")) {
     if (busy) return toast("Wait until the team is done, then try again.");
     const r = await api("/api/manager/back", {}); state.team = r.team; refreshPanels();
@@ -1214,6 +1317,10 @@ $("recheck").onclick = async () => { $("recheck").disabled = true; try { await r
 $("usageRefresh").onclick = async () => { $("usageRefresh").textContent = "Checking…"; await api("/api/usage", { force: true }).catch(() => {});
   setTimeout(() => $("usageRefresh").textContent = "Refresh", 4000); };
 $("useProject").onclick = () => { renderSetup.changing = false; useProject($("projectInput").value); };
+$("askFirst").onchange = async (e) => { const r = await api("/api/settings", { ask_first: e.target.checked }); state.settings = r.settings;
+  toast(e.target.checked ? `For big jobs, ${atlas.nickname} will show the plan and rough cost first.` : `${atlas.nickname} will start big jobs straight away.`); };
+$("safeMode").onchange = async (e) => { const r = await api("/api/settings", { safe_mode: e.target.checked }); state.settings = r.settings;
+  toast(e.target.checked ? "Safe mode is on: after each task you choose to keep or undo the changes." : "Safe mode is off: the team's changes are kept and saved by themselves."); };
 $("autostart").onchange = async (e) => { const r = await api("/api/settings", { autostart: e.target.checked }); state.settings = r.settings;
   toast(e.target.checked ? "QoreBit will open by itself when your computer starts." : "QoreBit won't open by itself anymore."); };
 $("changeProject").onclick = () => { renderSetup.changing = true; $("projectInput").value = ""; renderSetup(); };
@@ -1254,7 +1361,7 @@ setInterval(() => api("/api/ping", {}).catch(() => {}), 20000);
 (async () => {
   try { state = await api("/api/state"); }
   catch (e) { $("chat").innerHTML = `<div class="oops"><div class="bubble">QoreBit couldn't start properly (${esc(e.message)}). Close this window and open QoreBit again.</div></div>`; return; }
-  renderAll(); welcome(); setBusy(state.busy);
+  renderAll(); welcome(); setBusy(state.busy); loadStats();
   if (needsSetup()) openSetup();
   lastUpdate();
   refreshGithub();

@@ -20,6 +20,8 @@ from mixteam import config as cfg
 from . import apps, autostart
 from .github import GitHub
 from .chats import Chats, repo_of
+from .checkpoints import Checkpoints
+from .history import History
 from .manager import Feed, Manager
 from .usage import Usage
 from .updater import Updater, run_installer_after_exit
@@ -40,7 +42,8 @@ class App:
         self.home.mkdir(parents=True, exist_ok=True)
         self.settings_file = self.home / "settings.json"
         self.settings = {"model": "claude-opus-5-5", "effort": "medium", "project": "", "recent": [], "bench": [],
-                         "autosave": True, "autostart": True}
+                         "autosave": True, "autostart": True,
+                         "safe_mode": False, "ask_first": True}
         if self.settings_file.exists():
             try:
                 self.settings.update(json.loads(self.settings_file.read_text(encoding="utf-8")))
@@ -61,6 +64,11 @@ class App:
         self.manager.reset_hint = self._claude_resets
         self.manager.save_settings = self.save
         self.chats = Chats(self.home / "chats.json")
+        self.history = History(self.home)
+        self.checkpoints = Checkpoints(self.home)
+        self.turn_before = ""
+        self.manager.before_turn = self._before_turn
+        self.feed.listeners.append(self._on_event)
         self.chats.restore(self.settings.get("project", ""), self.manager)
         self.apps_cache: dict | None = None
         self.token = secrets.token_urlsafe(24)
@@ -81,6 +89,29 @@ class App:
                 self.quit_event.wait(6 * 3600)
         threading.Thread(target=loop, daemon=True).start()
 
+    def _before_turn(self, text: str) -> None:
+        self.turn_before = self.checkpoints.snapshot(self.settings.get("project", ""), "Before: " + text[:150])
+
+    def _on_event(self, ev: dict) -> None:
+        if ev["type"] == "job_done" and not ev.get("restored"):
+            self.history.add("job", agent=ev.get("agent"), ok=bool(ev.get("ok")), seconds=ev.get("seconds"),
+                             cost=self.seat_costs().get(ev.get("agent"), 0), project=self.settings.get("project", ""))
+
+    def seat_costs(self) -> dict:
+        try:
+            return {s.name: s.cost for s in cfg.load(self.team_file).workers}
+        except Exception:
+            return {}
+
+    def _autosave(self, project: str, message: str) -> None:
+        if not (project and self.settings.get("autosave", True)):
+            return
+        said = self.github.save_now_blocking(project, message)
+        if said:
+            self.feed.add("saved", text=said, url=self.github.snapshot().get("url", ""))
+            if not said.startswith("Auto-save to GitHub didn't work"):
+                self.history.add("save", project=project)
+
     def _after_turn(self, text: str, ok: bool) -> None:
         self.usage.refresh(force=True)
         if self.manager.claude_on_break():
@@ -91,11 +122,38 @@ class App:
                 self.end_claude_break()
         project = self.settings.get("project")
         self.chats.stash(project, self.manager)
-        if ok and project and self.settings.get("autosave", True):
-            words = " ".join(text.split())
-            said = self.github.save_now_blocking(project, "QoreBit: " + (words[:70] + ("…" if len(words) > 70 else "")))
-            if said:
-                self.feed.add("saved", text=said, url=self.github.snapshot().get("url", ""))
+        self.history.add("task", ok=ok, project=project or "", text=text[:300])
+        words = " ".join(text.split())
+        message = "QoreBit: " + (words[:70] + ("…" if len(words) > 70 else ""))
+        before, after = self.turn_before, self.checkpoints.snapshot(project or "", "After: " + text[:150])
+        files = self.checkpoints.changes(project or "", before, after)
+        safe = bool(self.settings.get("safe_mode"))
+        if files:
+            self.feed.add("changes", before=before, after=after, files=files[:200], count=len(files),
+                          added=sum(f["add"] for f in files), removed=sum(f["del"] for f in files),
+                          safe=safe, message=message)
+        if ok and not (safe and files):
+            self._autosave(project, message)
+        for m in self.history.new_milestones():
+            self.feed.add("milestone", **m)
+
+    def undo(self, body: dict) -> dict:
+        if self.manager.busy:
+            raise ValueError("Wait until the team is done (or press Stop), then undo.")
+        project = self.settings.get("project", "")
+        before, after = str(body.get("before", "")), str(body.get("after", ""))
+        touched = self.checkpoints.restore(project, before, after)
+        self.history.add("undo", project=project)
+        self.feed.add("undone", after=after, count=len(touched))
+        self._autosave(project, "QoreBit: undid the last change")
+        for m in self.history.new_milestones():
+            self.feed.add("milestone", **m)
+        return {"ok": True, "count": len(touched)}
+
+    def keep(self, body: dict) -> dict:
+        self.feed.add("kept", after=str(body.get("after", "")))
+        self._autosave(self.settings.get("project", ""), str(body.get("message") or "QoreBit: kept the team's changes"))
+        return {"ok": True}
 
     def _claude_resets(self) -> float | None:
         """When the Claude plan that ran out resets, from the plan usage meter."""
@@ -216,7 +274,7 @@ class App:
         self.usage.refresh()
         return {"settings": self.settings, "efforts": EFFORTS, "busy": self.manager.busy,
                 "team": team, "apps": self.apps_cache, "usage": self.usage.snapshot(), "installs": self.installer.snapshot(),
-                "projects": self.projects(), "windows": WINDOWS, "autostart_supported": autostart.supported(), "data_dir": str(self.home), "update": self.updater.snapshot()}
+                "projects": self.projects(), "report": self.history.daily_report(), "windows": WINDOWS, "autostart_supported": autostart.supported(), "data_dir": str(self.home), "update": self.updater.snapshot()}
 
     # -- actions ------------------------------------------------------------------
     def set_project(self, path: str) -> dict:
@@ -290,6 +348,9 @@ class App:
                 self.settings["effort"] = body["effort"]
             if "autosave" in body:
                 self.settings["autosave"] = bool(body["autosave"])
+            for key in ("safe_mode", "ask_first"):
+                if key in body:
+                    self.settings[key] = bool(body[key])
             if "autostart" in body:
                 self.settings["autostart"] = bool(body["autostart"])
                 autostart.apply(self.settings["autostart"])
@@ -358,6 +419,15 @@ class App:
         if path == "/api/manager/back":
             self.end_claude_break()
             return {"team": self.team()}
+        if path == "/api/undo":
+            return self.undo(body)
+        if path == "/api/keep":
+            return self.keep(body)
+        if path == "/api/stats":
+            return {"stats": self.history.stats(self.seat_costs()), "milestones": self.history.milestones(),
+                    "totals": self.history.totals()}
+        if path == "/api/report":
+            return {"report": self.history.daily_report(force=True)}
         if path == "/api/fire":
             return self.fire(body)
         if path == "/api/bench":

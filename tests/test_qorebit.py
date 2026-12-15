@@ -191,3 +191,52 @@ def test_start_with_windows_command():
     assert autostart.command().endswith('QoreBit.pyw" --startup')
     if not autostart.supported():
         assert autostart.apply(True) is False
+
+
+@pytest.mark.skipif(not shutil.which("git"), reason="needs git")
+def test_undo_puts_the_folder_back(tmp_path):
+    from desktop.checkpoints import Checkpoints
+    project = tmp_path / "proj"
+    project.mkdir()
+    (project / "keep.txt").write_text("v1")
+    (project / "gone.txt").write_text("I'll be deleted")
+    (project / "node_modules").mkdir()
+    (project / "node_modules" / "big.js").write_text("x")
+    cp = Checkpoints(tmp_path / "home")
+    before = cp.snapshot(str(project), "Before")
+    (project / "keep.txt").write_text("v2\nmore")
+    (project / "gone.txt").unlink()
+    (project / "new.py").write_text("print(1)\n")
+    after = cp.snapshot(str(project), "After")
+    changes = {c["path"]: c["status"] for c in cp.changes(str(project), before, after)}
+    assert changes == {"keep.txt": "changed", "gone.txt": "removed", "new.py": "added"}
+    cp.restore(str(project), before, after)
+    assert (project / "keep.txt").read_text() == "v1" and (project / "gone.txt").exists()
+    assert not (project / "new.py").exists() and (project / "node_modules" / "big.js").exists()
+    assert not (project / ".git").exists()          # the project's own folder isn't touched
+    empty = tmp_path / "empty"
+    empty.mkdir()
+    before = cp.snapshot(str(empty), "Before")      # undo in a folder that started empty
+    (empty / "a.txt").write_text("hi")
+    after = cp.snapshot(str(empty), "After")
+    cp.restore(str(empty), before, after)
+    assert list(empty.iterdir()) == []
+
+
+def test_stats_levels_milestones_and_report(tmp_path):
+    from desktop.history import History, level_of
+    assert [level_of(n) for n in (0, 3, 8, 15)] == [1, 2, 3, 4]
+    h = History(tmp_path)
+    for i in range(4):
+        h.add("job", agent="Sonnet", ok=True, seconds=30, cost=3)
+    h.add("job", agent="Opus", ok=False, seconds=300, cost=9)
+    h.add("task", ok=True, project=str(tmp_path / "a"), text="Make a script")
+    st = h.stats()
+    assert st["Sonnet"]["jobs"] == 4 and st["Sonnet"]["rate"] == 100 and st["Sonnet"]["level"] == 2
+    assert st["Sonnet"]["cost"] == 12 and "Most valuable this week" in st["Sonnet"]["badges"]
+    assert st["Opus"]["rate"] == 0
+    assert {m["key"] for m in h.new_milestones()} == {"first_task"}
+    assert h.new_milestones() == []                 # announced once
+    report = h.daily_report()
+    assert report and report["tasks"] == 1 and report["by_person"] == {"Sonnet": 4}
+    assert h.daily_report() is None                 # once a day
