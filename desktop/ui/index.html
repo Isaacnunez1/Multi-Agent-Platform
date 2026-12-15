@@ -1471,7 +1471,12 @@ function setView(v) {
   document.querySelectorAll("#ctabs button").forEach(b => b.classList.toggle("on", b.dataset.view === v));
   $("chat").hidden = v !== "chat"; $("office").hidden = v !== "office"; $("pview").hidden = v !== "preview"; $("meeting").hidden = v !== "meeting";
   if (v === "office") { renderOffice(); const ol = $("olive"); ol.scrollTop = ol.scrollHeight; }
-  if (v === "meeting") renderMeeting();
+  if (v === "meeting") {
+    if (meeting && meeting.data.status === "concluded" && !meeting.leaving) {   // the tab opens on the empty table, not an old report
+      meeting = null; api("/api/meeting/open", { id: "" }).then(r => meetLoad(r.meeting, r.meetings)).catch(() => {});
+    }
+    renderMeeting();
+  }
   if (v === "preview") loadPreview(true);
   composerHint();
 }

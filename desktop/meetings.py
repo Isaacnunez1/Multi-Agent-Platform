@@ -66,6 +66,11 @@ class Meetings:
             self.current_id = json.loads((self.dir / "current.json").read_text(encoding="utf-8")).get("id")
         except (OSError, ValueError):
             pass
+        # A concluded meeting is a report, not a room: the Meetings tab opens on the empty table again.
+        # (Also tidies meetings concluded before QoreBit cleared them by itself.)
+        m = self.get(self.current_id)
+        if self.current_id and (not m or m.get("status") == "concluded"):
+            self.set_current(None)
 
     # -- storage ---------------------------------------------------------------
     def _file(self, mid: str) -> Path:

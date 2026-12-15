@@ -649,6 +649,8 @@ def test_meetings_are_rooms_of_their_own(tmp_path):
     assert "Haiku Scout" in state["meetings"][0]["attendees"]
     opened = app.post("/api/meeting/open", {"id": mid})["meeting"]
     assert opened["id"] == mid and opened["status"] == "concluded"            # reading the report
+    from desktop.meetings import Meetings
+    assert Meetings(app.home).current(str(proj)) is None                     # after a restart: the empty table again
     title, text = app.meetings.report(mid, app.team_names())
     assert text.startswith("# Meeting report:") and "Resolution: Ship it." in text and "**You:** build the footer" not in text
     assert "## The discussion" in text and "Pip's view number" in text
