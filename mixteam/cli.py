@@ -14,7 +14,7 @@ from pathlib import Path
 from .config import Seat
 
 WORKER_RULES = """You are {name}, one member of a software team of different AIs working in the same project folder. The lead gave you the assignment below. Teammates share the files, not your conversation.
-Your job on this team: {about}
+Your job on this team: {about}{persona}
 {mode}
 When you finish, reply with a report that stands on its own: what you did, which files you touched (by path), what you ran and its result, and anything still open or uncertain. Never invent results you did not see.
 
@@ -48,12 +48,24 @@ class CliAgent:
     def label(self) -> str:
         return f"{self.seat.name} ({self.seat.cli[0]})"
 
+    @property
+    def who(self) -> str:
+        s = self.seat
+        return f"{s.nickname} (the {s.name} employee)" if s.nickname else s.name
+
+    @property
+    def persona(self) -> str:
+        if not self.seat.personality:
+            return ""
+        return (f"\nYour personality: {self.seat.personality}\nWrite your report in the first person, in that voice: "
+                "warm, human and brief. Personality never comes before accuracy.")
+
     def run(self, task: str) -> str:
         mode = READ_ONLY if self.seat.read_only else READ_WRITE
-        return self.call(WORKER_RULES.format(name=self.seat.name, about=self.seat.about, mode=mode, task=task))
+        return self.call(WORKER_RULES.format(name=self.who, about=self.seat.about, persona=self.persona, mode=mode, task=task))
 
     def answer(self, question: str) -> str:
-        return self.call(WORKER_RULES.format(name=self.seat.name, about=self.seat.about, mode=READ_ONLY,
+        return self.call(WORKER_RULES.format(name=self.who, about=self.seat.about, persona=self.persona, mode=READ_ONLY,
                                              task=ANSWER.format(question=question)))
 
     def call(self, prompt: str) -> str:

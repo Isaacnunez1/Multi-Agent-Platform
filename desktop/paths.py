@@ -1,5 +1,6 @@
 """Where things live: the app's own files, the user's data, and the AI apps on PATH."""
 
+import hashlib
 import os
 import shutil
 import sys
@@ -22,11 +23,17 @@ def data_dir() -> Path:
     return d
 
 
-def team_file() -> Path:
-    """The user's own copy of team.toml, so their edits survive app updates."""
-    mine = data_dir() / "team.toml"
-    if not mine.exists():
-        shutil.copyfile(ROOT / "team.toml", mine)
+def team_file(home: Path | None = None) -> Path:
+    """The user's own copy of team.toml, so their edits survive app updates. A copy the user
+    never edited follows the app's newest team.toml; an edited one is left alone."""
+    home = home or data_dir()
+    mine, base = home / "team.toml", home / "team.toml.base"   # base: hash of the copy we made
+    bundled = (ROOT / "team.toml").read_bytes()
+    untouched = mine.exists() and base.exists() and \
+        base.read_text(encoding="utf-8").strip() == hashlib.sha256(mine.read_bytes()).hexdigest()
+    if not mine.exists() or (untouched and mine.read_bytes() != bundled):
+        mine.write_bytes(bundled)
+        base.write_text(hashlib.sha256(bundled).hexdigest(), encoding="utf-8")
     return mine
 
 

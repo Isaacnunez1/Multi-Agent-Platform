@@ -109,6 +109,10 @@ def test_real_team_file_lists_cheapest_first(fake_app, monkeypatch):
     assert costs == sorted(costs) and conf.workers[0].name.startswith("Haiku")
     assert {s.plan for s in conf.workers} >= {"Claude plan", "ChatGPT plan"}
     from mixteam.team import roster_lines
-    assert roster_lines(conf.workers)[0].startswith("Haiku Clerk (cost 1; uses Claude plan; claude app")
+    assert roster_lines(conf.workers)[0].startswith('Haiku Clerk "Dot" (cost 1; uses Claude plan; claude app')
+    # Everyone has a name, a face and a personality, and benched employees sit out.
+    assert all(s.nickname and s.personality and s.look.get("skin") for s in conf.workers)
+    benched = cfg.load(ROOT / "team.toml", bench=["Opus"])
+    assert "Opus" not in [s.name for s in benched.workers] and "Opus (on a break)" in benched.skipped
     gpt = next(s for s in conf.workers if s.name == "GPT Extra High")
     assert 'model_reasoning_effort="xhigh"' in gpt.cli and gpt.stdin

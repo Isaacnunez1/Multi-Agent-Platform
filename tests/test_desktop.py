@@ -135,3 +135,25 @@ def test_claude_sign_in_check_tolerates_extra_output():
     assert claude_logged_in("Not logged in. Run claude auth login") is False
     assert claude_logged_in("Login method: Claude Max account") is True
     assert claude_logged_in("something unexpected") is None
+
+
+def test_manager_may_name_employees_any_way(app):
+    """Claude may write 'Haiku Clerk "Dot"' or just 'Dot': both reach the same employee."""
+    import asyncio
+    from mcp import ClientSession
+    from mcp.client.stdio import StdioServerParameters, stdio_client
+    a, _, _, tmp = app
+    (a.home / "team.toml").write_text(TEAM.replace('cost = 1', 'cost = 1\nnickname = "Dot"'))
+
+    async def go():
+        params = StdioServerParameters(command=sys.executable, args=[
+            str(ROOT / "mcp_server.py"), "--workspace", str(tmp), "--team", str(a.home / "team.toml"),
+            "--log-dir", str(tmp / "log")])
+        async with stdio_client(params) as (r, w), ClientSession(r, w) as s:
+            await s.initialize()
+            return [(await s.call_tool("delegate", {"agent": who, "task": "x"})).content[0].text
+                    for who in ('Clerk "Dot"', "Dot", "dot", "Nobody")]
+
+    answers = asyncio.run(go())
+    assert all(t.startswith("Started job-") for t in answers[:3]), answers
+    assert answers[3].startswith("Unknown teammate")

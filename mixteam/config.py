@@ -49,6 +49,15 @@ class Seat:
     # How the manager chooses
     cost: int = 5                # relative cost per assignment, 1 = cheapest
     plan: str = ""               # which subscription/account it draws from
+    # Who they are (mixteam/personas.toml, or the same keys in team.toml)
+    nickname: str = ""
+    title: str = ""
+    personality: str = ""
+    look: dict = field(default_factory=dict)
+
+    @property
+    def display(self) -> str:
+        return self.nickname or self.name
 
     @property
     def engine(self) -> str:
@@ -75,8 +84,22 @@ class TeamConfig:
     skipped: list[str] = field(default_factory=list)
 
 
-def load(path: str | Path = "team.toml") -> TeamConfig:
+PERSONAS_FILE = Path(__file__).with_name("personas.toml")
+PERSONA_KEYS = ("nickname", "title", "personality", "look")
+
+
+def personas() -> dict:
+    """Names, titles, personalities and looks of the employees (and "manager")."""
+    try:
+        return tomllib.loads(PERSONAS_FILE.read_text(encoding="utf-8"))
+    except (OSError, tomllib.TOMLDecodeError):
+        return {}
+
+
+def load(path: str | Path = "team.toml", bench: list[str] | tuple = ()) -> TeamConfig:
+    """Reads the team. Employees named in `bench` are on a break: left out of the team."""
     raw = tomllib.loads(Path(path).read_text(encoding="utf-8"))
+    people = personas()
     run = raw.get("run", {})
     providers = {}
     for name, p in raw.get("providers", {}).items():
@@ -92,6 +115,9 @@ def load(path: str | Path = "team.toml") -> TeamConfig:
         names.add(name)
         seat = Seat(name, a.get("about", ""), a.get("role", "worker"))
         seat.cost, seat.plan = int(a.get("cost", 5)), a.get("plan", "")
+        persona = {**people.get(name, {}), **{k: a[k] for k in PERSONA_KEYS if k in a}}
+        seat.nickname, seat.title = str(persona.get("nickname", "")), str(persona.get("title", ""))
+        seat.personality, seat.look = str(persona.get("personality", "")), dict(persona.get("look", {}))
         if "cli" in a:
             seat.cli = list(a["cli"])
             seat.stdin = bool(a.get("stdin", False))
@@ -114,6 +140,8 @@ def load(path: str | Path = "team.toml") -> TeamConfig:
             if lead:
                 raise ValueError("Only one agent can have role = \"lead\"")
             lead = seat
+        elif name in bench:
+            skipped.append(f"{name} (on a break)")
         elif seat.available():
             workers.append(seat)
         else:

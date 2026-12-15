@@ -35,13 +35,13 @@ class App:
         self.home = home or data_dir()
         self.home.mkdir(parents=True, exist_ok=True)
         self.settings_file = self.home / "settings.json"
-        self.settings = {"model": "claude-opus-5-5", "effort": "high", "project": "", "recent": []}
+        self.settings = {"model": "claude-opus-5-5", "effort": "high", "project": "", "recent": [], "bench": []}
         if self.settings_file.exists():
             try:
                 self.settings.update(json.loads(self.settings_file.read_text(encoding="utf-8")))
             except (OSError, json.JSONDecodeError):
                 pass
-        self.team_file = team_file() if home is None else self._team_copy()
+        self.team_file = team_file(self.home)
         self.feed = Feed()
         self.manager = Manager(self.feed, self.settings, self.team_file, self.home / "runs")
         self.installer = apps.Installer()
@@ -71,13 +71,6 @@ class App:
             self.window.terminate()
         self.quit_event.set()
 
-    def _team_copy(self) -> Path:
-        mine = self.home / "team.toml"
-        if not mine.exists():
-            from .paths import ROOT
-            mine.write_text((ROOT / "team.toml").read_text(encoding="utf-8"), encoding="utf-8")
-        return mine
-
     def save(self) -> None:
         self.settings_file.write_text(json.dumps(self.settings, indent=2), encoding="utf-8")
 
@@ -87,10 +80,14 @@ class App:
             conf = cfg.load(self.team_file)
         except Exception as e:
             return {"error": f"team.toml has a problem: {e}", "employees": [], "skipped": []}
-        employees = [{"name": s.name, "about": s.about, "cost": s.cost, "plan": s.plan,
+        bench = set(self.settings.get("bench", []))
+        employees = [{"name": s.name, "nickname": s.display, "title": s.title, "personality": s.personality,
+                      "look": s.look, "about": s.about, "cost": s.cost, "plan": s.plan,
                       "app": s.cli[0] if s.cli else (s.provider.name if s.provider else ""),
-                      "read_only": s.read_only} for s in conf.workers]
-        return {"employees": employees, "skipped": conf.skipped, "file": str(self.team_file)}
+                      "read_only": s.read_only, "on_break": s.name in bench} for s in conf.workers]
+        employees.sort(key=lambda e: e["on_break"])  # keeps cheapest-first within each group
+        return {"employees": employees, "skipped": conf.skipped, "file": str(self.team_file),
+                "manager": cfg.personas().get("manager", {})}
 
     def state(self) -> dict:
         if self.apps_cache is None:
@@ -174,6 +171,12 @@ class App:
             return {"message": apps.sign_in(name)}
         if path == "/api/open":
             return self.open_path(str(body.get("what")))
+        if path == "/api/bench":
+            name, bench = str(body.get("name", "")), set(self.settings.get("bench", []))
+            bench.add(name) if body.get("on_break") else bench.discard(name)
+            self.settings["bench"] = sorted(bench)
+            self.save()
+            return {"team": self.team()}
         if path == "/api/update/check":
             return {"update": self.updater.check()}
         if path == "/api/update/install":
@@ -212,6 +215,8 @@ def make_server(app: App, port: int = 0) -> ThreadingHTTPServer:
             url = urlparse(self.path)
             if url.path in ("/", "/index.html"):
                 return self.send(200, (UI / "index.html").read_bytes(), "text/html; charset=utf-8")
+            if url.path == "/faces.js":
+                return self.send(200, (UI / "faces.js").read_bytes(), "text/javascript; charset=utf-8")
             if url.path == "/icon.svg":
                 return self.send(200, (UI / "icon.svg").read_bytes(), "image/svg+xml")
             if not self.allowed():

@@ -59,7 +59,9 @@ How to hand out work:
   how to build/test, and the report you want back.
 - Check results in proportion to risk: spot-check routine work, read critical changes
   closely, or have a cheaper employee review it and judge their findings.
-When you report to the user, say who did what."""
+Employees have names (shown in quotes in team_members, e.g. Haiku Scout "Pip"). Use the
+employee's id (e.g. Haiku Scout) in delegate and consult, but call them by name when you talk to
+the user ("I asked Pip to look around"). When you report to the user, say who did what."""
 
 
 class JobBoard:
@@ -111,8 +113,9 @@ class JobBoard:
             return f"{head}\nFailed: {type(e).__name__}: {e}"
 
 
-def build(workspace: Path, team_file: Path, log_dir: Path | None = None) -> tuple[MCPServer, JobBoard]:
-    conf = cfg.load(team_file)
+def build(workspace: Path, team_file: Path, log_dir: Path | None = None,
+          bench: list[str] | None = None) -> tuple[MCPServer, JobBoard]:
+    conf = cfg.load(team_file, bench or [])
     log_dir = log_dir or HERE / "runs" / time.strftime("%Y%m%d-%H%M%S")
     team = Team(conf, workspace, log_dir, stream=sys.stderr)
     # API teammates' commands can't ask you here (stdout/stdin belong to the protocol).
@@ -121,6 +124,18 @@ def build(workspace: Path, team_file: Path, log_dir: Path | None = None) -> tupl
     board = JobBoard(team)
     server = MCPServer(name="team", instructions=GUIDE)
     names = list(team.workers)
+
+    nicknames = {s.nickname.lower(): s.name for s in conf.workers if s.nickname}
+
+    def resolve(agent: str) -> str:
+        """Accepts an employee's id ("Haiku Scout"), name ("Pip") or both ('Haiku Scout "Pip"')."""
+        agent = agent.strip()
+        if agent in team.workers:
+            return agent
+        base = agent.split('"')[0].split("(")[0].strip()
+        if base in team.workers:
+            return base
+        return nicknames.get(agent.strip('"').lower(), agent)
 
     def check(agents: list[str]) -> str | None:
         unknown = [a for a in agents if a not in team.workers]
@@ -140,6 +155,7 @@ def build(workspace: Path, team_file: Path, log_dir: Path | None = None) -> tupl
     def delegate(agent: str, task: str) -> str:
         """Give one teammate a complete, self-contained assignment. Returns a job id immediately;
         collect the report with results. Start several for independent pieces of work."""
+        agent = resolve(agent)
         problem = check([agent])
         if problem:
             return problem
@@ -150,6 +166,7 @@ def build(workspace: Path, team_file: Path, log_dir: Path | None = None) -> tupl
     def consult(agents: list[str], question: str) -> str:
         """Ask several teammates the same question at once (they read but change nothing).
         Include the code or context they need. Returns job ids; collect answers with results."""
+        agents = [resolve(a) for a in agents]
         problem = check(agents)
         if problem:
             return problem
@@ -176,8 +193,10 @@ def main() -> None:
     parser.add_argument("--workspace", default=".", help="Project folder (default: current folder)")
     parser.add_argument("--team", default=str(HERE / "team.toml"))
     parser.add_argument("--log-dir", help="Where to write log.jsonl (default: runs/<time> next to this file)")
+    parser.add_argument("--bench", action="append", default=[], help="An employee on a break (repeatable)")
     args = parser.parse_args()
-    server, _ = build(Path(args.workspace).resolve(), Path(args.team), Path(args.log_dir) if args.log_dir else None)
+    server, _ = build(Path(args.workspace).resolve(), Path(args.team), Path(args.log_dir) if args.log_dir else None,
+                      args.bench)
     server.run("stdio")
 
 

@@ -15,16 +15,19 @@ import time
 from pathlib import Path
 
 from .apps import NO_WINDOW
+from mixteam.config import personas
+
 from .paths import ROOT, WINDOWS, python_console, refresh_path
 
 TEAM_TOOLS = ["mcp__team__team_members", "mcp__team__delegate", "mcp__team__consult", "mcp__team__results"]
 # The manager plans and checks; employees do the work. It may read, never edit or run.
 MANAGER_ALLOWED = TEAM_TOOLS + ["Read", "Glob", "Grep"]
 MANAGER_DENIED = ["Edit", "Write", "NotebookEdit", "Bash", "Agent", "Task"]
-APPEND = ("You are running inside the MixTeam desktop app as the manager. The user cannot approve "
-          "tool permissions here, and you cannot edit files or run commands yourself: hand all such "
-          "work to employees with the team tools, cheapest capable employee first. Start by calling "
-          "team_members. Keep your replies to the user short and say who did what.")
+APPEND = ("You are {name}, the manager, inside the MixTeam desktop app. Your personality: {personality} "
+          "The user cannot approve tool permissions here, and you cannot edit files or run commands "
+          "yourself: hand all such work to employees with the team tools, cheapest capable employee "
+          "first. Start by calling team_members. Talk to the user like a friendly person, not a "
+          "report: short, warm, plain words, no jargon. Call employees by their names and say who did what.")
 
 
 class Feed:
@@ -120,7 +123,8 @@ class Manager:
         mcp = {"mcpServers": {"team": {
             "command": python_console(),
             "args": [str(ROOT / "mcp_server.py"), "--workspace", str(project),
-                     "--team", str(self.team_file), "--log-dir", str(self.log_dir)]}}}
+                     "--team", str(self.team_file), "--log-dir", str(self.log_dir),
+                     *[a for name in self.settings.get("bench", []) for a in ("--bench", name)]]}}}
         mcp_file = self.log_dir / "mcp.json"
         mcp_file.write_text(json.dumps(mcp, indent=2), encoding="utf-8")
         cmd = [claude, "-p", "--output-format", "stream-json", "--verbose",
@@ -129,10 +133,16 @@ class Manager:
                "--mcp-config", str(mcp_file), "--strict-mcp-config",
                "--allowedTools", ",".join(MANAGER_ALLOWED),
                "--disallowedTools", ",".join(MANAGER_DENIED),
-               "--append-system-prompt", APPEND]
+               "--append-system-prompt", self.manager_prompt()]
         if self.session_id:
             cmd += ["--resume", self.session_id]
         return cmd
+
+    @staticmethod
+    def manager_prompt() -> str:
+        me = personas().get("manager", {})
+        return APPEND.format(name=me.get("nickname", "the manager"),
+                             personality=me.get("personality", "Calm, warm and decisive."))
 
     def _turn(self, text: str, project: Path) -> None:
         started = time.time()
@@ -195,8 +205,11 @@ class Manager:
                     state["said"] = True
                     self.feed.add("manager", text=block["text"])
                 elif block.get("type") == "tool_use":
-                    self.feed.add("tool", name=block.get("name", ""),
-                                  text=tool_summary(block.get("name", ""), block.get("input") or {}))
+                    args = block.get("input") or {}
+                    self.feed.add("tool", name=block.get("name", "").removeprefix("mcp__team__"),
+                                  text=tool_summary(block.get("name", ""), args),
+                                  args={k: v for k, v in args.items() if k in ("agent", "task", "agents", "question",
+                                                                               "job_ids", "file_path", "pattern", "path")})
         elif kind == "result":
             state["result"] = ev
             if not ev.get("is_error") and not state["said"] and str(ev.get("result") or "").strip():

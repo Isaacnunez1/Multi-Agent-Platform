@@ -16,6 +16,9 @@ if "FAIL-PLEASE" in prompt:
     print("error: not signed in, please log in", file=sys.stderr)
     sys.exit(3)
 task = prompt.split("ASSIGNMENT:", 1)[-1].strip().splitlines()[0]
+if "slowly" in task:
+    import time
+    time.sleep(6)
 name = prompt.split("You are ", 1)[1].split(",", 1)[0]
 if "Do NOT create" not in prompt:
     Path(f"note-{name}.txt").write_text(task + "\n")

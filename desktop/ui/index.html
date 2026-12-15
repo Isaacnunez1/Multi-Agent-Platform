@@ -5,199 +5,246 @@
 <title>MixTeam</title>
 <link rel="icon" href="/icon.svg">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="/faces.js"></script>
 <style>
   :root {
-    --bg: #f6f7fb; --panel: #fff; --line: #e4e6ef; --text: #1d2033; --muted: #6b7088;
-    --accent: #4f46e5; --accent-soft: #eef0ff; --ok: #0f9d58; --warn: #b7791f; --bad: #d93025;
-    --claude: #c2410c; --claude-soft: #fff1e8; --gpt: #047857; --gpt-soft: #e7f8f1; --other-soft: #f1f2f6;
-    --radius: 10px;
+    --bg: #f7f5f2; --panel: #fff; --line: #ebe6df; --text: #2a2433; --muted: #7a7385;
+    --accent: #5b4bdb; --accent-soft: #efecff; --ok: #1f9d63; --ok-soft: #e4f6ec; --warn: #b7791f; --bad: #d64545; --bad-soft: #fdeceb;
+    --claude: #c2532f; --claude-soft: #fdebe3; --gpt: #12805c; --gpt-soft: #e2f5ee; --other-soft: #f2f0ec;
+    --radius: 14px; --shadow: 0 1px 2px rgba(40, 30, 60, .05), 0 4px 14px rgba(40, 30, 60, .05);
   }
   * { box-sizing: border-box; }
   html, body { height: 100%; margin: 0; }
-  body { font: 14px/1.45 "Segoe UI", system-ui, -apple-system, sans-serif; color: var(--text); background: var(--bg);
+  body { font: 14.5px/1.5 "Segoe UI", system-ui, -apple-system, sans-serif; color: var(--text); background: var(--bg);
          display: grid; grid-template-rows: auto 1fr; }
-  button { font: inherit; cursor: pointer; border-radius: 8px; border: 1px solid var(--line); background: #fff;
-           padding: 6px 12px; color: var(--text); }
-  button:hover { border-color: #c9ccdb; background: #fafbff; }
+  button { font: inherit; cursor: pointer; border-radius: 10px; border: 1px solid var(--line); background: #fff; padding: 7px 14px; color: var(--text); }
+  button:hover { border-color: #d6cfc4; background: #fdfcfa; }
   button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
-  button.primary:hover { background: #4338ca; }
+  button.primary:hover { background: #4a3bc7; }
   button.danger { background: var(--bad); border-color: var(--bad); color: #fff; }
+  button.ghost { border-color: transparent; background: transparent; color: var(--muted); }
+  button.ghost:hover { background: var(--other-soft); color: var(--text); }
+  button.update { background: var(--ok); border-color: var(--ok); color: #fff; display: none; }
   button:disabled { opacity: .5; cursor: default; }
-  select, input[type=text] { font: inherit; padding: 6px 10px; border: 1px solid var(--line); border-radius: 8px; background: #fff; color: var(--text); }
+  select, input[type=text] { font: inherit; padding: 7px 11px; border: 1px solid var(--line); border-radius: 10px; background: #fff; color: var(--text); }
+  a { color: var(--accent); cursor: pointer; }
 
-  header { display: flex; align-items: center; gap: 12px; padding: 10px 16px; background: var(--panel); border-bottom: 1px solid var(--line); }
-  .brand { display: flex; align-items: center; gap: 8px; font-weight: 650; font-size: 16px; margin-right: 8px; }
-  .brand img { width: 26px; height: 26px; }
-  .chip { display: flex; align-items: center; gap: 8px; padding: 5px 10px; border: 1px solid var(--line); border-radius: 999px; background: #fff; max-width: 420px; }
+  /* faces */
+  .face { display: block; width: 100%; height: 100%; border-radius: 50%; overflow: visible; }
+  .face .blink { transform-box: fill-box; transform-origin: center; animation: blink 5s infinite; }
+  .face.working .eyes { animation: look 3s ease-in-out infinite; }
+  .face.working .person { animation: bob 1.8s ease-in-out infinite; }
+  .face.working .screen { animation: glow 1.4s ease-in-out infinite; }
+  .face.working .mouth { transform-box: fill-box; transform-origin: center; animation: hum 2.2s ease-in-out infinite; }
+  .face.happy .person { animation: hop .55s ease 2; }
+  .face.happy .sparkles { animation: twinkle 1.4s ease-in-out infinite; transform-origin: 50px 50px; }
+  @keyframes blink { 0%, 93%, 100% { transform: scaleY(1) } 95% { transform: scaleY(.08) } }
+  @keyframes look { 0%, 100% { transform: translate(0, 1.5px) } 30% { transform: translate(-2.5px, 2px) } 65% { transform: translate(2.5px, 2px) } }
+  @keyframes bob { 0%, 100% { transform: translateY(0) } 50% { transform: translateY(-1.6px) } }
+  @keyframes glow { 0%, 100% { fill: #9db4ff } 50% { fill: #c3d2ff } }
+  @keyframes hum { 0%, 100% { transform: scale(1) } 50% { transform: scale(1.35, .7) } }
+  @keyframes hop { 0%, 100% { transform: translateY(0) } 40% { transform: translateY(-5px) } }
+  @keyframes twinkle { 0%, 100% { opacity: 1 } 50% { opacity: .3 } }
+  .avatar { flex: none; border-radius: 50%; position: relative; }
+  .avatar.s { width: 34px; height: 34px; } .avatar.m { width: 46px; height: 46px; } .avatar.l { width: 112px; height: 112px; } .avatar.xl { width: 150px; height: 150px; }
+  .avatar .dot { position: absolute; right: 0; bottom: 1px; width: 11px; height: 11px; border-radius: 50%; border: 2px solid #fff; background: #c9c3bb; }
+  .avatar .dot.busy { background: var(--accent); animation: pulse 1.4s infinite; }
+  .avatar .dot.free { background: var(--ok); }
+  @keyframes pulse { 0%, 100% { box-shadow: 0 0 0 0 rgba(91, 75, 219, .5) } 50% { box-shadow: 0 0 0 5px rgba(91, 75, 219, 0) } }
+
+  header { display: flex; align-items: center; gap: 10px; padding: 10px 18px; background: var(--panel); border-bottom: 1px solid var(--line); }
+  .brand { display: flex; align-items: center; gap: 9px; font-weight: 700; font-size: 17px; margin-right: 6px; }
+  .brand img { width: 28px; height: 28px; }
+  .chip { display: flex; align-items: center; gap: 8px; padding: 6px 12px; border: 1px solid var(--line); border-radius: 999px; background: #fff; max-width: 380px; }
   .chip .label { color: var(--muted); }
   .chip .value { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .chip select { border: none; padding: 0 4px; font-weight: 600; background: transparent; }
+  .chip select { border: none; padding: 0 2px; font-weight: 600; background: transparent; }
   header .spacer { flex: 1; }
 
-  main { display: grid; grid-template-columns: 270px 1fr 340px; min-height: 0; }
-  aside, .board { background: var(--panel); min-height: 0; overflow: auto; }
-  aside { border-right: 1px solid var(--line); padding: 14px; }
-  .board { border-left: 1px solid var(--line); padding: 14px; }
-  h2 { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 4px 0 10px; font-weight: 650; }
+  main { display: grid; grid-template-columns: 290px 1fr 320px; min-height: 0; }
+  .side { background: var(--panel); min-height: 0; overflow: auto; padding: 16px 14px; }
+  .side.left { border-right: 1px solid var(--line); }
+  .side.right { border-left: 1px solid var(--line); }
+  h2 { font-size: 12px; text-transform: uppercase; letter-spacing: .07em; color: var(--muted); margin: 2px 4px 10px; font-weight: 700; }
 
-  .ceo { border: 1px solid #d9dcfb; background: var(--accent-soft); border-radius: var(--radius); padding: 10px 12px; margin-bottom: 16px; }
-  .ceo b { display: block; }
-  .ceo small { color: var(--muted); }
-  .emp { border: 1px solid var(--line); border-radius: var(--radius); padding: 8px 10px; margin-bottom: 8px; position: relative; }
-  .emp .top { display: flex; align-items: center; gap: 6px; }
-  .emp .name { font-weight: 600; flex: 1; }
-  .emp .about { color: var(--muted); font-size: 12px; margin-top: 2px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-  .emp .meta { display: flex; gap: 6px; margin-top: 6px; align-items: center; font-size: 12px; color: var(--muted); }
-  .emp.working { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-soft); }
-  .emp .busy { font-size: 11px; color: var(--accent); font-weight: 600; }
-  .pill { font-size: 11px; padding: 1px 7px; border-radius: 999px; background: var(--other-soft); color: var(--muted); white-space: nowrap; }
-  .pill.claude { background: var(--claude-soft); color: var(--claude); }
-  .pill.gpt { background: var(--gpt-soft); color: var(--gpt); }
-  .cost { letter-spacing: 1px; color: #9aa0b8; }
-  .cost b { color: var(--text); font-weight: 600; }
-  details.skipped { margin-top: 12px; color: var(--muted); font-size: 12px; }
-  details.skipped li { margin: 4px 0; }
-  .side-actions { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 14px; }
-  .side-actions button { font-size: 12px; padding: 4px 8px; }
+  .member { display: flex; gap: 11px; align-items: center; padding: 8px; border-radius: 12px; cursor: pointer; }
+  .member:hover { background: var(--other-soft); }
+  .member .info { min-width: 0; flex: 1; }
+  .member .name { font-weight: 650; }
+  .member .sub { color: var(--muted); font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .member .status { font-size: 12px; color: var(--accent); font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .member.break { opacity: .45; }
+  .member.boss { background: var(--claude-soft); margin-bottom: 14px; }
+  .member.boss:hover { background: #fbe1d5; }
+  .more { margin-top: 14px; color: var(--muted); font-size: 12.5px; padding: 0 6px; }
+  .more summary { cursor: pointer; }
+  .more li { margin: 4px 0; }
 
   .center { display: grid; grid-template-rows: 1fr auto; min-height: 0; }
-  .chat { overflow: auto; padding: 20px 28px; }
-  .msg { max-width: 760px; margin: 0 auto 14px; }
-  .msg.you { display: flex; justify-content: flex-end; }
-  .msg.you .bubble { background: var(--accent); color: #fff; border-radius: 14px 14px 4px 14px; padding: 9px 14px; max-width: 80%; white-space: pre-wrap; }
-  .msg.manager .who { font-size: 12px; font-weight: 650; color: var(--accent); margin-bottom: 3px; }
-  .msg.manager .body { background: var(--panel); border: 1px solid var(--line); border-radius: 4px 14px 14px 14px; padding: 10px 14px; }
+  .chat { overflow: auto; padding: 22px 28px 10px; scroll-behavior: smooth; }
+  .row { display: flex; gap: 11px; max-width: 780px; margin: 0 auto 16px; align-items: flex-start; }
+  .row .content { min-width: 0; flex: 1; }
+  .row .who { font-size: 13px; font-weight: 650; margin-bottom: 3px; }
+  .row .who small { color: var(--muted); font-weight: 400; margin-left: 6px; }
+  .bubble { background: var(--panel); border: 1px solid var(--line); border-radius: 4px 16px 16px 16px; padding: 10px 14px; box-shadow: var(--shadow); }
+  .row.you { justify-content: flex-end; }
+  .row.you .bubble { background: var(--accent); color: #fff; border: none; border-radius: 16px 16px 4px 16px; max-width: 78%; white-space: pre-wrap; }
+  .row.employee.working .bubble { color: var(--muted); font-style: italic; background: #fcfbf9; }
+  .assign { max-width: 780px; margin: -6px auto 14px; padding-left: 45px; }
+  .assign .card { display: flex; gap: 9px; align-items: flex-start; background: #fcfbf9; border: 1px dashed #ddd5ca; border-radius: 12px; padding: 8px 12px; font-size: 13.5px; }
+  .assign .card b { white-space: nowrap; }
+  .clamp { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+  .bubble .clamp { -webkit-line-clamp: 9; }
+  .clamp.open { display: block; }
+  .toggle { font-size: 12.5px; margin-top: 4px; display: inline-block; }
+  .peek { max-width: 780px; margin: -8px auto 12px; padding-left: 45px; color: var(--muted); font-size: 12.5px; }
   .body p { margin: 0 0 8px; } .body p:last-child { margin-bottom: 0; }
-  .body pre { background: #0f1222; color: #e8eaf6; padding: 10px; border-radius: 8px; overflow: auto; font-size: 12.5px; }
-  .body code { font-family: Consolas, "Cascadia Mono", monospace; font-size: 12.5px; background: var(--other-soft); padding: 1px 4px; border-radius: 4px; }
+  .body pre { background: #1f1b2e; color: #ece8ff; padding: 10px 12px; border-radius: 10px; overflow: auto; font-size: 12.5px; }
+  .body code { font-family: Consolas, "Cascadia Mono", monospace; font-size: 12.5px; background: var(--other-soft); padding: 1px 5px; border-radius: 5px; }
   .body pre code { background: none; padding: 0; color: inherit; }
   .body ul, .body ol { margin: 4px 0 8px; padding-left: 22px; }
-  .body h3, .body h4 { margin: 10px 0 6px; font-size: 14px; }
-  .tool { max-width: 760px; margin: -6px auto 10px; color: var(--muted); font-size: 12.5px; padding-left: 14px; border-left: 2px solid var(--line);
-          white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .tool b { color: var(--text); font-weight: 600; }
-  .notice { max-width: 760px; margin: 0 auto 12px; color: var(--muted); font-size: 12.5px; text-align: center; }
-  .error { max-width: 760px; margin: 0 auto 14px; background: #fdecea; border: 1px solid #f5c2bd; color: #8a1c13; border-radius: var(--radius); padding: 10px 14px; white-space: pre-wrap; font-size: 13px; }
-  .thinking { max-width: 760px; margin: 0 auto 14px; color: var(--muted); display: flex; align-items: center; gap: 8px; }
-  .dots span { display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: var(--accent); margin-right: 3px; animation: blink 1.2s infinite; }
-  .dots span:nth-child(2) { animation-delay: .2s; } .dots span:nth-child(3) { animation-delay: .4s; }
-  @keyframes blink { 0%, 80%, 100% { opacity: .25 } 40% { opacity: 1 } }
+  .body h4 { margin: 10px 0 6px; font-size: 14.5px; }
+  .oops { max-width: 780px; margin: 0 auto 16px; display: flex; gap: 11px; }
+  .oops .bubble { background: var(--bad-soft); border-color: #f4c7c3; color: #7d2420; white-space: pre-wrap; font-size: 13.5px; }
+  .notice { max-width: 780px; margin: 0 auto 14px; color: var(--muted); font-size: 12.5px; text-align: center; }
 
-  .welcome { max-width: 640px; margin: 8vh auto 0; text-align: center; }
-  .welcome h1 { font-size: 22px; margin: 10px 0 6px; }
+  .welcome { max-width: 600px; margin: 4vh auto 0; text-align: center; }
+  .welcome .avatar { margin: 0 auto 6px; }
+  .welcome h1 { font-size: 23px; margin: 10px 0 6px; }
   .welcome p { color: var(--muted); margin: 0 0 18px; }
-  .examples { display: grid; gap: 8px; text-align: left; }
-  .examples button { text-align: left; padding: 10px 14px; background: var(--panel); }
+  .welcome .crew { display: flex; justify-content: center; margin: 0 0 22px; }
+  .welcome .crew .avatar { margin: 0 -5px; border: 3px solid var(--bg); }
+  .examples { display: grid; gap: 9px; text-align: left; }
+  .examples button { text-align: left; padding: 12px 16px; background: var(--panel); border-radius: 12px; box-shadow: var(--shadow); }
+  .examples button span { color: var(--muted); display: block; font-size: 12.5px; }
 
-  .composer { padding: 12px 28px 18px; border-top: 1px solid var(--line); background: var(--bg); }
-  .composer .box { max-width: 760px; margin: 0 auto; display: flex; gap: 8px; align-items: flex-end; background: #fff; border: 1px solid var(--line); border-radius: 14px; padding: 8px; }
-  .composer textarea { flex: 1; border: none; outline: none; resize: none; font: inherit; min-height: 24px; max-height: 200px; padding: 4px 6px; }
-  .composer .hint { max-width: 760px; margin: 6px auto 0; font-size: 12px; color: var(--muted); }
+  .composer { padding: 10px 28px 18px; }
+  .composer .box { max-width: 780px; margin: 0 auto; display: flex; gap: 8px; align-items: flex-end; background: #fff; border: 1px solid var(--line); border-radius: 18px; padding: 8px 8px 8px 14px; box-shadow: var(--shadow); }
+  .composer .box:focus-within { border-color: #c9c0f5; }
+  .composer textarea { flex: 1; border: none; outline: none; resize: none; font: inherit; min-height: 26px; max-height: 200px; padding: 4px 0; background: transparent; }
+  .composer button { border-radius: 12px; }
+  .composer .hint { max-width: 780px; margin: 6px auto 0; font-size: 12px; color: var(--muted); text-align: center; }
 
-  .job { border: 1px solid var(--line); border-radius: var(--radius); padding: 9px 11px; margin-bottom: 10px; }
-  .job .top { display: flex; align-items: center; gap: 6px; }
-  .job .agent { font-weight: 600; flex: 1; }
-  .job .id { font-size: 11px; color: var(--muted); }
-  .state { font-size: 11px; font-weight: 650; padding: 1px 7px; border-radius: 999px; }
-  .state.running { background: var(--accent-soft); color: var(--accent); }
-  .state.done { background: #e6f4ea; color: var(--ok); }
-  .state.failed { background: #fdecea; color: var(--bad); }
-  .state.stopped { background: var(--other-soft); color: var(--muted); }
-  .job .brief { color: var(--muted); font-size: 12.5px; margin-top: 5px; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; white-space: pre-wrap; }
-  .job details { margin-top: 6px; font-size: 12.5px; }
-  .job details summary { cursor: pointer; color: var(--accent); }
-  .job details .text { white-space: pre-wrap; background: var(--bg); border-radius: 8px; padding: 8px; margin-top: 6px; max-height: 320px; overflow: auto; }
-  .empty { color: var(--muted); font-size: 13px; }
+  .stage { text-align: center; padding: 10px 6px 18px; border-bottom: 1px solid var(--line); margin-bottom: 14px; }
+  .stage .avatar { margin: 4px auto 10px; }
+  .stage .name { font-weight: 700; font-size: 16px; }
+  .stage .line { color: var(--muted); font-size: 13px; min-height: 20px; }
+  .stage .timer { font-variant-numeric: tabular-nums; color: var(--accent); font-weight: 650; font-size: 13px; }
+  .stage .task { font-size: 12.5px; color: var(--muted); background: var(--other-soft); border-radius: 10px; padding: 7px 10px; margin-top: 10px; text-align: left; }
+  .others { display: flex; flex-wrap: wrap; gap: 12px; justify-content: center; margin-top: 12px; }
+  .others .mini { text-align: center; width: 78px; font-size: 12px; cursor: pointer; }
+  .others .mini .avatar { margin: 0 auto 4px; }
+  .log-item { display: flex; gap: 9px; align-items: center; padding: 6px 4px; font-size: 13px; border-radius: 10px; cursor: pointer; }
+  .log-item:hover { background: var(--other-soft); }
+  .log-item .t { color: var(--muted); font-size: 12px; margin-left: auto; white-space: nowrap; }
+  .empty { color: var(--muted); font-size: 13px; padding: 0 4px; }
 
-  .modal-bg { position: fixed; inset: 0; background: rgba(20, 22, 40, .45); display: none; align-items: center; justify-content: center; z-index: 10; }
+  .modal-bg { position: fixed; inset: 0; background: rgba(30, 22, 45, .42); display: none; align-items: center; justify-content: center; z-index: 10; }
   .modal-bg.open { display: flex; }
-  .modal { background: var(--panel); border-radius: 14px; width: min(640px, 94vw); max-height: 90vh; overflow: auto; padding: 22px 24px; box-shadow: 0 20px 60px rgba(0,0,0,.25); }
-  .modal h1 { font-size: 19px; margin: 0 0 4px; }
+  .modal { background: var(--panel); border-radius: 18px; width: min(620px, 94vw); max-height: 90vh; overflow: auto; padding: 24px 26px; box-shadow: 0 24px 70px rgba(0,0,0,.25); }
+  .modal h1 { font-size: 20px; margin: 0 0 4px; }
   .modal > p { color: var(--muted); margin: 0 0 16px; }
-  .step { border: 1px solid var(--line); border-radius: var(--radius); padding: 12px 14px; margin-bottom: 10px; }
-  .step .head { display: flex; align-items: center; gap: 10px; }
-  .step .num { width: 24px; height: 24px; border-radius: 50%; background: var(--accent-soft); color: var(--accent); font-weight: 700; display: grid; place-items: center; font-size: 12px; flex: none; }
-  .step.ok .num { background: #e6f4ea; color: var(--ok); }
+  .step { border: 1px solid var(--line); border-radius: 14px; padding: 13px 15px; margin-bottom: 10px; }
+  .step .head { display: flex; align-items: center; gap: 11px; }
+  .step .num { width: 26px; height: 26px; border-radius: 50%; background: var(--accent-soft); color: var(--accent); font-weight: 700; display: grid; place-items: center; font-size: 13px; flex: none; }
+  .step.ok .num { background: var(--ok-soft); color: var(--ok); }
   .step .title { font-weight: 650; flex: 1; }
-  .step .desc { color: var(--muted); font-size: 12.5px; margin: 4px 0 0 34px; }
-  .step .actions { display: flex; gap: 6px; margin: 8px 0 0 34px; flex-wrap: wrap; align-items: center; }
-  .step pre { margin: 8px 0 0 34px; max-height: 160px; overflow: auto; background: #0f1222; color: #e8eaf6; padding: 8px; border-radius: 8px; font-size: 12px; white-space: pre-wrap; }
-  .tag { font-size: 12px; font-weight: 600; }
+  .step .desc { color: var(--muted); font-size: 13px; margin: 4px 0 0 37px; }
+  .step .actions { display: flex; gap: 7px; margin: 10px 0 0 37px; flex-wrap: wrap; align-items: center; }
+  .step details { margin: 8px 0 0 37px; font-size: 12.5px; color: var(--muted); }
+  .step pre { max-height: 160px; overflow: auto; background: #1f1b2e; color: #ece8ff; padding: 8px; border-radius: 8px; font-size: 12px; white-space: pre-wrap; }
+  .tag { font-size: 12.5px; font-weight: 650; }
   .tag.ok { color: var(--ok); } .tag.bad { color: var(--bad); } .tag.warn { color: var(--warn); }
-  .row { display: flex; gap: 6px; }
-  .row input { flex: 1; }
-  .recent { margin: 8px 0 0 34px; display: flex; flex-direction: column; gap: 4px; }
-  .recent button { text-align: left; font-size: 12.5px; padding: 4px 8px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .modal .foot { display: flex; justify-content: flex-end; gap: 8px; margin-top: 14px; }
-  button.update { background: var(--ok); border-color: var(--ok); color: #fff; display: none; }
-  button.update:hover { background: #0b8048; }
-  .updating { position: fixed; inset: 0; background: rgba(246, 247, 251, .96); display: none; align-items: center; justify-content: center; z-index: 30; flex-direction: column; gap: 12px; text-align: center; }
+  .inrow { display: flex; gap: 7px; } .inrow input { flex: 1; }
+  .recent { margin: 8px 0 0 37px; display: flex; flex-direction: column; gap: 4px; }
+  .recent button { text-align: left; font-size: 12.5px; padding: 5px 9px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .modal .foot { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; align-items: center; }
+  .version { margin-right: auto; font-size: 12.5px; color: var(--muted); }
+  .profile { text-align: center; }
+  .profile .avatar { margin: 0 auto 10px; }
+  .profile h1 { margin: 0; } .profile .title { color: var(--muted); margin-bottom: 14px; }
+  .profile .quote { font-size: 15px; background: var(--other-soft); border-radius: 14px; padding: 12px 16px; margin: 0 0 14px; }
+  .facts { text-align: left; display: grid; grid-template-columns: auto 1fr; gap: 6px 14px; font-size: 13.5px; margin: 0 auto; max-width: 480px; }
+  .facts dt { color: var(--muted); } .facts dd { margin: 0; }
+  .pill { font-size: 12px; padding: 2px 9px; border-radius: 999px; background: var(--other-soft); color: var(--muted); white-space: nowrap; }
+  .pill.claude { background: var(--claude-soft); color: var(--claude); }
+  .pill.gpt { background: var(--gpt-soft); color: var(--gpt); }
+  .switch { display: inline-flex; align-items: center; gap: 10px; margin-top: 16px; cursor: pointer; user-select: none; font-weight: 600; }
+  .switch input { display: none; }
+  .switch .track { width: 42px; height: 24px; border-radius: 99px; background: #d7d1c8; position: relative; transition: .2s; }
+  .switch .track::after { content: ""; position: absolute; left: 3px; top: 3px; width: 18px; height: 18px; border-radius: 50%; background: #fff; transition: .2s; }
+  .switch input:checked + .track { background: var(--ok); }
+  .switch input:checked + .track::after { left: 21px; }
+
+  .updating { position: fixed; inset: 0; background: rgba(247, 245, 242, .97); display: none; align-items: center; justify-content: center; z-index: 30; flex-direction: column; gap: 12px; text-align: center; }
   .updating.open { display: flex; }
   .updating .bar { width: 320px; height: 8px; border-radius: 99px; background: var(--line); overflow: hidden; }
   .updating .bar div { height: 100%; width: 0; background: var(--accent); transition: width .3s; }
-  .version { margin-right: auto; align-self: center; font-size: 12px; color: var(--muted); }
-  .version a { color: var(--accent); cursor: pointer; }
-  .toast { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); background: #1d2033; color: #fff; padding: 9px 16px; border-radius: 10px; font-size: 13px; z-index: 20; display: none; max-width: 80vw; }
-  @media (max-width: 1100px) { main { grid-template-columns: 230px 1fr 290px; } }
+  .toast { position: fixed; bottom: 22px; left: 50%; transform: translateX(-50%); background: #2a2433; color: #fff; padding: 10px 18px; border-radius: 12px; font-size: 13.5px; z-index: 40; display: none; max-width: 80vw; box-shadow: 0 8px 30px rgba(0,0,0,.2); }
+  @media (max-width: 1150px) { main { grid-template-columns: 250px 1fr 270px; } }
 </style>
 </head>
 <body>
 <header>
   <div class="brand"><img src="/icon.svg" alt="">MixTeam</div>
-  <button class="chip" id="projectChip" title="Change project folder"><span class="label">Project</span><span class="value" id="projectName">Choose a folder</span></button>
-  <div class="chip"><span class="label">Manager</span><span class="value">Claude Opus 5.5</span>
-    <span class="label">· thinking</span><select id="effort" title="How hard the manager thinks. Higher uses more of your Claude plan."></select></div>
+  <button class="chip" id="projectChip" title="Change the project folder"><span class="label">Working on</span><span class="value" id="projectName">Choose a folder</span></button>
+  <div class="chip" title="How hard Claude thinks before handing out work. Deeper thinking uses more of your Claude plan.">
+    <span class="label" id="bossLabel">Claude's focus</span><select id="effort"></select></div>
   <div class="spacer"></div>
   <button class="update" id="updateBtn" title="Install the newest MixTeam. Your settings and team stay."></button>
-  <button id="newChat">New chat</button>
-  <button id="setupBtn">Setup</button>
+  <button class="ghost" id="newChat" title="Start a fresh conversation">New chat</button>
+  <button class="ghost" id="setupBtn" title="Apps, sign-in, project folder and updates">Settings</button>
 </header>
 
 <main>
-  <aside>
-    <h2>Your company</h2>
-    <div class="ceo"><b>Manager · Claude Opus 5.5</b><small>Plans, hands out the work and checks it. Doesn't do the grunt work.</small></div>
-    <h2>Employees <span style="text-transform:none;letter-spacing:0;font-weight:400">· cheapest first</span></h2>
-    <div id="employees"><div class="empty">Checking which AI apps are installed…</div></div>
-    <details class="skipped" id="skippedBox" style="display:none"><summary id="skippedTitle"></summary><ul id="skipped"></ul></details>
-    <div class="side-actions">
-      <button id="editTeam" title="Open team.toml: who is on the team, their tiers and costs">Edit team</button>
-      <button id="openLogs">Logs</button>
-    </div>
+  <aside class="side left">
+    <h2>Your team</h2>
+    <div id="boss"></div>
+    <div id="members"><div class="empty">Saying hello to everyone…</div></div>
+    <details class="more" id="missingBox" style="display:none"><summary id="missingTitle"></summary><ul id="missing"></ul></details>
   </aside>
 
   <section class="center">
     <div class="chat" id="chat"></div>
     <div class="composer">
       <div class="box">
-        <textarea id="input" rows="1" placeholder="Tell the manager what you want built or fixed…"></textarea>
+        <textarea id="input" rows="1" placeholder="Tell Claude what you'd like done…"></textarea>
         <button class="primary" id="send">Send</button>
       </div>
-      <div class="hint" id="hint">Enter to send · Shift+Enter for a new line</div>
+      <div class="hint" id="hint">Press Enter to send, Shift+Enter for a new line</div>
     </div>
   </section>
 
-  <section class="board">
-    <h2>Work board</h2>
-    <div id="jobs"><div class="empty">Assignments the manager hands out show up here, with each employee's report.</div></div>
-  </section>
+  <aside class="side right">
+    <h2>Right now</h2>
+    <div id="stage"></div>
+    <h2 style="margin-top:6px">Finished</h2>
+    <div id="done"><div class="empty">Finished jobs show up here.</div></div>
+  </aside>
 </main>
 
+<!-- Settings / first-run setup -->
 <div class="modal-bg" id="setup">
   <div class="modal">
-    <h1>Set up your team</h1>
-    <p>MixTeam runs on the AI plans you already pay for, through each AI's own app. No API credits.</p>
+    <h1 id="setupTitle">Let's get your team ready</h1>
+    <p>MixTeam runs on the AI plans you already pay for, through each AI's own app. No extra credits.</p>
     <div id="appSteps"></div>
     <div class="step" id="projectStep">
-      <div class="head"><div class="num">3</div><div class="title">Project folder</div><span class="tag" id="projectTag"></span></div>
-      <div class="desc">The folder the team works in. Start with a test folder, not an important project.</div>
-      <div class="actions row" style="display:flex">
+      <div class="head"><div class="num">3</div><div class="title">Pick a project folder</div><span class="tag" id="projectTag"></span></div>
+      <div class="desc">The folder your team works in. A test folder is a good place to start.</div>
+      <div class="actions inrow" style="display:flex">
         <input type="text" id="projectInput" placeholder="C:\code\my-project">
         <button id="browse">Browse…</button>
-        <button class="primary" id="useProject">Use folder</button>
+        <button class="primary" id="useProject">Use this folder</button>
       </div>
       <div class="recent" id="recent"></div>
     </div>
+    <details class="more" style="margin:12px 2px 0"><summary>More settings</summary>
+      <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap">
+        <button id="editTeam">Edit the team file</button>
+        <button id="openLogs">Open past conversations</button>
+      </div>
+    </details>
     <div class="foot">
       <span class="version" id="version"></span>
       <button id="recheck">Check again</button>
@@ -205,9 +252,13 @@
     </div>
   </div>
 </div>
+
+<!-- An employee's profile -->
+<div class="modal-bg" id="profileBg"><div class="modal profile" id="profile"></div></div>
+
 <div class="updating" id="updating">
-  <img src="/icon.svg" width="54" alt="">
-  <h1 style="margin:0;font-size:20px" id="updTitle">Updating MixTeam…</h1>
+  <img src="/icon.svg" width="58" alt="">
+  <h1 style="margin:0;font-size:20px">Updating MixTeam…</h1>
   <div class="bar"><div id="updBar"></div></div>
   <div style="color:var(--muted)" id="updText">Downloading the new version.</div>
 </div>
@@ -216,239 +267,346 @@
 <script>
 const TOKEN = location.hash.slice(1);
 const $ = (id) => document.getElementById(id);
-let state = null, since = 0, busy = false, jobs = new Map(), lastJobKey = "";
-const signingIn = {};  // app -> time sign-in started: re-check until it is done
+const FOCUS = { low: "Quick", medium: "Balanced", high: "Thorough", xhigh: "Deep", max: "Deepest" };
+let state = null, since = 0, busy = false, people = {}, boss = { nickname: "Claude", title: "Your manager", look: {} };
+const jobs = new Map();          // job id -> {job, agent, brief, mode, t, state, report, seconds}
+const signingIn = {};
+const LINES = {
+  working: ["is on it", "is reading through the code", "is making the changes", "is trying it out", "is double-checking", "is tidying up"],
+  reading: ["is looking around", "is reading through the code", "is taking notes", "is connecting the dots"],
+  consult: ["is thinking it over", "is weighing the options", "is jotting down an answer"],
+};
 
 async function api(path, body) {
   const opts = { headers: { "X-Token": TOKEN } };
   if (body !== undefined) { opts.method = "POST"; opts.headers["Content-Type"] = "application/json"; opts.body = JSON.stringify(body); }
   const r = await fetch(path, opts);
   const data = await r.json().catch(() => ({}));
-  if (!r.ok) throw new Error(data.error || `Error ${r.status}`);
+  if (!r.ok) throw new Error(data.error || `Something went wrong (${r.status})`);
   return data;
 }
-function toast(text) { const t = $("toast"); t.textContent = text; t.style.display = "block"; clearTimeout(toast.h); toast.h = setTimeout(() => t.style.display = "none", 4500); }
+function toast(text) { const t = $("toast"); t.textContent = text; t.style.display = "block"; clearTimeout(toast.h); toast.h = setTimeout(() => t.style.display = "none", 5000); }
 function esc(s) { return String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c])); }
-
+function fmt(s) { s = Math.max(0, Math.round(s)); return s < 60 ? `${s}s` : `${Math.floor(s / 60)}m ${String(s % 60).padStart(2, "0")}s`; }
 function md(src) {  // small, safe markdown: everything is escaped first
-  const blocks = String(src).split(/```/);
-  return blocks.map((part, i) => {
+  return String(src).split(/```/).map((part, i) => {
     if (i % 2) return `<pre><code>${esc(part.replace(/^[\w+-]*\n/, ""))}</code></pre>`;
     let html = "", list = null;
     for (const raw of part.split("\n")) {
       const line = esc(raw).replace(/`([^`]+)`/g, "<code>$1</code>").replace(/\*\*([^*]+)\*\*/g, "<b>$1</b>");
-      const m = raw.match(/^\s*([-*]|\d+\.)\s+/);
-      if (m) {
-        const tag = /\d/.test(m[1]) ? "ol" : "ul";
+      const m = raw.match(/^\s*([-*•]|\d+\.)\s+/);
+      if (m) { const tag = /\d/.test(m[1]) ? "ol" : "ul";
         if (list !== tag) { if (list) html += `</${list}>`; html += `<${tag}>`; list = tag; }
-        html += `<li>${line.replace(/^\s*([-*]|\d+\.)\s+/, "")}</li>`; continue;
-      }
+        html += `<li>${line.replace(/^\s*([-*•]|\d+\.)\s+/, "")}</li>`; continue; }
       if (list) { html += `</${list}>`; list = null; }
-      const h = raw.match(/^(#{1,4})\s+/);
-      if (h) html += `<h4>${line.replace(/^#{1,4}\s+/, "")}</h4>`;
+      if (/^#{1,4}\s+/.test(raw)) html += `<h4>${line.replace(/^#{1,4}\s+/, "")}</h4>`;
       else if (raw.trim()) html += `<p>${line}</p>`;
     }
-    if (list) html += `</${list}>`;
-    return html;
+    return html + (list ? `</${list}>` : "");
   }).join("");
 }
 
-function planClass(plan) { plan = (plan || "").toLowerCase(); return plan.includes("claude") ? "claude" : plan.includes("chatgpt") || plan.includes("gpt") ? "gpt" : ""; }
-function costDots(c) { c = Math.max(1, Math.min(8, c | 0)); return `<span class="cost" title="Relative cost (1 = cheapest)"><b>${"$".repeat(Math.min(c, 4))}</b>${c > 4 ? "+" : ""}</span>`; }
+// -- people ---------------------------------------------------------------------
+function person(id) {  // by id ("Haiku Scout"), name ("Pip") or both ('Haiku Scout "Pip"')
+  id = String(id || "");
+  const base = id.split('"')[0].split("(")[0].trim(), nick = id.replace(/^[^"]*"|".*$/g, "").trim().toLowerCase();
+  return people[id] || people[base] || Object.values(people).find(e => e.nickname.toLowerCase() === (nick || id.toLowerCase()))
+    || { name: id, nickname: id, title: "", look: {} };
+}
+function avatar(p, mood, size, dot) {
+  return `<div class="avatar ${size}">${face(p.look, mood)}${dot ? `<span class="dot ${dot}"></span>` : ""}</div>`;
+}
+function running() { return [...jobs.values()].filter(j => j.state === "running"); }
+function jobOf(id) { return running().find(j => j.agent === id); }
+function planClass(plan) { plan = (plan || "").toLowerCase(); return plan.includes("claude") ? "claude" : plan.includes("chatgpt") ? "gpt" : ""; }
+function costWords(c) { return c <= 1 ? "Very light on your plan" : c <= 2 ? "Light on your plan" : c <= 3 ? "Moderate" : c <= 6 ? "Uses a fair bit of your plan" : "Heavy: saved for the hardest jobs"; }
+function brainOf(e) {
+  const app = e.app === "codex" ? "ChatGPT's Codex app" : e.app === "claude" ? "Claude Code" : `the ${e.app} app`;
+  const model = { "Haiku Scout": "Claude Haiku", "Haiku Clerk": "Claude Haiku", "Sonnet": "Claude Sonnet", "Opus": "Claude Opus" }[e.name]
+    || (e.name.startsWith("GPT") ? `GPT Astra, ${e.name.replace("GPT ", "").toLowerCase()} thinking` : e.name);
+  return `${model}, in ${app}`;
+}
 
 function renderTeam() {
-  const t = state.team, box = $("employees");
-  if (t.error) { box.innerHTML = `<div class="error">${esc(t.error)}</div>`; return; }
-  const working = new Set([...jobs.values()].filter(j => j.state === "running").map(j => j.agent));
-  box.innerHTML = t.employees.length ? t.employees.map(e => `
-    <div class="emp ${working.has(e.name) ? "working" : ""}">
-      <div class="top"><span class="name">${esc(e.name)}</span>${working.has(e.name) ? '<span class="busy">working…</span>' : ""}</div>
-      <div class="about">${esc(e.about)}</div>
-      <div class="meta"><span class="pill ${planClass(e.plan)}">${esc(e.plan || e.app)}</span>${costDots(e.cost)}${e.read_only ? '<span title="Reads and reports; changes nothing">read-only</span>' : ""}</div>
-    </div>`).join("") : `<div class="empty">No employees yet: install Claude Code or Codex in Setup.</div>`;
-  $("skippedBox").style.display = t.skipped.length ? "" : "none";
-  $("skippedTitle").textContent = `Not available (${t.skipped.length})`;
-  $("skipped").innerHTML = t.skipped.map(s => `<li>${esc(s)}</li>`).join("");
+  const t = state.team;
+  const m = t.manager || {};
+  boss = { name: "manager", nickname: m.nickname || "Claude", title: m.title || "Your manager", personality: m.personality || "", look: m.look || {} };
+  $("bossLabel").textContent = `${boss.nickname}'s focus`;
+  $("input").placeholder = `Tell ${boss.nickname} what you'd like done…`;
+  people = Object.fromEntries((t.employees || []).map(e => [e.name, e]));
+  $("boss").innerHTML = `<div class="member boss" data-profile="manager">${avatar(boss, busy && !running().length ? "working" : "idle", "m", busy ? "busy" : "free")}
+    <div class="info"><div class="name">${esc(boss.nickname)}</div><div class="sub">${esc(boss.title)} · Claude Opus 5.5</div>
+    ${busy ? `<div class="status">${running().length ? "Managing the team" : "Thinking…"}</div>` : ""}</div></div>`;
+  if (t.error) { $("members").innerHTML = `<div class="oops"><div class="bubble">${esc(t.error)}</div></div>`; return; }
+  $("members").innerHTML = t.employees.length ? t.employees.map(e => {
+    const j = jobOf(e.name);
+    const status = e.on_break ? "On a break" : j ? (j.mode === "consult" ? "Thinking about a question" : "Working…") : "";
+    return `<div class="member ${e.on_break ? "break" : ""}" data-profile="${esc(e.name)}">
+      ${avatar(e, j ? "working" : "idle", "m", e.on_break ? "" : j ? "busy" : "free")}
+      <div class="info"><div class="name">${esc(e.nickname)}</div><div class="sub">${esc(e.title)} · ${esc((e.plan || "").replace(" plan", ""))}</div>
+      ${status ? `<div class="status" style="${e.on_break ? "color:var(--muted)" : ""}">${status}</div>` : ""}</div></div>`;
+  }).join("") : `<div class="empty">Nobody's here yet. Open Settings to install Claude Code or Codex, and your team will show up.</div>`;
+  const missing = t.skipped.filter(s => !s.includes("on a break"));
+  $("missingBox").style.display = missing.length ? "" : "none";
+  $("missingTitle").textContent = `${missing.length} more could join (their apps aren't installed)`;
+  $("missing").innerHTML = missing.map(s => `<li>${esc(s.split(" (")[0])}</li>`).join("");
 }
 
-function renderHeader() {
-  const p = state.settings.project;
-  $("projectName").textContent = p ? p.split(/[\\/]/).filter(Boolean).pop() : "Choose a folder";
-  $("projectChip").title = p || "Choose the project folder";
-  $("effort").innerHTML = state.efforts.map(e => `<option ${e === state.settings.effort ? "selected" : ""}>${e}</option>`).join("");
+function openProfile(id) {
+  const e = id === "manager" ? null : people[id];
+  const p = e || boss;
+  const j = e && jobOf(e.name);
+  $("profile").innerHTML = `${avatar(p, j ? "working" : "happy", "xl")}
+    <h1>${esc(p.nickname)}</h1><div class="title">${esc(p.title)}${e ? "" : " · runs the team"}</div>
+    ${p.personality ? `<div class="quote">“${esc(p.personality)}”</div>` : ""}
+    <dl class="facts">
+      ${e ? `<dt>Good at</dt><dd>${esc(e.about)}</dd>
+      <dt>Brain</dt><dd>${esc(brainOf(e))}</dd>
+      <dt>Plan</dt><dd><span class="pill ${planClass(e.plan)}">${esc(e.plan)}</span></dd>
+      <dt>Cost</dt><dd>${costWords(e.cost)}</dd>
+      ${e.read_only ? `<dt>Access</dt><dd>Reads and reports; never changes your files</dd>` : ""}`
+      : `<dt>Brain</dt><dd>Claude Opus 5.5, in Claude Code</dd><dt>Job</dt><dd>Plans the work, picks the teammate who can do each part best for the least of your plan, and checks the results.</dd>`}
+    </dl>
+    ${e ? `<label class="switch"><input type="checkbox" id="onTeam" ${e.on_break ? "" : "checked"}><span class="track"></span><span id="onTeamText">${e.on_break ? "On a break" : "On the team"}</span></label>` : ""}
+    <div class="foot"><button class="primary" id="closeProfile">Close</button></div>`;
+  $("profileBg").classList.add("open");
+  $("closeProfile").onclick = () => $("profileBg").classList.remove("open");
+  if (e) $("onTeam").onchange = async (ev) => {
+    if (busy) { ev.target.checked = !ev.target.checked; return toast(`Team changes apply between tasks. Try again when ${boss.nickname} is done.`); }
+    try { const r = await api("/api/bench", { name: e.name, on_break: !ev.target.checked }); state.team = r.team; refreshPanels();
+      $("onTeamText").textContent = ev.target.checked ? "On the team" : "On a break";
+      toast(ev.target.checked ? `${e.nickname} is back on the team.` : `${e.nickname} is taking a break. ${boss.nickname} won't give them work.`); }
+    catch (err) { toast(err.message); }
+  };
 }
 
-function appReady(a) { return a && a.installed && a.signed_in; }
-function renderSetup() {
-  const installs = state.installs || {};
-  $("appSteps").innerHTML = Object.values(state.apps).map((a, i) => {
-    const job = installs[a.name] || {};
-    let tag, actions = "";
-    if (job.state === "running") tag = `<span class="tag warn">installing…</span>`;
-    else if (!a.installed) { tag = `<span class="tag ${a.required ? "bad" : "warn"}">not installed</span>`; actions = `<button class="primary" data-install="${a.name}">Install</button>`; }
-    else if (!a.signed_in) {
-      tag = signingIn[a.name] ? `<span class="tag warn">waiting for sign-in…</span>`
-          : a.signed_in === null ? `<span class="tag warn">couldn't check sign-in</span>` : `<span class="tag warn">not signed in</span>`;
-      actions = `<button class="primary" data-signin="${a.name}">Sign in</button>`;
+// -- right panel: who's working right now ------------------------------------------
+function statusLine(j, p) {
+  const set = j.mode === "consult" ? LINES.consult : p.read_only ? LINES.reading : LINES.working;
+  return `${p.nickname} ${set[Math.floor((Date.now() / 1000 - j.t) / 7) % set.length]}…`;
+}
+function renderStage() {
+  const now = running();
+  let html;
+  if (now.length) {
+    const [first, ...rest] = now;
+    const p = person(first.agent);
+    html = `<div class="stage">${avatar(p, "working", "xl")}<div class="name">${esc(p.nickname)}</div>
+      <div class="line" id="stageLine">${esc(statusLine(first, p))}</div><div class="timer" id="stageTimer">${fmt(Date.now() / 1000 - first.t)}</div>
+      <div class="task clamp">${esc(first.brief)}</div>
+      ${rest.length ? `<div class="others">${rest.map(j => { const q = person(j.agent);
+        return `<div class="mini" data-profile="${esc(j.agent)}">${avatar(q, "working", "m")}<b>${esc(q.nickname)}</b><br><span style="color:var(--muted)">also working</span></div>`; }).join("")}</div>` : ""}</div>`;
+  } else if (busy) {
+    html = `<div class="stage">${avatar(boss, "working", "xl")}<div class="name">${esc(boss.nickname)}</div><div class="line">is working out the best way to do this…</div></div>`;
+  } else {
+    html = `<div class="stage">${avatar(boss, "idle", "l")}<div class="name">Everyone's free</div><div class="line">Tell ${esc(boss.nickname)} what you'd like done.</div></div>`;
+  }
+  $("stage").innerHTML = html;
+  const done = [...jobs.values()].filter(j => j.state !== "running").reverse();
+  $("done").innerHTML = done.length ? done.map(j => { const p = person(j.agent);
+    return `<div class="log-item" data-goto="${esc(j.job)}">${avatar(p, j.state === "failed" ? "worried" : "idle", "s")}
+      <div style="min-width:0"><b>${esc(p.nickname)}</b> <span style="color:var(--muted)">${j.state === "failed" ? "ran into a problem" : j.state === "stopped" ? "was stopped" : j.mode === "consult" ? "answered a question" : "finished a job"}</span></div>
+      <span class="t">${j.seconds != null ? fmt(j.seconds) : ""}</span></div>`; }).join("") : `<div class="empty">Finished jobs show up here.</div>`;
+}
+setInterval(() => {  // keep timers and status lines moving
+  const now = running(); if (!now.length) return;
+  const p = person(now[0].agent);
+  if ($("stageTimer")) $("stageTimer").textContent = fmt(Date.now() / 1000 - now[0].t);
+  if ($("stageLine")) $("stageLine").textContent = statusLine(now[0], p);
+  document.querySelectorAll("[data-live-job]").forEach(el => { const j = jobs.get(el.dataset.liveJob); if (j && j.state === "running") el.textContent = fmt(Date.now() / 1000 - j.t); });
+}, 1000);
+
+// -- the chat -------------------------------------------------------------------
+function welcome() {
+  const crew = Object.values(people).filter(e => !e.on_break).slice(0, 8);
+  $("chat").innerHTML = `<div class="welcome">${avatar(boss, "happy", "l")}
+    <h1>Hi! I'm ${esc(boss.nickname)}, your manager.</h1>
+    <p>Tell me what you'd like done. I'll split it up and hand each part to whoever on the team can do it best, for the least of your plan.</p>
+    ${crew.length ? `<div class="crew">${crew.map(e => avatar(e, "idle", "m")).join("")}</div>` : ""}
+    <div class="examples">
+      <button data-example="Look through this project and give me a short, plain-English summary of how it's organised and anything that looks broken.">Tell me about this project<span>A quick tour, and anything that looks broken</span></button>
+      <button data-example="Make a small Python script that prints today's date, with a test. Delegate to the team.">Build something small<span>A good first try: a little script with a test</span></button>
+      <button data-example="Find and fix the bugs in this project, add a test for each fix, and have someone review the changes.">Find and fix bugs<span>With tests, and a second pair of eyes</span></button>
+    </div></div>`;
+}
+function scrollDown(force) { const c = $("chat"); if (force || c.scrollHeight - c.scrollTop - c.clientHeight < 160) c.scrollTop = c.scrollHeight; }
+function add(html, force) {
+  const chat = $("chat"); const w = chat.querySelector(".welcome"); if (w) w.remove();
+  const d = document.createElement("div"); d.innerHTML = html;
+  const el = d.firstElementChild; chat.insertBefore(el, $("thinkingRow")); scrollDown(force); return el;
+}
+function clampBlock(html, long) { return long ? `<div class="clamp">${html}</div><a class="toggle" data-toggle>Read all</a>` : html; }
+function renderThinking() {
+  let el = $("thinkingRow");
+  const show = busy && !running().length;
+  if (show && !el) {
+    el = document.createElement("div"); el.id = "thinkingRow"; el.className = "row";
+    el.innerHTML = `${avatar(boss, "working", "s")}<div class="content"><div class="who">${esc(boss.nickname)}</div><div class="bubble" style="color:var(--muted);font-style:italic">Thinking…</div></div>`;
+    $("chat").appendChild(el); scrollDown();
+  } else if (!show && el) el.remove();
+}
+
+function handle(ev) {
+  switch (ev.type) {
+    case "you": add(`<div class="row you"><div class="bubble">${esc(ev.text)}</div></div>`, true); break;
+    case "manager":
+      add(`<div class="row">${avatar(boss, "idle", "s")}<div class="content"><div class="who">${esc(boss.nickname)}</div>
+        <div class="bubble body">${md(ev.text)}</div></div></div>`); break;
+    case "tool": {
+      const a = ev.args || {};
+      if (ev.name === "delegate") {
+        const p = person(a.agent);
+        add(`<div class="assign"><div class="card">${avatar(p, "idle", "s")}<div style="min-width:0"><b>${esc(boss.nickname)} → ${esc(p.nickname)}</b>
+          ${clampBlock(`<div>${esc(a.task)}</div>`, (a.task || "").length > 220)}</div></div></div>`);
+      } else if (ev.name === "consult") {
+        const names = (a.agents || []).map(n => person(n).nickname).join(", ");
+        add(`<div class="assign"><div class="card"><div style="min-width:0"><b>${esc(boss.nickname)} asks ${esc(names)}</b>
+          ${clampBlock(`<div>${esc(a.question)}</div>`, (a.question || "").length > 220)}</div></div></div>`);
+      } else if (["Read", "Glob", "Grep"].includes(ev.name)) {
+        const what = (a.file_path || a.pattern || a.path || "").split(/[\\/]/).pop();
+        add(`<div class="peek">${esc(boss.nickname)} is having a look${what ? ` at <code>${esc(what)}</code>` : ""}…</div>`);
+      }
+      break;
     }
-    else tag = `<span class="tag ok">ready · ${esc(a.version)}</span>`;
-    if (a.installed && a.signed_in) actions = `<button data-signin="${a.name}">Switch account</button>`;
-    return `<div class="step ${appReady(a) ? "ok" : ""}">
-      <div class="head"><div class="num">${appReady(a) ? "✓" : i + 1}</div><div class="title">${esc(a.title)} <span style="font-weight:400;color:var(--muted)">· ${esc(a.plan)}${a.required ? "" : " · optional"}</span></div>${tag}</div>
-      <div class="desc">${esc(a.about)}</div>
-      ${actions ? `<div class="actions">${actions}</div>` : ""}
-      ${job.log ? `<pre>${esc(job.log)}</pre>` : ""}
-    </div>`;
-  }).join("");
-  const p = state.settings.project;
-  $("projectStep").classList.toggle("ok", !!p);
-  $("projectStep").querySelector(".num").textContent = p ? "✓" : "3";
-  $("projectTag").innerHTML = p ? `<span class="tag ok">${esc(p)}</span>` : "";
-  if (document.activeElement !== $("projectInput") && !$("projectInput").value) $("projectInput").value = p || "";
-  $("browse").style.display = state.windows ? "" : "none";
-  $("recent").innerHTML = (state.settings.recent || []).filter(r => r !== p).slice(0, 5).map(r => `<button data-recent="${esc(r)}">${esc(r)}</button>`).join("");
+    case "job_start": {
+      jobs.set(ev.job, { ...ev, state: "running" });
+      const p = person(ev.agent);
+      add(`<div class="row employee working" id="job-${esc(ev.job)}">${avatar(p, "working", "s")}<div class="content">
+        <div class="who">${esc(p.nickname)}<small>${esc(p.title)}</small></div>
+        <div class="bubble">${ev.mode === "consult" ? "Thinking about it" : "Working on it"}… <span data-live-job="${esc(ev.job)}">0s</span></div></div></div>`);
+      refreshPanels(); break;
+    }
+    case "job_done": {
+      const j = jobs.get(ev.job) || { job: ev.job, agent: ev.agent, brief: "", t: ev.t, mode: "delegate" };
+      Object.assign(j, { state: ev.ok ? "done" : "failed", report: ev.report, seconds: ev.seconds }); jobs.set(ev.job, j);
+      const p = person(ev.agent), long = (ev.report || "").length > 700;
+      const html = `<div class="row employee" id="job-${esc(ev.job)}">${avatar(p, ev.ok ? "happy" : "worried", "s")}<div class="content">
+        <div class="who">${esc(p.nickname)}<small>${ev.ok ? (j.mode === "consult" ? "answered" : "done") : "ran into a problem"}${ev.seconds != null ? " · took " + fmt(ev.seconds) : ""}</small></div>
+        <div class="bubble body">${clampBlock(md(ev.report || "(nothing to report)"), long)}</div></div></div>`;
+      const old = $("job-" + ev.job);
+      if (old) { old.outerHTML = html; scrollDown(); } else add(html);
+      setTimeout(() => { const el = $("job-" + ev.job); const av = el && el.querySelector(".avatar");
+        if (av) av.innerHTML = face(p.look, ev.ok ? "idle" : "worried"); }, 5000);
+      refreshPanels(); break;
+    }
+    case "notice": add(`<div class="notice">${esc(ev.text)}</div>`); break;
+    case "error": add(`<div class="oops">${avatar(boss, "worried", "s")}<div class="bubble"><b>Something went wrong.</b>\n${esc(ev.text)}</div></div>`); break;
+    case "turn_done":
+      for (const j of jobs.values()) if (j.state === "running") { j.state = "stopped";
+        const el = $("job-" + j.job); if (el) el.querySelector(".bubble").textContent = "Stopped before finishing."; }
+      if (document.hidden) document.title = "✓ Done · MixTeam";
+      refreshPanels(); break;
+    case "new_chat": jobs.clear(); welcome(); refreshPanels(); break;
+  }
 }
+function refreshPanels() { renderTeam(); renderStage(); renderThinking(); }
+document.addEventListener("visibilitychange", () => { if (!document.hidden) document.title = "MixTeam"; });
 
 function setBusy(b) {
   busy = b;
   const send = $("send");
   send.textContent = b ? "Stop" : "Send";
   send.className = b ? "danger" : "primary";
-  $("hint").textContent = b ? "The manager is working. You can watch the work board, or press Stop." : "Enter to send · Shift+Enter for a new line";
-  renderThinking();
-}
-function renderThinking() {
-  let el = $("thinking");
-  if (busy && !el) { el = document.createElement("div"); el.id = "thinking"; el.className = "thinking"; el.innerHTML = `<span class="dots"><span></span><span></span><span></span></span><span>Manager is working…</span>`; $("chat").appendChild(el); }
-  if (!busy && el) el.remove();
-  if (busy && el) $("chat").appendChild(el);
+  $("hint").textContent = b ? `${boss.nickname} and the team are working. You can watch, or press Stop.` : "Press Enter to send, Shift+Enter for a new line";
+  refreshPanels();
 }
 
-function welcome() {
-  $("chat").innerHTML = `<div class="welcome"><img src="/icon.svg" width="54" alt=""><h1>What should the team work on?</h1>
-    <p>Tell the manager what you want. It splits the work and gives each piece to the cheapest employee who can do it well.</p>
-    <div class="examples">
-      <button data-example="Look through this project and give me a short summary of how it's organised and anything that looks broken.">Summarise this project and spot problems</button>
-      <button data-example="Make a small Python script that prints today's date, with a test. Delegate to the team.">Make a small script with a test (good first try)</button>
-      <button data-example="Find and fix the bugs in this project, add tests for each fix, and have someone review the changes.">Find and fix bugs, with tests and a review</button>
-    </div></div>`;
+// -- settings / setup -----------------------------------------------------------
+function appReady(a) { return a && a.installed && a.signed_in; }
+function renderSetup() {
+  const installs = state.installs || {};
+  $("setupTitle").textContent = needsSetup() ? "Let's get your team ready" : "Settings";
+  $("appSteps").innerHTML = Object.values(state.apps).map((a, i) => {
+    const job = installs[a.name] || {};
+    let tag, actions = "";
+    if (job.state === "running") tag = `<span class="tag warn">Installing… this can take a minute</span>`;
+    else if (!a.installed) { tag = `<span class="tag ${a.required ? "bad" : "warn"}">Not installed</span>`; actions = `<button class="primary" data-install="${a.name}">Install</button>`; }
+    else if (!a.signed_in) {
+      tag = signingIn[a.name] ? `<span class="tag warn">Waiting for you to sign in…</span>` : `<span class="tag warn">Not signed in</span>`;
+      actions = `<button class="primary" data-signin="${a.name}">Sign in</button>`;
+    } else { tag = `<span class="tag ok">Ready</span>`; actions = `<button class="ghost" data-signin="${a.name}">Use a different account</button>`; }
+    return `<div class="step ${appReady(a) ? "ok" : ""}">
+      <div class="head"><div class="num">${appReady(a) ? "✓" : i + 1}</div><div class="title">${esc(a.title)} <span style="font-weight:400;color:var(--muted)">· your ${esc(a.plan)}${a.required ? "" : " · optional"}</span></div>${tag}</div>
+      <div class="desc">${esc(a.about)}</div>
+      ${actions ? `<div class="actions">${actions}</div>` : ""}
+      ${job.log ? `<details ${job.state === "failed" ? "open" : ""}><summary>${job.state === "failed" ? "The install didn't finish. Details" : "Details"}</summary><pre>${esc(job.log)}</pre></details>` : ""}
+    </div>`;
+  }).join("");
+  const p = state.settings.project;
+  $("projectStep").classList.toggle("ok", !!p);
+  $("projectStep").querySelector(".num").textContent = p ? "✓" : "3";
+  $("projectTag").innerHTML = p ? `<span class="tag ok">Ready</span>` : "";
+  if (document.activeElement !== $("projectInput") && !$("projectInput").value) $("projectInput").value = p || "";
+  $("browse").style.display = state.windows ? "" : "none";
+  $("recent").innerHTML = (state.settings.recent || []).filter(r => r !== p).slice(0, 5).map(r => `<button data-recent="${esc(r)}">${esc(r)}</button>`).join("");
 }
+function needsSetup() { return !appReady(state.apps.claude) || !state.settings.project; }
+function openSetup() { renderSetup(); $("setup").classList.add("open"); }
 
-function addToChat(el) {
-  const chat = $("chat"); const w = chat.querySelector(".welcome"); if (w) w.remove();
-  const atBottom = chat.scrollHeight - chat.scrollTop - chat.clientHeight < 80;
-  chat.appendChild(el); renderThinking();
-  if (atBottom) chat.scrollTop = chat.scrollHeight;
+function renderHeader() {
+  const p = state.settings.project;
+  $("projectName").textContent = p ? p.split(/[\\/]/).filter(Boolean).pop() : "Choose a folder";
+  $("projectChip").title = p || "Choose the project folder";
+  $("effort").innerHTML = state.efforts.map(e => `<option value="${e}" ${e === state.settings.effort ? "selected" : ""}>${FOCUS[e] || e}</option>`).join("");
 }
-function node(cls, html) { const d = document.createElement("div"); d.className = cls; d.innerHTML = html; return d; }
-
-function renderJobs() {
-  const list = [...jobs.values()].reverse();
-  $("jobs").innerHTML = list.length ? list.map(j => `
-    <div class="job">
-      <div class="top"><span class="agent">${esc(j.agent)}</span><span class="id">${esc(j.job)}</span><span class="state ${j.state}">${j.state === "running" ? "working " + elapsed(j) : j.state + (j.seconds != null ? " · " + fmt(j.seconds) : "")}</span></div>
-      <div class="brief">${j.mode === "consult" ? "Question: " : ""}${esc(j.brief)}</div>
-      <details><summary>Full brief</summary><div class="text">${esc(j.brief)}</div></details>
-      ${j.report ? `<details ${j.open ? "open" : ""} data-job="${esc(j.job)}"><summary>Report</summary><div class="text">${esc(j.report)}</div></details>` : ""}
-    </div>`).join("") : `<div class="empty">Assignments the manager hands out show up here, with each employee's report.</div>`;
-  const key = list.map(j => j.job + j.state).join();
-  if (key !== lastJobKey) { lastJobKey = key; renderTeam(); }
-}
-function fmt(s) { s = Math.round(s); return s < 60 ? `${s}s` : `${Math.floor(s / 60)}m ${s % 60}s`; }
-function elapsed(j) { return fmt(Date.now() / 1000 - j.t); }
-
-function handle(ev) {
-  switch (ev.type) {
-    case "you": addToChat(node("msg you", `<div class="bubble">${esc(ev.text)}</div>`)); $("chat").scrollTop = $("chat").scrollHeight; break;
-    case "manager": addToChat(node("msg manager", `<div class="who">Manager</div><div class="body">${md(ev.text)}</div>`)); break;
-    case "tool": { const [verb, ...rest] = ev.text.split(" "); addToChat(node("tool", `→ <b>${esc(verb)}</b> ${esc(rest.join(" "))}`)); break; }
-    case "notice": addToChat(node("notice", esc(ev.text))); break;
-    case "error": addToChat(node("error", esc(ev.text))); break;
-    case "turn_done": for (const j of jobs.values()) if (j.state === "running") j.state = "stopped"; renderJobs(); break;  // the team stops with the turn; a late report still updates it
-    case "new_chat": jobs.clear(); welcome(); renderJobs(); break;
-    case "job_start": jobs.set(ev.job, { ...ev, state: "running" }); renderJobs(); break;
-    case "job_done": { const j = jobs.get(ev.job) || { job: ev.job, agent: ev.agent, brief: "", t: ev.t };
-      Object.assign(j, { state: ev.ok ? "done" : "failed", report: ev.report, seconds: ev.seconds }); jobs.set(ev.job, j); renderJobs(); break; }
+function renderUpdate() {
+  const u = state.update || {}, b = $("updateBtn");
+  const updating = ["downloading", "installing"].includes(u.state);
+  b.style.display = u.available && !updating ? "inline-block" : "none";
+  b.textContent = `✨ Update to ${u.latest}`;
+  $("version").innerHTML = u.current ? `MixTeam ${esc(u.current)} · ${u.available ? `<b>${esc(u.latest)} is ready</b>` : "up to date"} · <a id="checkUpdates">Check for updates</a>` : "MixTeam (running from source)";
+  $("updating").classList.toggle("open", updating);
+  if (updating) {
+    $("updBar").style.width = (u.progress || 0) + "%";
+    $("updText").textContent = u.state === "downloading" ? `Downloading the new version… ${u.progress || 0}%` : "Installing. MixTeam will close and open again by itself in a few seconds.";
   }
+  if (u.state === "error" && u.error && renderUpdate.shown !== u.error) { renderUpdate.shown = u.error; toast(u.error); }
 }
+function renderAll() { renderHeader(); refreshPanels(); renderSetup(); renderUpdate(); }
 
-async function poll() {
-  try {
-    const r = await api(`/api/events?since=${since}`);
-    for (const ev of r.events) { since = ev.id + 1; handle(ev); }
-    if (r.busy !== busy) setBusy(r.busy);
-    if (JSON.stringify(r.update) !== JSON.stringify(state.update)) { state.update = r.update; renderUpdate(); }
-    const changed = JSON.stringify(r.installs) !== JSON.stringify(state.installs);
-    if (changed) {
-      const finished = Object.keys(r.installs).some(k => r.installs[k].state !== "running" && (state.installs[k] || {}).state === "running");
-      state.installs = r.installs; renderSetup();
-      if (finished) refreshApps();
-    }
-    if ([...jobs.values()].some(j => j.state === "running")) renderJobsTimes();
-  } catch (e) { /* the app may be restarting; try again */ }
-  setTimeout(poll, 800);
-}
-function renderJobsTimes() {
-  document.querySelectorAll(".job").forEach(el => {
-    const j = jobs.get(el.querySelector(".id").textContent);
-    if (j && j.state === "running") el.querySelector(".state").textContent = "working " + elapsed(j);
-  });
-}
-
-async function refreshApps() {
-  const r = await api("/api/apps/refresh", {}); state.apps = r.apps;
-  const s = await api("/api/state"); state = s; renderAll();
-}
-// After "Sign in", check every few seconds (for up to 5 minutes) until the app says it's signed in.
-async function watchSignIn() {
+async function refreshApps() { await api("/api/apps/refresh", {}); state = await api("/api/state"); renderAll(); }
+async function watchSignIn() {  // after "Sign in": re-check every few seconds until it's done
   if (watchSignIn.on) return; watchSignIn.on = true;
   try {
     while (Object.keys(signingIn).length) {
       await new Promise(r => setTimeout(r, 4000));
       try { await refreshApps(); } catch (e) { continue; }
       for (const [name, t] of Object.entries(signingIn)) {
-        if (appReady(state.apps[name])) { delete signingIn[name]; toast(`${state.apps[name].title} is signed in.`); }
+        if (appReady(state.apps[name])) { delete signingIn[name]; toast(`You're signed in to ${state.apps[name].title}.`); }
         else if (Date.now() - t > 300000) delete signingIn[name];
       }
       renderSetup();
     }
   } finally { watchSignIn.on = false; }
 }
-// Coming back to the window (e.g. from the browser after signing in) re-checks too.
 window.addEventListener("focus", () => { if (state && $("setup").classList.contains("open") && !watchSignIn.on) refreshApps().catch(() => {}); });
-function renderUpdate() {
-  const u = state.update || {}, b = $("updateBtn");
-  b.style.display = u.available && !["downloading", "installing"].includes(u.state) ? "inline-block" : "none";
-  b.textContent = `Update to ${u.latest}`;
-  $("version").innerHTML = u.current ? `MixTeam ${esc(u.current)} · ${u.available ? `<b>${esc(u.latest)} is available</b>` : "up to date"} · <a id="checkUpdates">Check for updates</a>`
-                                     : `MixTeam (running from source)`;
-  const busyUpdating = ["downloading", "installing"].includes(u.state);
-  $("updating").classList.toggle("open", busyUpdating);
-  if (busyUpdating) {
-    $("updBar").style.width = (u.progress || 0) + "%";
-    $("updText").textContent = u.state === "downloading" ? `Downloading the new version… ${u.progress || 0}%`
-      : "Installing. MixTeam will close and reopen by itself in a few seconds.";
-  }
-  if (u.state === "error" && u.error && renderUpdate.shown !== u.error) { renderUpdate.shown = u.error; toast(u.error); }
-}
-function renderAll() { renderHeader(); renderTeam(); renderSetup(); renderUpdate(); }
-function needsSetup() { return !appReady(state.apps.claude) || !state.settings.project; }
-function openSetup() { renderSetup(); $("setup").classList.add("open"); }
 
+// -- actions --------------------------------------------------------------------
 async function send() {
   if (busy) { await api("/api/stop", {}); return; }
   const text = $("input").value.trim(); if (!text) return;
-  if (needsSetup()) { openSetup(); toast(!state.settings.project ? "Choose a project folder first." : "Claude Code needs to be installed and signed in."); return; }
+  if (needsSetup()) { openSetup(); toast(!state.settings.project ? "First, pick a folder for the team to work in." : "Claude Code needs to be installed and signed in first."); return; }
   try { await api("/api/chat", { text }); $("input").value = ""; autosize(); setBusy(true); } catch (e) { toast(e.message); }
 }
 function autosize() { const t = $("input"); t.style.height = "auto"; t.style.height = Math.min(t.scrollHeight, 200) + "px"; }
-
 async function useProject(path) {
-  try { await api("/api/project", { path }); state = await api("/api/state"); $("projectInput").value = state.settings.project; renderAll(); toast("Project set: " + state.settings.project); }
+  try { await api("/api/project", { path }); state = await api("/api/state"); $("projectInput").value = state.settings.project; renderAll();
+        toast(`Your team is now working in ${state.settings.project.split(/[\\/]/).filter(Boolean).pop()}.`); }
   catch (e) { toast(e.message); }
 }
 
 document.addEventListener("click", async (e) => {
+  if (e.target.matches("[data-toggle]")) { const c = e.target.previousElementSibling; c.classList.toggle("open"); e.target.textContent = c.classList.contains("open") ? "Show less" : "Read all"; return; }
+  if (e.target.id === "checkUpdates") {
+    e.target.textContent = "Checking…";
+    try { const r = await api("/api/update/check", {}); state.update = r.update; renderUpdate();
+          toast(r.update.error || (r.update.available ? `MixTeam ${r.update.latest} is ready to install.` : "You have the newest MixTeam.")); }
+    catch (err) { toast(err.message); }
+    return;
+  }
+  const prof = e.target.closest("[data-profile]"); if (prof) return openProfile(prof.dataset.profile);
+  const go = e.target.closest("[data-goto]"); if (go) { const el = $("job-" + go.dataset.goto); if (el) el.scrollIntoView({ behavior: "smooth", block: "center" }); return; }
+  if (e.target.classList.contains("modal-bg")) { e.target.classList.remove("open"); return; }
   const b = e.target.closest("button"); if (!b) return;
   try {
     if (b.dataset.install) { await api("/api/apps/install", { app: b.dataset.install }); state.installs[b.dataset.install] = { state: "running", log: "" }; renderSetup(); }
@@ -456,19 +614,6 @@ document.addEventListener("click", async (e) => {
     else if (b.dataset.recent) useProject(b.dataset.recent);
     else if (b.dataset.example) { $("input").value = b.dataset.example; autosize(); $("input").focus(); }
   } catch (err) { toast(err.message); }
-});
-$("updateBtn").onclick = async () => {
-  const u = state.update;
-  const warn = busy ? "\n\nThe manager is still working: updating stops it." : "";
-  if (!confirm(`Update MixTeam from ${u.current} to ${u.latest}?\n\nMixTeam closes, installs the update and reopens. Your settings, team and project stay.${warn}`)) return;
-  try { const r = await api("/api/update/install", {}); state.update = r.update; renderUpdate(); } catch (e) { toast(e.message); }
-};
-document.addEventListener("click", async (e) => {
-  if (e.target.id !== "checkUpdates") return;
-  e.target.textContent = "Checking…";
-  try { const r = await api("/api/update/check", {}); state.update = r.update; renderUpdate();
-        toast(r.update.error || (r.update.available ? `MixTeam ${r.update.latest} is available.` : "You have the newest MixTeam.")); }
-  catch (err) { toast(err.message); }
 });
 $("send").onclick = send;
 $("input").addEventListener("keydown", e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(); } });
@@ -480,17 +625,39 @@ $("recheck").onclick = async () => { $("recheck").disabled = true; try { await r
 $("useProject").onclick = () => useProject($("projectInput").value);
 $("projectInput").addEventListener("keydown", e => { if (e.key === "Enter") useProject($("projectInput").value); });
 $("browse").onclick = async () => { const r = await api("/api/browse", {}); if (r.path) { $("projectInput").value = r.path; useProject(r.path); } };
-$("newChat").onclick = async () => { if (busy && !confirm("The manager is still working. Stop it and start a new chat?")) return; await api("/api/new", {}); };
-$("effort").onchange = async () => { const r = await api("/api/settings", { effort: $("effort").value }); state.settings = r.settings; toast(`Manager thinking set to ${r.settings.effort}.`); };
-$("editTeam").onclick = async () => { const r = await api("/api/open", { what: "team" }); if (!r.opened) toast("Team file: " + r.path); else toast("After saving team.toml, press Check again in Setup to reload the team."); };
-$("openLogs").onclick = async () => { const r = await api("/api/open", { what: "logs" }); if (!r.opened) toast("Logs: " + r.path); };
-document.addEventListener("toggle", e => { const d = e.target; if (d.dataset && d.dataset.job && jobs.get(d.dataset.job)) jobs.get(d.dataset.job).open = d.open; }, true);
+$("newChat").onclick = async () => { if (busy && !confirm("The team is still working. Stop them and start a new chat?")) return; await api("/api/new", {}); };
+$("effort").onchange = async () => { const r = await api("/api/settings", { effort: $("effort").value }); state.settings = r.settings;
+  toast(`${boss.nickname}'s focus: ${FOCUS[r.settings.effort]}.${["xhigh", "max"].includes(r.settings.effort) ? " Deeper thinking uses more of your Claude plan." : ""}`); };
+$("editTeam").onclick = async () => { const r = await api("/api/open", { what: "team" }); toast(r.opened ? "After saving the team file, press Check again." : "Team file: " + r.path); };
+$("openLogs").onclick = async () => { const r = await api("/api/open", { what: "logs" }); if (!r.opened) toast("Past conversations: " + r.path); };
+$("updateBtn").onclick = async () => {
+  const u = state.update;
+  const warn = busy ? "\n\nThe team is still working: updating stops them." : "";
+  if (!confirm(`Update MixTeam to ${u.latest}?\n\nMixTeam closes, installs the update and opens again. Your settings, team and project stay.${warn}`)) return;
+  try { const r = await api("/api/update/install", {}); state.update = r.update; renderUpdate(); } catch (e) { toast(e.message); }
+};
+document.addEventListener("keydown", e => { if (e.key === "Escape") document.querySelectorAll(".modal-bg.open").forEach(m => m.classList.remove("open")); });
+
+async function poll() {
+  try {
+    const r = await api(`/api/events?since=${since}`);
+    for (const ev of r.events) { since = ev.id + 1; handle(ev); }
+    if (r.busy !== busy) setBusy(r.busy);
+    if (JSON.stringify(r.update) !== JSON.stringify(state.update)) { state.update = r.update; renderUpdate(); }
+    if (JSON.stringify(r.installs) !== JSON.stringify(state.installs)) {
+      const finished = Object.keys(r.installs).some(k => r.installs[k].state !== "running" && (state.installs[k] || {}).state === "running");
+      state.installs = r.installs; renderSetup();
+      if (finished) refreshApps();
+    }
+  } catch (e) { /* MixTeam may be restarting; try again */ }
+  setTimeout(poll, 700);
+}
 setInterval(() => api("/api/ping", {}).catch(() => {}), 20000);
 
 (async () => {
-  welcome();
-  try { state = await api("/api/state"); } catch (e) { $("chat").innerHTML = `<div class="error">Couldn't reach MixTeam: ${esc(e.message)}. Close this window and start MixTeam again.</div>`; return; }
-  renderAll(); setBusy(state.busy);
+  try { state = await api("/api/state"); }
+  catch (e) { $("chat").innerHTML = `<div class="oops"><div class="bubble">MixTeam couldn't start properly (${esc(e.message)}). Close this window and open MixTeam again.</div></div>`; return; }
+  renderAll(); welcome(); setBusy(state.busy);
   if (needsSetup()) openSetup();
   poll();
 })();
