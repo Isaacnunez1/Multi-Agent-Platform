@@ -107,7 +107,10 @@ class Meetings:
             except (OSError, ValueError):
                 continue
             if m.get("project") == project:
-                out.append({k: m.get(k) for k in ("id", "topic", "status", "created", "t", "resolution", "people")})
+                row = {k: m.get(k) for k in ("id", "topic", "goal", "status", "created", "t", "resolution", "people")}
+                spoke = [e.get("agent") for e in m.get("messages") or [] if e.get("type") == "job_done" and e.get("agent")]
+                row["attendees"] = list(dict.fromkeys((m.get("people") or []) + spoke))
+                out.append(row)
         return sorted(out, key=lambda m: -(m.get("t") or 0))
 
     # -- a meeting's life ---------------------------------------------------------------
@@ -170,6 +173,32 @@ class Meetings:
                     m["resolution"], m["status"] = res, "concluded"
             self.save(m)
 
+    def report(self, mid: str, names: dict) -> tuple[str, str]:
+        """The meeting as a readable document: (title, markdown)."""
+        m = self.get(mid)
+        if not m:
+            raise ValueError("Unknown meeting.")
+        who = lambda n: names.get(n, n or "A teammate")
+        out = [f"# Meeting report: {m.get('topic', '')}", ""]
+        out += [f"{time.strftime('%d %B %Y, %H:%M', time.localtime(m.get('created') or m.get('t') or time.time()))}"
+                f" · {'Concluded' if m.get('status') == 'concluded' else 'Still open'}", ""]
+        if m.get("goal"):
+            out += [f"**Goal:** {m['goal']}", ""]
+        final = next((e.get("text", "") for e in reversed(m.get("messages") or [])
+                      if e.get("type") == "manager" and resolution_of(e.get("text", ""))), "")
+        if final:
+            out += ["## Outcome", "", final.strip(), ""]
+        out += ["## The discussion", ""]
+        for e in m.get("messages") or []:
+            t = e.get("type")
+            if t == "you":
+                out += [f"**You:** {str(e.get('text', '')).strip()}", ""]
+            elif t == "manager":
+                out += [f"**{who('manager')}:** {str(e.get('text', '')).strip()}", ""]
+            elif t == "job_done" and e.get("ok"):
+                out += [f"**{who(e.get('agent'))}:** {str(e.get('report', '')).strip()}", ""]
+        return m.get("topic") or "Meeting", "\n".join(out)
+
     def turn_over(self, mid: str, session_id: str | None, log_dir: str | None) -> None:
         with self.lock:
             m = self.get(mid)
@@ -179,6 +208,8 @@ class Meetings:
             if m.get("status") == "concluding":     # concluded without a clear resolution: still concluded
                 m["status"] = "concluded"
             self.save(m)
+            if m.get("status") == "concluded" and self.current_id == mid:
+                self.set_current(None)     # the room empties; the meeting lives on as a report
 
     def set_status(self, mid: str, status: str) -> dict:
         with self.lock:

@@ -643,6 +643,17 @@ def test_meetings_are_rooms_of_their_own(tmp_path):
     # teammates in the meeting are handed the memory, outside it they aren't
     assert "Pip's view number" in with_memory(notes, "Haiku Scout", "Your view?") and with_memory(None, "x", "hi") == "hi"
     assert app.post("/api/meetings", {})["meetings"][0]["resolution"] == "Ship it."
+    # once concluded the room empties (back to the lobby) and the meeting lives on as a report
+    state = app.post("/api/meetings", {})
+    assert state["meeting"] is None and state["meetings"][0]["status"] == "concluded"
+    assert "Haiku Scout" in state["meetings"][0]["attendees"]
+    opened = app.post("/api/meeting/open", {"id": mid})["meeting"]
+    assert opened["id"] == mid and opened["status"] == "concluded"            # reading the report
+    title, text = app.meetings.report(mid, app.team_names())
+    assert text.startswith("# Meeting report:") and "Resolution: Ship it." in text and "**You:** build the footer" not in text
+    assert "## The discussion" in text and "Pip's view number" in text
+    ui = (Path(__file__).parent.parent / "desktop" / "ui" / "index.html").read_text(encoding="utf-8")
+    assert "function emptyRoom" in ui and "function renderReport" in ui and "concludeWalkOut" in ui and "Meeting reports" in ui
 
 
 def test_pinned_chats_and_folders(tmp_path):
@@ -746,7 +757,7 @@ def test_chat_export_writes_a_readable_file(tmp_path, monkeypatch):
     app.chats.chats["c1"] = {"id": "c1", "project": str(tmp_path), "title": "Fix: the footer?", "t": 1, "messages": [
         {"type": "you", "text": "fix the footer"}, {"type": "manager", "text": "Done, it's fixed."}]}
     app.post("/api/chat/export", {"id": "c1"})
-    out = (tmp_path / "Downloads" / "Fix  the footer - QoreBit chat.md").read_text(encoding="utf-8")
+    out = (tmp_path / "Downloads" / "Fix the footer - QoreBit chat.md").read_text(encoding="utf-8")
     assert out.startswith("# Fix: the footer?") and "**You:**" in out and "Done, it's fixed." in out
     ui = (Path(__file__).parent.parent / "desktop" / "ui" / "index.html").read_text(encoding="utf-8")
     assert "function chatMenu" in ui and "contextmenu" in ui

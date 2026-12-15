@@ -493,6 +493,17 @@ class App:
         self.save()
         return {"project": str(folder), "projects": self.projects()}
 
+    def _save_download(self, title: str, text: str, suffix: str = "") -> Path:
+        """Writes a .md file to Downloads (shown in Explorer on Windows)."""
+        name = re.sub(r'[<>:"/\\|?*\x00-\x1f]+', " ", title)
+        name = (" ".join(name.split())[:70].rstrip(" .") or "QoreBit") + suffix
+        downloads = Path.home() / "Downloads"
+        target = (downloads if downloads.is_dir() else self.home) / f"{name}.md"
+        target.write_text(text, encoding="utf-8")
+        if WINDOWS:
+            subprocess.Popen(["explorer", "/select,", str(target)])
+        return target
+
     # -- the handbook ------------------------------------------------------------------------
     def handbook_state(self) -> dict:
         project = self.settings.get("project", "")
@@ -788,12 +799,7 @@ class App:
                      f"Project: {Path(chat['project']).name} · {time.strftime('%d %B %Y, %H:%M', time.localtime(chat.get('t', time.time())))}", ""]
             for m in chat.get("messages", []):
                 lines += [f"**{'You' if m.get('type') == 'you' else boss}:**", "", str(m.get("text", "")).strip(), ""]
-            name = re.sub(r'[<>:"/\\|?*\x00-\x1f]+', " ", chat.get("title") or "Chat").strip()[:60] or "Chat"
-            downloads = Path.home() / "Downloads"
-            target = (downloads if downloads.is_dir() else self.home) / f"{name} - QoreBit chat.md"
-            target.write_text("\n".join(lines), encoding="utf-8")
-            if WINDOWS:
-                subprocess.Popen(["explorer", "/select,", str(target)])
+            target = self._save_download(chat.get("title") or "Chat", "\n".join(lines), " - QoreBit chat")
             return {"saved": str(target)}
         if path == "/api/chat/folder":    # the project folder a chat belongs to
             chat = self.chats.chats.get(str(body.get("id", "")))
@@ -835,6 +841,9 @@ class App:
                 raise ValueError("Unknown meeting.")
             self.meetings.set_current(mid)
             return self.meeting_state()
+        if path == "/api/meeting/export":   # the meeting report as a readable file in Downloads
+            title, text = self.meetings.report(str(body.get("id", "")), self.team_names())
+            return {"path": str(self._save_download(title, text, " - QoreBit meeting report"))}
         if path == "/api/meeting/reopen":
             m = self._open_meeting(str(body.get("id", "")))
             self.meetings.set_status(m["id"], "open")
