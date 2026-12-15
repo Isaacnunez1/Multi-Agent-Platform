@@ -134,6 +134,59 @@ def test_chat_adapter_tool_round_trip(monkeypatch):
 
 
 # ------------------------------------------------------------------ whole team
+API_TEAM = """
+[run]
+commands = "auto"
+[providers.claude]
+kind = "anthropic"
+key_env = "ANTHROPIC_API_KEY"
+[providers.openai]
+kind = "responses"
+base_url = "https://api.openai.com/v1"
+key_env = "OPENAI_API_KEY"
+[providers.gemini]
+kind = "chat"
+base_url = "https://generativelanguage.googleapis.com/v1beta/openai/"
+key_env = "GEMINI_API_KEY"
+[providers.grok]
+kind = "responses"
+base_url = "https://api.x.ai/v1"
+key_env = "XAI_API_KEY"
+[providers.meta]
+kind = "responses"
+base_url = "https://api.meta.ai/v1"
+key_env = "META_API_KEY"
+[[agents]]
+name = "Lead"
+role = "lead"
+provider = "claude"
+model = "claude-opus-5-5"
+[[agents]]
+name = "Coder"
+provider = "openai"
+model = "gpt-5.5"
+[[agents]]
+name = "Reviewer"
+provider = "gemini"
+model = "gemini-x"
+tools = ["list_files", "read_file", "search"]
+[[agents]]
+name = "Tester"
+provider = "grok"
+model = "grok-4.7"
+[[agents]]
+name = "Muse"
+provider = "meta"
+model = "muse-spark-1.1"
+tools = ["list_files", "read_file", "search"]
+"""
+
+
+def write_api_team(path: Path) -> Path:
+    path.write_text(API_TEAM)
+    return path
+
+
 class Scripted:
     """A fake model that plays back a list of turns."""
     scripts: dict[str, list] = {}
@@ -180,7 +233,7 @@ def test_team_run(monkeypatch):
                         lambda provider, model, system, tools, effort: Scripted(model, bool(tools)))
     for key in ("ANTHROPIC_API_KEY", "OPENAI_API_KEY", "GEMINI_API_KEY", "XAI_API_KEY", "META_API_KEY"):
         monkeypatch.setenv(key, "fake")
-    conf = cfg.load(Path(__file__).parent.parent / "team.toml")
+    conf = cfg.load(write_api_team(ws.parent / f"{ws.name}-team.toml"))
     conf.commands = "auto"
     team = team_mod.Team(conf, ws, ws / ".team" / "log")
 

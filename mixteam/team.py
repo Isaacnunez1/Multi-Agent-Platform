@@ -6,11 +6,13 @@ Every agent works in the same folder with the same tools. The lead hands out wor
 """
 
 import json
+import sys
 import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
+from .cli import CliAgent
 from .config import Seat, TeamConfig
 from .models import Call, ToolSpec, make_model
 from .tools import WORKSPACE_TOOLS, Workspace, clip, validate
@@ -45,7 +47,8 @@ How you work:
 class Console:
     """Colored, thread-safe output plus a JSONL log of everything said and done."""
 
-    def __init__(self, log_dir: Path):
+    def __init__(self, log_dir: Path, stream=None):
+        self.stream = stream or sys.stdout  # the MCP server prints to stderr: stdout is its protocol
         self.lock = threading.Lock()
         self.ask_lock = threading.Lock()
         self.colors: dict[str, str] = {}
@@ -61,7 +64,7 @@ class Console:
     def say(self, who: str, text: str, kind: str = "message", color: str | None = None) -> None:
         with self.lock:
             c = color or self.color(who.split(" #")[0])
-            print(f"{c}[{who}]{RESET} {text}", flush=True)
+            print(f"{c}[{who}]{RESET} {text}", flush=True, file=self.stream)
             self.log_file.write(json.dumps({"t": time.time(), "who": who, "kind": kind, "text": text}) + "\n")
             self.log_file.flush()
 
@@ -137,18 +140,33 @@ class Agent:
             return f"{name} could not finish because its AI returned an error: {type(e).__name__}: {short(e, 400)}"
 
 
+def roster_lines(seats: list[Seat]) -> list[str]:
+    lines = []
+    for s in seats:
+        if s.cli:
+            access = "read-only" if s.read_only else "can edit files and run commands"
+            lines.append(f"{s.name} (runs on the {s.cli[0]} app; {access}): {s.about}")
+        else:
+            lines.append(f"{s.name} ({s.engine}; tools: {', '.join(s.tools)}): {s.about}")
+    return lines
+
+
 class Team:
-    def __init__(self, config: TeamConfig, workspace: Path, log_dir: Path):
+    def __init__(self, config: TeamConfig, workspace: Path, log_dir: Path, stream=None):
         self.config = config
-        self.console = Console(log_dir)
+        self.console = Console(log_dir, stream)
         self.workspace = Workspace(workspace, config.commands, self.console.approve)
         self.copy_lock = threading.Lock()
 
-        self.workers = {s.name: Agent(self, s, SHARED_RULES.format(name=s.name, about=s.about))
+        self.workers = {s.name: CliAgent(s, self.workspace.root, self.console.say) if s.cli
+                        else Agent(self, s, SHARED_RULES.format(name=s.name, about=s.about))
                         for s in config.workers}
         names = list(self.workers)
-        roster = "\n".join(f"- {s.name} ({s.provider.name} {s.model}; tools: {', '.join(s.tools)}): {s.about}"
-                           for s in config.workers) or "- (no teammates available: do the work yourself)"
+        self.roster = roster = "\n".join(f"- {line}" for line in roster_lines(config.workers)) \
+            or "- (no teammates available: do the work yourself)"
+        self.lead = None
+        if config.lead is None:  # subscription mode: the app you chat with is the lead
+            return
         lead_tools = []
         if names:
             lead_tools = [
@@ -210,6 +228,9 @@ class Team:
         return self.workspace.call(name, agent.seat.tools, call.name, call.args)
 
     def ask(self, task: str) -> str:
+        if self.lead is None:
+            raise RuntimeError('team.toml has no API lead (role = "lead"); in subscription mode, '
+                               "chat with the team through your AI app instead (see README)")
         answer = self.lead.run(task)
         self.console.say(self.lead.seat.name, answer, "final")
         (self.console.log_dir / "summary.md").write_text(answer + "\n")

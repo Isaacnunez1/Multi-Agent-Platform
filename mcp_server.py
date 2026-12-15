@@ -1,0 +1,150 @@
+"""Lets the AI app you chat with lead the team, on your subscriptions.
+
+The app you chat with (Claude Code, Codex, or any app that supports MCP servers) becomes
+the lead. This server gives it tools to hand work to the other AIs, which run as their
+own command-line apps in the same project folder:
+
+    team_members()                  who is on the team
+    delegate(agent, task)           start an assignment; returns a job id at once
+    consult(agents, question)       ask several teammates the same question; returns job ids
+    results(job_ids, wait_seconds)  wait for jobs and collect their reports
+
+Jobs run in the background, so the lead can start several in parallel and long
+assignments never hit a tool-call time limit. `python run.py link <folder>` sets it up.
+"""
+
+import argparse
+import asyncio
+import itertools
+import sys
+import threading
+import time
+from concurrent.futures import Future, ThreadPoolExecutor
+from pathlib import Path
+
+from mcp.server.mcpserver import MCPServer
+
+from mixteam import config as cfg
+from mixteam.team import Team
+
+HERE = Path(__file__).parent
+
+GUIDE = """You lead a team of other AIs that work in this same project folder.
+Use team_members to see who is available and what each is good at.
+- delegate gives one teammate a self-contained assignment and returns a job id at once. Start several in one turn for independent pieces (never two that edit the same file).
+- consult asks several teammates the same question (options, a second opinion, a challenge to your plan).
+- results waits for jobs and returns their reports. Call it again for jobs still running.
+Teammates see nothing of this conversation: every brief must carry file paths, constraints, how to build/test, and the report you want back.
+Check each report against the code before relying on it. Do small fixes yourself."""
+
+
+class JobBoard:
+    def __init__(self, team: Team):
+        self.team = team
+        self.pool = ThreadPoolExecutor(max_workers=16)
+        self.jobs: dict[str, dict] = {}
+        self.ids = itertools.count(1)
+        self.lock = threading.Lock()
+
+    def start(self, agent: str, kind: str, text: str) -> str:
+        worker = self.team.workers[agent]
+        with self.lock:
+            job_id = f"job-{next(self.ids)}"
+        fn = worker.run if kind == "delegate" else worker.answer
+        say = self.team.console.say
+        say("Lead", f"-> {worker.label} [{job_id}]: {' '.join(text.split())[:300]}", kind)
+
+        def work() -> str:
+            report = fn(text)
+            say(agent, f"[{job_id}] done: {' '.join(report.split())[:500]}", "report")
+            return report
+
+        self.jobs[job_id] = {"agent": agent, "kind": kind, "started": time.time(),
+                             "future": self.pool.submit(work)}
+        return job_id
+
+    def report(self, job_id: str) -> str:
+        job = self.jobs.get(job_id)
+        if not job:
+            return f"## {job_id}\nUnknown job id."
+        future: Future = job["future"]
+        head = f"## {job_id} ({job['agent']}, {job['kind']})"
+        if not future.done():
+            return f"{head}\nStill running ({int(time.time() - job['started'])}s so far). Call results again later."
+        try:
+            return f"{head}\n{future.result()}"
+        except Exception as e:
+            return f"{head}\nFailed: {type(e).__name__}: {e}"
+
+
+def build(workspace: Path, team_file: Path) -> tuple[MCPServer, JobBoard]:
+    conf = cfg.load(team_file)
+    log_dir = HERE / "runs" / time.strftime("%Y%m%d-%H%M%S")
+    team = Team(conf, workspace, log_dir, stream=sys.stderr)
+    # API teammates' commands can't ask you here (stdout/stdin belong to the protocol).
+    if conf.commands == "ask":
+        team.workspace.approve = lambda who, command: False
+    board = JobBoard(team)
+    server = MCPServer(name="team", instructions=GUIDE)
+    names = list(team.workers)
+
+    def check(agents: list[str]) -> str | None:
+        unknown = [a for a in agents if a not in team.workers]
+        if unknown:
+            return f"Unknown teammate(s) {unknown}. Available: {', '.join(names) or 'none'}."
+        return None
+
+    @server.tool()
+    def team_members() -> str:
+        """List the teammates you can delegate to, what each is good at, and who is unavailable."""
+        lines = [team.roster]
+        if conf.skipped:
+            lines.append("Unavailable: " + "; ".join(conf.skipped))
+        return "\n".join(lines)
+
+    @server.tool()
+    def delegate(agent: str, task: str) -> str:
+        """Give one teammate a complete, self-contained assignment. Returns a job id immediately;
+        collect the report with results. Start several for independent pieces of work."""
+        problem = check([agent])
+        if problem:
+            return problem
+        job_id = board.start(agent, "delegate", task)
+        return f"Started {job_id} for {agent}. Collect it with results([\"{job_id}\"])."
+
+    @server.tool()
+    def consult(agents: list[str], question: str) -> str:
+        """Ask several teammates the same question at once (they read but change nothing).
+        Include the code or context they need. Returns job ids; collect answers with results."""
+        problem = check(agents)
+        if problem:
+            return problem
+        ids = [board.start(a, "consult", question) for a in dict.fromkeys(agents)]
+        return f"Asked {', '.join(agents)}: jobs {ids}. Collect the answers with results({ids})."
+
+    @server.tool()
+    async def results(job_ids: list[str], wait_seconds: int = 240) -> str:
+        """Wait up to wait_seconds (max 600) for the given jobs, then return each finished report
+        and the status of any still running."""
+        deadline = time.monotonic() + max(0, min(wait_seconds, 600))
+        while time.monotonic() < deadline:
+            jobs = [board.jobs.get(j) for j in job_ids]
+            if all(j is None or j["future"].done() for j in jobs):
+                break
+            await asyncio.sleep(1)
+        return "\n\n".join(board.report(j) for j in job_ids)
+
+    return server, board
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("--workspace", default=".", help="Project folder (default: current folder)")
+    parser.add_argument("--team", default=str(HERE / "team.toml"))
+    args = parser.parse_args()
+    server, _ = build(Path(args.workspace).resolve(), Path(args.team))
+    server.run("stdio")
+
+
+if __name__ == "__main__":
+    main()

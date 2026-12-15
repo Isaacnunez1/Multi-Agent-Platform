@@ -1,3 +1,4 @@
-anthropic>=2.21.0
-openai>=3.69.1
-pytest>=8  # only for the offline tests
+mcp>=2.3.0
+anthropic>=2.21.0   # API mode only
+openai>=3.69.1      # API mode only
+pytest>=8           # tests only

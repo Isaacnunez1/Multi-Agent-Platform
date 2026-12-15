@@ -1,104 +1,111 @@
 # Multi-Agent Platform
 
-A software team made of different AIs: **Claude, ChatGPT, Gemini, Grok and Meta's Muse**.
-They work together on one project folder on your PC, using the same tools.
+A software team made of different AIs: **Claude, ChatGPT (Codex), Gemini, Grok and Meta's Muse**.
+They work together on one project folder on your PC.
 
-| Seat | Default AI | Does | Tools |
-|---|---|---|---|
-| **Lead** | Claude Opus 5.5 | Talks to you, plans, delegates, checks every report against the code, delivers | all |
-| **Coder** | ChatGPT (GPT-5.5) | Makes one well-scoped change | all |
-| **Reviewer** | Gemini | Reviews code; read-only | list, read, search |
-| **Tester** | Grok | Writes and runs tests | all |
-| **Muse** | Meta Muse Spark | Second opinion on design and edge cases; read-only | list, read, search |
+**It runs on the subscriptions you already have, with no API credits.** Each AI joins through
+its own official command-line app, signed in with your normal account. Usage counts against
+each plan's limits.
 
-Any seat can run on any provider: change `provider` and `model` in `team.toml`. Add seats
-by copying an `[[agents]]` block.
-
-## How they collaborate
-
-- **delegate**: the Lead hands a teammate a self-contained assignment and gets its report
-  back. Several assignments in one turn run **in parallel**. If one agent gets two at once,
-  a fresh copy of it takes the second.
-- **consult**: the Lead asks several teammates the same question at once (a roundtable),
-  e.g. "Muse and Reviewer: what could go wrong with this plan?", and weighs the answers.
-- Everyone shares the folder, not each other's conversation, so briefs and reports carry the
-  file paths and context. Each agent remembers its own earlier assignments.
-- If one AI is down, or its key is wrong, that agent reports the error and the Lead gives
-  the work to someone else.
-
-## Tools (the same for every AI)
-
-`list_files`, `read_file`, `write_file`, `edit_file`, `search`, `run_command`. Paths can't leave
-the project folder. **Every command needs your OK** (`Allow? [y/N]`) unless you set
-`commands = "auto"` in `team.toml`. If the folder is a git repo, the Lead works on a
-`team/<topic>` branch and commits, and doesn't push unless you ask.
-
-## Setup
-
-You need Python 3.11 or newer.
-
-```bash
-pip install -r requirements.txt
-```
-
-Set a key for each AI you want on the team. Seats without a key are left out, so you can start
-with Claude alone and add the others later.
-
-| AI | Environment variable | Get a key at |
+| Teammate | App | Sign in with |
 |---|---|---|
-| Claude | `ANTHROPIC_API_KEY` (or run `ant auth login`) | platform.claude.com |
-| ChatGPT | `OPENAI_API_KEY` | platform.openai.com |
-| Gemini | `GEMINI_API_KEY` | aistudio.google.com |
-| Grok | `XAI_API_KEY` | console.x.ai |
-| Muse | `META_API_KEY` | dev.meta.ai (public preview, US) |
+| **Coder** | Codex CLI (`codex`) | your ChatGPT plan |
+| **Reviewer** | Antigravity CLI (`agy`) | your Google account (Gemini) |
+| **Tester** | Grok Build (`grok`) | SuperGrok or X Premium+ |
+| **Muse** | Muse Code (`muse`) | your Meta Model API account + a Muse Code plan |
+| **Claude** | Claude Code (`claude`) | your Claude Pro/Max plan |
 
-On Windows (PowerShell), set a key like this, then open a new terminal:
+**The lead is the app you chat with:** Claude Code (or Codex). It gets four extra tools:
 
-```bash
-setx OPENAI_API_KEY "sk-..."
-```
+- `team_members`: who's available and what each is good at.
+- `delegate(agent, task)`: hand a teammate an assignment. It runs in the background, and
+  several can run in parallel.
+- `consult(agents, question)`: ask several teammates the same question, for options, a
+  second opinion or a challenge to a plan.
+- `results(job_ids)`: collect their reports.
 
-Each AI bills to its own account. Each provider only ever gets its own key.
+You talk to one AI; it runs the team.
 
-Then check that the keys work and the model names exist:
+## Setup (once)
 
-```bash
-python run.py check
-```
-
-Model names change often. If one shows NOT FOUND, list the ones your key can use and put the
-right one in `team.toml`:
-
-```bash
-python run.py models gemini
-```
+1. **Install Python 3.11 or newer**, then the requirements from this folder:
+   ```bash
+   pip install -r requirements.txt
+   ```
+2. **Install the apps you want and sign in to each once.** Open each one in a terminal and
+   follow its sign-in. Teammates whose app isn't installed are simply left out.
+   - Claude Code: `claude` (sign in with your Claude account)
+   - Codex: `codex` → "Sign in with ChatGPT"
+   - Antigravity: `agy` (sign in with Google)
+   - Grok Build: `grok login`
+   - Muse Code: `muse` → browser sign-in
+3. **Check** which apps are found:
+   ```bash
+   python run.py check
+   ```
+4. **Connect a project:**
+   ```bash
+   python run.py link C:/code/my-app
+   ```
+   This adds the team to `C:/code/my-app/.mcp.json`, so Claude Code opened there can use it.
+   It also prints a one-line command if you'd rather lead with Codex.
 
 ## Use it
 
-```bash
-python run.py task C:/code/my-app "Add a --dry-run flag to the CLI, with tests"
+Open Claude Code in your project folder (approve the `team` server the first time) and ask,
+for example:
+
+> Use the team. Have Coder add a --dry-run flag to the CLI, have Tester cover it with tests,
+> then ask Reviewer and Muse to review the change. Fix what they find.
+
+The lead briefs each teammate, runs pieces in parallel, checks their reports against the
+code, and tells you the outcome. Everything is logged in `runs/<time>/log.jsonl` in this folder.
+
+## Tuning a teammate
+
+Each teammate is a block in `team.toml`:
+
+```toml
+[[agents]]
+name = "Tester"
+about = "Writes and runs tests..."      # the lead reads this to decide whom to use
+cli = ["grok", "-p", "{prompt}"]        # how to run the app once, without a chat window
+read_only = false                        # true = told to change nothing
 ```
 
-You watch every hand-off live, color-coded per agent, approve commands, and after the Lead's
-answer you can keep talking to it. Leave out the task to start by chatting. Transcripts go to
-`runs/<time>/` (`log.jsonl` with everything, `summary.md` with the final answer).
+- Swap AIs between roles, rename seats, or add more by copying a block.
+- The apps change their flags often. If a teammate fails, run `<app> --help` and adjust its
+  `cli` line. Some flags are marked *check* in `team.toml`: the flag that lets an app edit
+  files without asking in headless mode differs per app.
+- On Windows, apps installed with npm are `.cmd` scripts. For those, use `stdin = true` and
+  leave `{prompt}` out of `cli` (the program refuses otherwise, for safety).
+
+## Fair use
+
+Use your own accounts, for your own work, through each company's official app; that's what
+these apps are for. Don't share your logins with other people. If you later sell this as a
+product, each customer signs in with their own accounts or uses their own API keys.
+
+## API mode (optional)
+
+If you ever buy API credits, seats can call each AI's API directly, and `python run.py task`
+runs a lead on the API with its own shared tools. See the bottom of `team.toml`. That mode uses
+`mixteam/models.py` (adapters for Anthropic, OpenAI Responses and Chat Completions) and
+`mixteam/tools.py` (shared tools confined to the project folder).
 
 ## Tests
 
-These run offline, with no keys, network or cost. Fake versions of each provider's API test
-the adapters, and a scripted team run tests delegation, the roundtable, file edits, commands
-and the folder boundary.
+Offline, no accounts needed: fake versions of each API, a fake AI app standing in for the real
+apps, and a full run of the team server through a real MCP client.
 
 ```bash
 python -m pytest tests -q
 ```
 
-## How it's built
+## Files
 
-- `team.toml`: seats, providers and settings.
-- `mixteam/models.py`: one adapter per API style. These are Anthropic Messages (Claude),
-  OpenAI Responses (ChatGPT, Grok, Muse), and OpenAI Chat Completions (Gemini's
-  OpenAI-compatible endpoint). Each keeps its conversation in its provider's own format.
-- `mixteam/tools.py`: the shared tools and the folder boundary.
-- `mixteam/team.py`: the Lead, delegation, the roundtable, parallel work, approvals and logs.
-- `run.py`: the command line.
+- `team.toml`: the teammates.
+- `mcp_server.py`: the team tools the lead app uses.
+- `mixteam/cli.py`: runs a teammate's app.
+- `mixteam/team.py`, `mixteam/models.py`, `mixteam/tools.py`: team logic and API mode.
+- `run.py`: `check`, `link`, and the API-mode commands.

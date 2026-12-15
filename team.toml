@@ -1,20 +1,77 @@
-# Who is on the team, and which AI sits in each seat.
+# Who is on the team.
 #
-# Any seat can use any provider below: swap `provider` and `model` freely.
-# A seat whose provider has no API key set is left out of the team (with a warning),
-# so you can start with one or two providers and add the rest later.
-# Run `python run.py check` to confirm each key works and each model name exists.
+# SUBSCRIPTION MODE (no API credits): each teammate is an AI's own command-line app,
+# signed in once with your normal account (ChatGPT, Gemini, SuperGrok, Muse Code, Claude).
+# The AI app you chat with (Claude Code or Codex) is the lead: `python run.py link <folder>`
+# connects it to this team.
+#
+#   cli      : the command that runs the app once, without a chat window ("headless").
+#              {prompt} is replaced by the assignment; {output_file} by a temp file the app
+#              writes its final answer to. Or set stdin = true to send the assignment on input.
+#   read_only: the teammate is told to change nothing (also set the app's own read-only flag).
+#
+# Flags marked "check" come from each app's docs, which change often. `python run.py check`
+# confirms each app is installed; run `<app> --help` to confirm its flags.
+# A seat whose app isn't installed is left out, so add apps whenever you like.
 
 [run]
-# Commands the agents run on your PC: "ask" (you approve each one) or "auto".
+# For API teammates only: "ask" (approve each command; refused in subscription mode) or "auto".
 commands = "ask"
-# Most tool-call rounds one agent may take on one assignment before it must report back.
 max_steps = 60
 
-# ---------------------------------------------------------------- providers
-# kind = "anthropic"  : Claude, via the Anthropic SDK. With no key set it also uses `ant auth login`.
-# kind = "responses"  : OpenAI-style Responses API (OpenAI, xAI Grok, Meta Muse).
-# kind = "chat"       : OpenAI-style Chat Completions (Gemini's OpenAI-compatible endpoint).
+[[agents]]
+name = "Coder"
+about = "Implements one well-scoped code change, builds or runs it, and reports the diff. Give it the files to change, the behavior wanted and constraints."
+# Codex, signed in with your ChatGPT plan (`codex`, then "Sign in with ChatGPT").
+# workspace-write: may edit files in the project folder; commands run in Codex's sandbox.
+cli = ["codex", "exec", "--sandbox", "workspace-write", "--skip-git-repo-check", "-o", "{output_file}", "-"]
+stdin = true
+
+[[agents]]
+name = "Reviewer"
+about = "Code reviewer. Give it changed file paths and the intent; it reports bugs and risky edge cases with file:line evidence."
+# Gemini, through Google's Antigravity CLI signed in with your Google account. (check)
+cli = ["agy", "-p", "{prompt}"]
+read_only = true
+
+[[agents]]
+name = "Tester"
+about = "Writes and runs tests. Give it the behavior to pin down and the test command if known."
+# Grok Build, signed in with SuperGrok or X Premium+ (`grok login`). (check: the flag that
+# lets it edit files and run tests without asking in headless mode)
+cli = ["grok", "-p", "{prompt}"]
+
+[[agents]]
+name = "Muse"
+about = "Second opinion on design, approach and edge cases. Good for brainstorming options before building, or challenging a plan."
+# Meta's Muse Code CLI, signed in with your Meta Model API account and a Muse Code plan. (check)
+cli = ["muse", "-p", "{prompt}"]
+read_only = true
+
+[[agents]]
+name = "Claude"
+about = "Strong all-round coder and reviewer. Useful when the lead is Codex, or for a second pair of hands in parallel."
+# Claude Code, signed in with your Claude Pro/Max plan. acceptEdits: may edit files;
+# commands it wants to run are refused in headless mode.
+cli = ["claude", "-p", "--permission-mode", "acceptEdits"]
+stdin = true
+
+
+# ---------------------------------------------------------------- API mode (optional)
+# If you ever buy API credits, a seat can use a provider's API instead of an app:
+#   [[agents]]
+#   name = "Coder"
+#   provider = "openai"
+#   model = "gpt-5.5"
+#   tools = "all"
+# and `python run.py task <folder> "<task>"` runs a lead on the API:
+#   [[agents]]
+#   name = "Lead"
+#   role = "lead"
+#   provider = "claude"
+#   model = "claude-opus-5-5"
+#   effort = "high"
+#   about = "Plans the work, delegates, checks every report against the code, and delivers."
 
 [providers.claude]
 kind = "anthropic"
@@ -39,46 +96,3 @@ key_env = "XAI_API_KEY"
 kind = "responses"
 base_url = "https://api.meta.ai/v1"
 key_env = "META_API_KEY"
-
-# ---------------------------------------------------------------- seats
-# role = "lead"   : talks to you, plans, delegates, checks, delivers. Exactly one.
-# tools           : "all", or a list from: list_files, read_file, write_file, edit_file, search, run_command
-# effort          : reasoning effort where the provider supports it (low / medium / high)
-
-[[agents]]
-name = "Lead"
-role = "lead"
-provider = "claude"
-model = "claude-opus-5-5"
-effort = "high"
-tools = "all"
-about = "Plans the work, delegates, checks every report against the code, and delivers."
-
-[[agents]]
-name = "Coder"
-provider = "openai"
-model = "gpt-5.5"
-effort = "medium"
-tools = "all"
-about = "Implements one well-scoped code change, builds or runs it, and reports the diff. Give it the files to change, the behavior wanted and constraints."
-
-[[agents]]
-name = "Reviewer"
-provider = "gemini"
-model = "gemini-3.5-flash"   # unverified name: `python run.py models gemini` lists what your key can use
-tools = ["list_files", "read_file", "search"]
-about = "Read-only code reviewer. Give it changed file paths and the intent; it reports bugs and risky edge cases with file:line evidence."
-
-[[agents]]
-name = "Tester"
-provider = "grok"
-model = "grok-4.7"
-tools = "all"
-about = "Writes and runs tests; edits test files only. Give it the behavior to pin down and the test command if known."
-
-[[agents]]
-name = "Muse"
-provider = "meta"
-model = "muse-spark-1.1"
-tools = ["list_files", "read_file", "search"]
-about = "Read-only second opinion on design, approach and edge cases. Good for brainstorming options before building, or challenging a plan."

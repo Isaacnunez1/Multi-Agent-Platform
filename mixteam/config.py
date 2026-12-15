@@ -1,6 +1,11 @@
-"""Reads team.toml."""
+"""Reads team.toml.
+
+A seat runs either on an AI's own command-line app, signed in with your subscription
+(`cli = [...]`: no API credits), or on a provider's API with a key (`provider` + `model`).
+"""
 
 import os
+import shutil
 import tomllib
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -29,12 +34,32 @@ class Provider:
 @dataclass
 class Seat:
     name: str
-    provider: Provider
-    model: str
-    tools: list[str]
     about: str
     role: str = "worker"
+    # API seats
+    provider: Provider | None = None
+    model: str = ""
+    tools: list[str] = field(default_factory=list)
     effort: str | None = None
+    # Subscription (command-line app) seats
+    cli: list[str] = field(default_factory=list)
+    stdin: bool = False          # send the prompt on standard input instead of in {prompt}
+    read_only: bool = False      # told not to change files (set the app's own read-only flags too)
+    timeout: int = 1800
+
+    @property
+    def engine(self) -> str:
+        return self.cli[0] if self.cli else f"{self.provider.name} {self.model}"
+
+    def available(self) -> bool:
+        if self.cli:
+            return shutil.which(self.cli[0]) is not None
+        return self.provider.available()
+
+    def missing(self) -> str:
+        if self.cli:
+            return f"install the {self.cli[0]!r} app and sign in once"
+        return f"set {self.provider.key_env}"
 
 
 @dataclass
@@ -42,7 +67,7 @@ class TeamConfig:
     commands: str
     max_steps: int
     providers: dict[str, Provider]
-    lead: Seat
+    lead: Seat | None
     workers: list[Seat] = field(default_factory=list)
     skipped: list[str] = field(default_factory=list)
 
@@ -58,29 +83,37 @@ def load(path: str | Path = "team.toml") -> TeamConfig:
 
     lead, workers, skipped, names = None, [], [], set()
     for a in raw.get("agents", []):
-        if a["name"] in names:
-            raise ValueError(f"Two agents are named {a['name']!r}")
-        names.add(a["name"])
-        if a["provider"] not in providers:
-            raise ValueError(f"Agent {a['name']} uses unknown provider {a['provider']!r}")
-        tools = list(WORKSPACE_TOOLS) if a.get("tools", "all") == "all" else list(a["tools"])
-        unknown = set(tools) - set(WORKSPACE_TOOLS)
-        if unknown:
-            raise ValueError(f"Agent {a['name']} has unknown tools {sorted(unknown)}")
-        seat = Seat(a["name"], providers[a["provider"]], a["model"], tools,
-                    a.get("about", ""), a.get("role", "worker"), a.get("effort"))
+        name = a["name"]
+        if name in names:
+            raise ValueError(f"Two agents are named {name!r}")
+        names.add(name)
+        seat = Seat(name, a.get("about", ""), a.get("role", "worker"))
+        if "cli" in a:
+            seat.cli = list(a["cli"])
+            seat.stdin = bool(a.get("stdin", False))
+            seat.read_only = bool(a.get("read_only", False))
+            seat.timeout = int(a.get("timeout", 1800))
+            if not seat.stdin and "{prompt}" not in seat.cli:
+                raise ValueError(f"Agent {name}: put {{prompt}} in cli, or set stdin = true")
+            if seat.role == "lead":
+                raise ValueError(f"Agent {name}: the lead of `run.py task` must use an API provider; "
+                                 "with subscriptions, the app you chat with is the lead (see README)")
+        else:
+            if a.get("provider") not in providers:
+                raise ValueError(f"Agent {name} uses unknown provider {a.get('provider')!r}")
+            seat.provider, seat.model, seat.effort = providers[a["provider"]], a["model"], a.get("effort")
+            seat.tools = list(WORKSPACE_TOOLS) if a.get("tools", "all") == "all" else list(a["tools"])
+            unknown = set(seat.tools) - set(WORKSPACE_TOOLS)
+            if unknown:
+                raise ValueError(f"Agent {name} has unknown tools {sorted(unknown)}")
         if seat.role == "lead":
             if lead:
                 raise ValueError("Only one agent can have role = \"lead\"")
             lead = seat
-        elif seat.provider.available():
+        elif seat.available():
             workers.append(seat)
         else:
-            skipped.append(f"{seat.name} ({seat.provider.name}: set {seat.provider.key_env})")
-    if not lead:
-        raise ValueError('team.toml needs one agent with role = "lead"')
-    if not lead.provider.available():
-        raise ValueError(f"The lead's provider has no key: set {lead.provider.key_env}")
+            skipped.append(f"{name} ({seat.missing()})")
     commands = run.get("commands", "ask")
     if commands not in ("ask", "auto"):
         raise ValueError('run.commands must be "ask" or "auto"')
