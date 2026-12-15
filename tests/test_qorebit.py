@@ -152,3 +152,42 @@ def test_sign_in_runs_hidden_answers_questions_and_shows_the_code(tmp_path, monk
     assert opened == ["https://example.com/login/device"]
     assert "muse" in apps.SignIns(tmp_path).done           # remembered across restarts
     assert apps.status.__defaults__ is not None
+
+
+def test_firing_takes_people_off_the_team_and_rehiring_brings_them_back(tmp_path):
+    home = tmp_path / "home"
+    home.mkdir()
+    (home / "team.toml").write_text('[[agents]]\nname = "Muse"\nabout = "ideas"\ncli = ["python3"]\nstdin = true\n'
+                                    '[[agents]]\nname = "Coder"\nabout = "codes"\ncli = ["python3"]\nstdin = true\n')
+    from desktop.server import App
+    a = App(home)
+    team = a.fire({"app": "python3", "fire": True})["team"]
+    assert team["employees"] == [] and team["fired"] == ["Coder", "Muse"]
+    team = a.fire({"name": "Coder", "fire": False})["team"]
+    assert [e["name"] for e in team["employees"]] == ["Coder"] and team["fired"] == ["Muse"]
+    a.settings["project"] = str(tmp_path)
+    cmd = a.manager.command("claude", tmp_path)
+    mcp = json.loads(Path(cmd[cmd.index("--mcp-config") + 1]).read_text())["mcpServers"]["team"]["args"]
+    assert mcp[mcp.index("--bench") + 1] == "Muse"             # the manager never sees fired people
+    with pytest.raises(ValueError):
+        a.fire({"name": "Nobody"})
+
+
+def test_update_installs_and_reports(tmp_path):
+    from desktop import updater
+    cmd = updater.installer_command(Path(r"C:\Temp\QoreBit-Setup-9.9.9.exe"), tmp_path / "update.log")
+    assert "/VERYSILENT" in cmd and "/FORCECLOSEAPPLICATIONS" in cmd and cmd[-1].startswith("/LOG=")
+    log = tmp_path / "update.log"
+    log.write_text("line\nError: file in use\n")
+    updater.note_pending(tmp_path, "0.1.7", "0.1.8", log)
+    assert updater.pending_result(tmp_path, "0.1.7") == {"failed": "0.1.8", "log": "line\nError: file in use"}
+    assert updater.pending_result(tmp_path, "0.1.7") == {}            # said once
+    updater.note_pending(tmp_path, "0.1.7", "0.1.8", log)
+    assert updater.pending_result(tmp_path, "0.1.8") == {"updated": "0.1.8"}
+
+
+def test_start_with_windows_command():
+    from desktop import autostart
+    assert autostart.command().endswith('QoreBit.pyw" --startup')
+    if not autostart.supported():
+        assert autostart.apply(True) is False

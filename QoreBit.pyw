@@ -100,6 +100,7 @@ def main() -> None:
     parser.add_argument("--selftest", action="store_true")
     parser.add_argument("--no-window", action="store_true", help="Just serve; print the address")
     parser.add_argument("--port", type=int, default=0)
+    parser.add_argument("--startup", action="store_true", help="Opened by Windows at sign-in")
     args = parser.parse_args()
     refresh_path()
     if args.selftest:
@@ -139,6 +140,10 @@ def main() -> None:
             lock.unlink()
         except OSError:
             pass
+        if app.quit_event.is_set():
+            # Closing (for an update, say): don't wait on background threads.
+            sys.stdout.flush()
+            os._exit(0)
 
 
 if __name__ == "__main__":

@@ -52,6 +52,32 @@ jobs:
           Copy-Item "dist\QoreBit-Setup-$v.exe" "dist\MixTeam-Setup-$v.exe"
           Get-ChildItem dist
 
+      # The way the app updates itself: install, let QoreBit open, run the installer again while
+      # it's open (as the app does), and check the update finishes and QoreBit opens again.
+      - name: Test updating while QoreBit is open
+        shell: pwsh
+        env:
+          QOREBIT_HOME: ${{ runner.temp }}\qorebit-update-home
+        run: |
+          $setup = (Get-Item "dist\QoreBit-Setup-$env:QOREBIT_VERSION.exe").FullName
+          $dir = "$env:LOCALAPPDATA\Programs\QoreBit"
+          function Open-QoreBit { Get-CimInstance Win32_Process | Where-Object { $_.ExecutablePath -like "$dir\*" -and $_.CommandLine -like '*QoreBit.pyw*' } }
+          function Wait-Open { for ($i = 0; $i -lt 40; $i++) { $p = Open-QoreBit; if ($p) { return $p }; Start-Sleep 1 }; return $null }
+          $p = Start-Process $setup -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART' -PassThru -Wait
+          if ($p.ExitCode) { throw "Installing failed: $($p.ExitCode)" }
+          $first = Wait-Open
+          if (-not $first) { throw "QoreBit didn't open after installing" }
+          Start-Sleep 5
+          $log = "$env:RUNNER_TEMP\update.log"
+          $p = Start-Process $setup -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART','/CLOSEAPPLICATIONS','/FORCECLOSEAPPLICATIONS',"/LOG=$log" -PassThru -Wait
+          if ($p.ExitCode) { Get-Content $log -Tail 40; throw "Updating while open failed: $($p.ExitCode)" }
+          $again = Wait-Open
+          if (-not $again) { Get-Content $log -Tail 40; throw "QoreBit didn't open again after updating" }
+          if (@($again.ProcessId) -contains @($first.ProcessId)[0]) { throw "The old QoreBit was still running" }
+          "Updated while open, and QoreBit opened again."
+          Get-CimInstance Win32_Process | Where-Object { $_.ExecutablePath -like "$dir\*" } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
+          Get-Process msedge -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+
       - uses: actions/upload-artifact@v4
         with:
           name: QoreBit-windows
@@ -66,7 +92,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           $tag = "v$env:QOREBIT_VERSION"
-          $notes = "Download QoreBit-Setup-$env:QOREBIT_VERSION.exe and run it (MixTeam-Setup is the same installer, for older versions updating themselves). The first time, Windows may say it protected your PC: click More info, then Run anyway. Updating keeps your settings and team."
+          $news = (git log -1 --pretty=%B) | Where-Object { $_ -and $_ -notmatch '^(Co-Authored-By|Claude-Session):' }
+          $notes = (($news | ForEach-Object { "- $_" }) -join "`n") + "`n`n---`n" + "Download QoreBit-Setup-$env:QOREBIT_VERSION.exe and run it (MixTeam-Setup is the same installer, for older versions updating themselves). The first time, Windows may say it protected your PC: click More info, then Run anyway. Updating keeps your settings and team."
           if ($env:GITHUB_REF_TYPE -eq 'tag') {
             gh release create $tag (Get-ChildItem dist).FullName --title "QoreBit $env:QOREBIT_VERSION" --notes $notes
           } else {

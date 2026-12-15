@@ -11,6 +11,7 @@
   @font-face { font-family: "Cormorant Garamond"; font-weight: 400; font-style: italic; src: url(/assets/CormorantGaramond-400-Italic.woff2) format("woff2"); }
   @font-face { font-family: "Cormorant Garamond"; font-weight: 500; src: url(/assets/CormorantGaramond-500.woff2) format("woff2"); }
   @font-face { font-family: "Cormorant Garamond"; font-weight: 500; font-style: italic; src: url(/assets/CormorantGaramond-500-Italic.woff2) format("woff2"); }
+  @font-face { font-family: "Cormorant Garamond"; font-weight: 600; src: url(/assets/CormorantGaramond-600.woff2) format("woff2"); }
   @font-face { font-family: "Inter"; font-weight: 300; src: url(/assets/Inter-300.woff2) format("woff2"); }
   @font-face { font-family: "Inter"; font-weight: 400; src: url(/assets/Inter-400.woff2) format("woff2"); }
   @font-face { font-family: "Inter"; font-weight: 500; src: url(/assets/Inter-500.woff2) format("woff2"); }
@@ -39,7 +40,9 @@
   button.danger { border-color: var(--rose); color: #f0c9c0; }
   button.ghost { border-color: transparent; color: var(--soft); }
   button.ghost:hover { color: var(--bright); background: var(--wash); }
-  button.update { background: var(--sage); border-color: var(--sage); color: #0b0b0c; display: none; }
+  button.update { background: rgba(200, 180, 138, .08); border-color: var(--gold); color: var(--gold-light); display: none; align-items: center; gap: 9px; }
+  button.update::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--amber); animation: pulse 2.2s infinite; }
+  button.update:hover { background: var(--gold); color: #0b0b0c; }
   button:disabled { opacity: .45; cursor: default; }
   select, input[type=text] { font: 400 13px var(--sans); padding: 9px 12px; border: 1px solid var(--line); border-radius: 3px; background: rgba(0,0,0,.35); color: var(--text); outline: none; }
   select:focus, input[type=text]:focus { border-color: var(--line-strong); }
@@ -72,10 +75,12 @@
 
   /* header */
   header { display: flex; align-items: center; gap: 10px; padding: 12px 22px; background: rgba(5, 5, 6, .72); border-bottom: 1px solid var(--line); backdrop-filter: blur(8px); }
-  .brand { display: flex; align-items: center; gap: 12px; margin-right: 14px; }
-  .brand img { width: 30px; height: 30px; }
-  .brand .word { font: 500 19px/1 var(--serif); letter-spacing: .34em; color: var(--bright); }
-  .brand .sig { font: italic 400 14px/1 var(--serif); color: var(--gold); letter-spacing: .02em; margin-top: 4px; display: block; }
+  .brand { display: flex; align-items: center; gap: 13px; margin-right: 18px; padding-right: 22px; border-right: 1px solid var(--line); }
+  .brand img { width: 40px; height: 40px; filter: drop-shadow(0 0 14px rgba(200, 180, 138, .25)); }
+  .brand .word { font: 600 31px/.9 var(--serif); letter-spacing: .01em; color: var(--bright); display: block;
+                 background: linear-gradient(180deg, #f6ecd6 0%, #e6d6b3 45%, #c8b48a 100%); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; }
+  .brand .sig { font: italic 500 15px/1 var(--serif); color: var(--gold); letter-spacing: .06em; margin-top: 3px; display: flex; align-items: center; gap: 7px; }
+  .brand .sig::before { content: ""; width: 16px; height: 1px; background: var(--gold); opacity: .6; }
   .chip { display: flex; align-items: center; gap: 8px; padding: 8px 13px; border: 1px solid var(--line); border-radius: 3px; background: rgba(0,0,0,.25); max-width: 340px;
           font: 400 12.5px var(--sans); letter-spacing: 0; text-transform: none; color: var(--text); }
   .chip:hover { border-color: var(--line-strong); background: var(--wash); }
@@ -85,6 +90,8 @@
   .chip .state { width: 7px; height: 7px; border-radius: 50%; background: var(--faint); flex: none; }
   .chip .state.ok { background: var(--sage); } .chip .state.warn { background: var(--amber); }
   header .spacer { flex: 1; }
+  header button, header .label { white-space: nowrap; }
+  header button.ghost { padding-left: 10px; padding-right: 10px; }
 
   main { display: grid; grid-template-columns: 286px 1fr 316px; min-height: 0; }
   .side { background: var(--panel); min-height: 0; overflow: auto; padding: 20px 16px; backdrop-filter: blur(6px); }
@@ -101,7 +108,7 @@
   .member .sub { color: var(--muted); font-size: 11.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .member .status { font-size: 11.5px; color: var(--amber); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .member.break { opacity: .42; }
-  .member.boss { border-color: var(--line); background: var(--wash); margin-bottom: 16px; }
+  .member.boss { margin-bottom: 16px; }
   .hire-cta { margin: 16px 4px 0; width: calc(100% - 8px); }
   .hire-note { color: var(--muted); font-size: 11.5px; text-align: center; margin: 8px 6px 0; }
 
@@ -264,18 +271,51 @@
   .updating .bar { width: 320px; height: 3px; background: var(--line); overflow: hidden; }
   .updating .bar div { height: 100%; width: 0; background: var(--gold); transition: width .3s; }
   .toast { position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%); background: #121214; border: 1px solid var(--line-strong); color: var(--bright); padding: 11px 18px; border-radius: 4px; font-size: 13px; z-index: 40; display: none; max-width: 80vw; box-shadow: 0 10px 40px rgba(0,0,0,.5); }
-  @media (max-width: 1150px) { main { grid-template-columns: 250px 1fr 270px; } .brand .word { letter-spacing: .22em; } }
+  @media (max-width: 1150px) { main { grid-template-columns: 250px 1fr 270px; } .brand .word { font-size: 27px; } }
+  details.full { margin-top: 8px; }
+  details.full > summary { cursor: pointer; color: var(--gold); font: 500 10px var(--sans); letter-spacing: .14em; text-transform: uppercase; list-style: none; }
+  details.full > summary::before { content: "+ "; }
+  details.full[open] > summary::before { content: "− "; }
+  details.full .body { margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--line); max-height: 360px; overflow: auto; font-size: 12.5px; }
+  /* dialogs, the update window, "How it works" and the project menu */
+  .modal.small { width: min(480px, 94vw); }
+  .modal .eyebrow.top { margin-left: 0; }
+  .modal .notes { margin: 4px 0 0; padding: 0; list-style: none; border-top: 1px solid var(--line); }
+  .modal .notes li { padding: 10px 2px 10px 26px; border-bottom: 1px solid var(--line); color: var(--body); font-size: 13px; position: relative; }
+  .modal .notes li::before { content: "◆"; position: absolute; left: 4px; top: 11px; font-size: 8px; color: var(--gold); }
+  .modal pre.log { max-height: 150px; overflow: auto; background: rgba(0,0,0,.5); color: var(--soft); padding: 10px; border-radius: 3px; font-size: 11.5px; white-space: pre-wrap; }
+  .step.ready { border-color: var(--gold); background: rgba(200, 180, 138, .06); }
+  .step.ready .num { color: var(--amber); }
+  .how-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 6px; }
+  .how-grid .step { margin: 0; }
+  .how-link { display: inline-flex; align-items: center; gap: 12px; margin: 0 auto 22px; padding: 10px 16px; border: 1px solid var(--line); border-radius: 3px; color: var(--soft); cursor: pointer; font: italic 400 17px var(--serif); background: rgba(0,0,0,.2); }
+  .how-link:hover { border-color: var(--gold); color: var(--bright); }
+  .how-link b { font: 500 10px var(--sans); letter-spacing: .16em; text-transform: uppercase; color: var(--gold); font-style: normal; }
+  .pmenu { position: fixed; z-index: 25; width: 400px; max-height: 70vh; overflow: auto; background: #0c0c0e; border: 1px solid var(--line-strong); border-radius: 4px; box-shadow: 0 24px 70px rgba(0,0,0,.65); padding: 8px; display: none; }
+  .pmenu.open { display: block; }
+  .pmenu .eyebrow { margin: 8px 10px 6px; }
+  .pmenu .item { display: flex; align-items: center; gap: 12px; padding: 10px; border-radius: 3px; cursor: pointer; }
+  .pmenu .item:hover { background: var(--wash); }
+  .pmenu .item .ic { width: 30px; height: 30px; flex: none; border: 1px solid var(--line); border-radius: 3px; display: flex; align-items: center; justify-content: center; font: italic 500 17px var(--serif); color: var(--gold); }
+  .pmenu .item.cur .ic { border-color: var(--gold); background: rgba(200, 180, 138, .08); }
+  .pmenu .item .tx { min-width: 0; flex: 1; }
+  .pmenu .item .n { font: 500 17px/1.2 var(--serif); color: var(--bright); }
+  .pmenu .item .p { font-size: 11.5px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .pmenu .item .now { font: 500 9.5px var(--sans); letter-spacing: .16em; text-transform: uppercase; color: var(--gold); }
+  .pmenu .sep { height: 1px; background: var(--line); margin: 6px 4px; }
+  .pmenu .item.act .n { font: 400 13px var(--sans); color: var(--soft); }
 </style>
 </head>
 <body>
 <header>
-  <div class="brand"><img src="/icon.svg" alt=""><div><span class="word">QOREBIT</span><span class="sig">By Noctera</span></div></div>
-  <button class="chip" id="projectChip" title="Change the project folder"><span class="label">Project</span><span class="value" id="projectName">Choose a folder</span></button>
+  <div class="brand"><img src="/icon.svg" alt=""><div><span class="word">QoreBit</span><span class="sig">By Noctera</span></div></div>
+  <button class="chip" id="projectChip" title="Switch projects"><span class="label">Project</span><span class="value" id="projectName">Choose a folder</span><span style="color:var(--gold);font-size:9px">▼</span></button>
   <button class="chip" id="githubChip" title="Keep a safe copy of this project on GitHub"><span class="state" id="ghDot"></span><span class="value" id="ghText">Save to GitHub</span></button>
   <div class="chip" title="How hard your manager thinks before handing out work. Deeper thinking uses more of your Claude plan.">
     <span class="label" id="bossLabel">Focus</span><select id="effort"></select></div>
   <div class="spacer"></div>
   <button class="update" id="updateBtn" title="Install the newest QoreBit. Your settings and team stay."></button>
+  <button class="ghost" id="howBtn" title="What QoreBit is and how it works">How it works</button>
   <button class="ghost" id="newChat" title="Start a fresh conversation">New chat</button>
   <button class="ghost" id="hireBtn" title="Add more AIs to your team">Hire</button>
   <button class="ghost" id="setupBtn" title="Apps, sign-in, project folder and updates">Settings</button>
@@ -294,7 +334,7 @@
     <div class="chat" id="chat"></div>
     <div class="composer">
       <div class="box">
-        <textarea id="input" rows="1" placeholder="Tell Claude what you'd like done…"></textarea>
+        <textarea id="input" rows="1" placeholder="Tell Atlas what you'd like done…"></textarea>
         <button class="primary" id="send">Send</button>
       </div>
       <div class="hint" id="hint">Press Enter to send · Shift+Enter for a new line</div>
@@ -317,6 +357,7 @@
     <div class="eyebrow" style="margin-left:0">Settings</div>
     <h1 id="setupTitle">Let's get your team <em class="g">ready</em>.</h1>
     <p>QoreBit runs on the AI plans you already have, through each AI's own app. No extra credits, no keys to copy.</p>
+    <div class="step" id="updCard"></div>
     <div id="appSteps"></div>
     <div class="step" id="projectStep">
       <div class="head"><div class="num">iii</div><div class="title" id="projectTitle">Choose your project</div><span class="tag" id="projectTag"></span>
@@ -335,14 +376,16 @@
     <div class="step" style="cursor:pointer" id="setupHire">
       <div class="head"><div class="num">+</div><div class="title">Want more AIs? <span>Gemini, Grok, Muse</span></div><button id="openHireFromSetup">Hire</button></div>
     </div>
-    <details class="more" style="margin:14px 2px 0"><summary>More settings</summary>
+    <label class="switch" id="autostartRow" style="margin:14px 2px 0;display:none"><input type="checkbox" id="autostart"><span class="track"></span>
+      <span>Open QoreBit when my computer starts</span></label>
+    <details class="more" style="margin:14px 2px 0;display:block"><summary>More settings</summary>
       <div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap">
         <button id="editTeam">Edit the team file</button>
         <button id="openLogs">Open past conversations</button>
       </div>
     </details>
     <div class="foot">
-      <span class="version" id="version"></span>
+      <span class="version"></span>
       <button id="recheck">Check again</button>
       <button class="primary" id="closeSetup">Done</button>
     </div>
@@ -391,9 +434,18 @@
 <!-- An employee's profile -->
 <div class="modal-bg" id="profileBg"><div class="modal profile" id="profile"></div></div>
 
+<!-- A question (instead of the browser's own pop-ups) -->
+<div class="modal-bg" id="ask"><div class="modal small" id="askBody"></div></div>
+<!-- An update is ready -->
+<div class="modal-bg" id="upd"><div class="modal small" id="updBody"></div></div>
+<!-- How it works -->
+<div class="modal-bg" id="how"><div class="modal wide" id="howBody"></div></div>
+<!-- Switch projects -->
+<div class="pmenu" id="pmenu"></div>
+
 <div class="updating" id="updating">
   <img src="/icon.svg" width="58" alt="">
-  <h1>Updating <em class="g">QoreBit</em>…</h1>
+  <h1 id="updTitle">Updating <em class="g">QoreBit</em>…</h1>
   <div class="bar"><div id="updBar"></div></div>
   <div style="color:var(--soft)" id="updText">Downloading the new version.</div>
 </div>
@@ -404,7 +456,11 @@ const TOKEN = location.hash.slice(1);
 const $ = (id) => document.getElementById(id);
 const FOCUS = { low: "Quick", medium: "Balanced", high: "Thorough", xhigh: "Deep", max: "Deepest" };
 const ROMAN = ["i", "ii", "iii", "iv", "v", "vi", "vii", "viii"];
-let state = null, since = 0, busy = false, people = {}, boss = { nickname: "Claude", title: "Your manager", look: {} };
+let state = null, since = 0, busy = false, people = {}, boss = { nickname: "Atlas", title: "Manager", look: {} }, atlas = boss, nova = boss;
+function whenText(ts) {
+  const d = new Date(ts * 1000), same = d.toDateString() === new Date().toDateString();
+  return same ? d.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" }) : d.toLocaleString(undefined, { weekday: "short", hour: "numeric", minute: "2-digit" });
+}
 let gh = null, ghBusyWas = "";
 const jobs = new Map();          // job id -> {job, agent, brief, mode, t, state, report, seconds}
 const signingIn = {};
@@ -473,17 +529,24 @@ function brainOf(e) {
 function renderTeam() {
   const t = state.team;
   const m = t.manager || {};
-  boss = { name: "manager", nickname: m.nickname || "Claude", title: m.title || "Your manager", personality: m.personality || "", look: m.look || {} };
+  atlas = { name: "manager", nickname: m.nickname || "Atlas", title: m.title || "Manager", personality: m.personality || "", look: m.look || {} };
+  const nb = t.backup || {};
+  nova = { name: "manager", nickname: nb.nickname || "Nova", title: nb.title || "Acting manager", personality: nb.personality || "", look: nb.look || {}, backup: true };
+  boss = t.leader === "codex" ? nova : atlas;
   $("bossLabel").textContent = `${boss.nickname}'s focus`;
   $("input").placeholder = `Tell ${boss.nickname} what you'd like done…`;
   people = Object.fromEntries((t.employees || []).map(e => [e.name, e]));
   $("boss").innerHTML = `<div class="member boss" data-profile="manager">${avatar(boss, busy && !running().length ? "working" : "idle", "m", busy ? "busy" : "free")}
-    <div class="info"><div class="name">${esc(boss.nickname)}</div><div class="sub">${esc(boss.title)} · Claude Opus 5.5</div>
-    ${busy ? `<div class="status">${running().length ? "Managing the team" : "Thinking…"}</div>` : ""}</div></div>`;
+    <div class="info"><div class="name">${esc(boss.nickname)}</div><div class="sub">${esc(boss.title)} · ${boss.backup ? "ChatGPT" : "Claude"}</div>
+    ${busy ? `<div class="status">${running().length ? "Managing the team" : "Thinking…"}</div>` : ""}</div></div>`
+    + (boss.backup ? `<div class="member break" data-profile="resting">${avatar(atlas, "idle", "m", "")}
+    <div class="info"><div class="name">${esc(atlas.nickname)}</div><div class="sub">${esc(atlas.title)} · Claude</div>
+    <div class="status" style="color:var(--muted)">On a break${t.claude_break_until ? " until " + esc(whenText(t.claude_break_until)) : ""}</div>
+    <button data-boss-back style="margin-top:7px;padding:6px 10px">Bring ${esc(atlas.nickname)} back</button></div></div>` : "");
   if (t.error) { $("members").innerHTML = `<div class="oops"><div class="bubble">${esc(t.error)}</div></div>`; return; }
   $("members").innerHTML = t.employees.length ? t.employees.map(e => {
     const j = jobOf(e.name);
-    const status = e.on_break ? "On a break" : j ? (j.mode === "consult" ? "Thinking about a question" : "Working…") : "";
+    const status = e.on_break ? (e.plan_break ? "On a break: Claude plan used up" : "On a break") : j ? (j.mode === "consult" ? "Thinking about a question" : "Working…") : "";
     return `<div class="member ${e.on_break ? "break" : ""}" data-profile="${esc(e.name)}">
       ${avatar(e, j ? "working" : "idle", "m", e.on_break ? "" : j ? "busy" : "free")}
       <div class="info"><div class="name">${esc(e.nickname)}</div><div class="sub">${esc(e.title)} · ${esc(appInfo(e.app).title || e.app)}</div>
@@ -494,11 +557,11 @@ function renderTeam() {
 }
 
 function openProfile(id) {
-  const e = id === "manager" ? null : people[id];
-  const p = e || boss;
+  const e = id === "manager" || id === "resting" ? null : people[id];
+  const p = e || (id === "resting" ? atlas : boss);
   const j = e && jobOf(e.name);
   $("profile").innerHTML = `${avatar(p, j ? "working" : "happy", "xl")}
-    <h1>${esc(p.nickname)}</h1><div class="title">${esc(p.title)}${e ? "" : " · runs the team"}</div>
+    <h1>${esc(p.nickname)}</h1><div class="title">${esc(p.title)}</div>
     ${p.personality ? `<div class="quote">“${esc(p.personality)}”</div>` : ""}
     <dl class="facts">
       ${e ? `<dt>Position</dt><dd>${esc(e.title)}</dd>
@@ -507,10 +570,15 @@ function openProfile(id) {
       <dt>Plan</dt><dd>${esc(e.plan)}</dd>
       <dt>Cost</dt><dd>${costWords(e.cost)}</dd>
       ${e.read_only ? `<dt>Access</dt><dd>Reads and reports; never changes your files</dd>` : ""}`
-      : `<dt>Brain</dt><dd>Claude Opus 5.5, in Claude Code</dd><dt>Job</dt><dd>Plans the work, gives each part to the teammate whose position fits it best, for the least of your plan, and checks the results.</dd>`}
+      : `<dt>Position</dt><dd>${esc(p.title)}: runs the team</dd>
+      <dt>Good at</dt><dd>Planning the work, giving each part to the teammate whose position fits it best, for the least of your plan, and checking the results before telling you</dd>
+      <dt>Brain</dt><dd>${p.backup ? "GPT Astra, extra high thinking, in Codex" : "Claude Opus 5.5, in Claude Code"}</dd>
+      <dt>Plan</dt><dd>${p.backup ? "Your ChatGPT Plus or Pro: stands in while your Claude plan is used up" : "Your Claude Pro or Max"}</dd>
+      <dt>Cost</dt><dd>Set how hard ${esc(p.nickname)} thinks with Focus, at the top</dd>
+      <dt>Access</dt><dd>Reads your project and hands out the work; the team makes the changes</dd>`}
     </dl>
     ${e ? `<label class="switch"><input type="checkbox" id="onTeam" ${e.on_break ? "" : "checked"}><span class="track"></span><span id="onTeamText">${e.on_break ? "On a break" : "On the team"}</span></label>` : ""}
-    <div class="foot"><button class="primary" id="closeProfile">Close</button></div>`;
+    <div class="foot">${e ? `<button class="danger" data-fire="${esc(e.name)}" style="margin-right:auto">Fire</button>` : ""}<button class="primary" id="closeProfile">Close</button></div>`;
   $("profileBg").classList.add("open");
   $("closeProfile").onclick = () => $("profileBg").classList.remove("open");
   if (e) $("onTeam").onchange = async (ev) => {
@@ -589,6 +657,7 @@ function welcome() {
     <h1>Hello. I'm ${esc(boss.nickname)}, <em class="g">your manager</em>.</h1>
     <p>Tell me what you'd like done. I'll split it up and hand each part to whoever on the team does it best, for the least of your plan.</p>
     ${crew.length ? `<div class="crew">${crew.map(e => avatar(e, "idle", "m")).join("")}</div>` : ""}
+    <div class="how-link" data-how>New here? See what QoreBit is <b>How it works →</b></div>
     <div class="examples">
       <button data-example="Look through this project and give me a short, plain-English summary of how it's organised and anything that looks broken."><span class="rn">i.</span><span>Tell me about this project<span class="d">A quick tour, and anything that looks broken</span></span></button>
       <button data-example="Make a small Python script that prints today's date, with a test. Delegate to the team."><span class="rn">ii.</span><span>Build something small<span class="d">A good first try: a little script with a test</span></span></button>
@@ -600,6 +669,14 @@ function add(html, force) {
   const chat = $("chat"); const w = chat.querySelector(".welcome"); if (w) w.remove();
   const d = document.createElement("div"); d.innerHTML = html;
   const el = d.firstElementChild; chat.insertBefore(el, $("thinkingRow")); scrollDown(force); return el;
+}
+// One or two plain sentences out of an employee's report (they start it with "Summary:").
+function brief(text, max = 260) {
+  const r = String(text || "");
+  const m = r.match(/^[\s>*_#-]*summary\s*[:\-]\**\s*(.+)$/im);
+  let t = m ? m[1] : (r.replace(/```[\s\S]*?```/g, " ").split(/\n\s*\n/).map(x => x.trim()).find(x => x && !/^#/.test(x)) || "");
+  t = t.replace(/[*`#>_]/g, "").replace(/\s+/g, " ").trim();
+  return t.length > max ? t.slice(0, max - 1).replace(/\s+\S*$/, "") + "…" : t;
 }
 function clampBlock(html, long) { return long ? `<div class="clamp">${html}</div><a class="toggle" data-toggle>Read all</a>` : html; }
 function renderThinking() {
@@ -615,15 +692,21 @@ function renderThinking() {
 function handle(ev) {
   switch (ev.type) {
     case "you": add(`<div class="row you"><div class="bubble">${esc(ev.text)}</div></div>`, true); break;
-    case "manager":
-      add(`<div class="row">${avatar(boss, "idle", "s")}<div class="content"><div class="who">${esc(boss.nickname)}</div>
-        <div class="bubble body">${md(ev.text)}</div></div></div>`); break;
+    case "handover":
+      add(`<div class="event">${avatar(nova, "happy", "m")}<div><div class="t1">${esc(ev.nickname)} is running the team for now</div>
+        <div class="t2">${esc(ev.boss)} used up your Claude plan${ev.until ? ` until ${esc(whenText(ev.until))}` : ""}, so ${esc(ev.nickname)} (ChatGPT) took over and picked up right where ${esc(ev.boss)} left off. ${esc(ev.boss)} and the Claude employees are on a break until then.</div></div></div>`);
+      api("/api/state").then(r => { state.team = r.team; refreshPanels(); }).catch(() => {});
+      break;
+    case "manager": {
+      const who = ev.backup ? nova : atlas;
+      add(`<div class="row">${avatar(who, "idle", "s")}<div class="content"><div class="who">${esc(who.nickname)}</div>
+        <div class="bubble body">${md(ev.text)}</div></div></div>`); break; }
     case "tool": {
       const a = ev.args || {};
       if (ev.name === "delegate") {
         const p = person(a.agent);
         add(`<div class="assign"><div class="card">${avatar(p, "idle", "s")}<div style="min-width:0"><b>${esc(boss.nickname)} → ${esc(p.nickname)}</b>
-          ${clampBlock(`<div>${esc(a.task)}</div>`, (a.task || "").length > 220)}</div></div></div>`);
+          <div>${esc(brief(a.task, 150))}</div></div></div></div>`);
       } else if (ev.name === "consult") {
         const names = (a.agents || []).map(n => person(n).nickname).join(", ");
         add(`<div class="assign"><div class="card"><div style="min-width:0"><b>${esc(boss.nickname)} asks ${esc(names)}</b>
@@ -645,10 +728,10 @@ function handle(ev) {
     case "job_done": {
       const j = jobs.get(ev.job) || { job: ev.job, agent: ev.agent, brief: "", t: ev.t, mode: "delegate" };
       Object.assign(j, { state: ev.ok ? "done" : "failed", report: ev.report, seconds: ev.seconds }); jobs.set(ev.job, j);
-      const p = person(ev.agent), long = (ev.report || "").length > 700;
+      const p = person(ev.agent), short = brief(ev.report), more = (ev.report || "").trim().length > short.length + 30;
       const html = `<div class="row employee" id="job-${esc(ev.job)}">${avatar(p, ev.ok ? "happy" : "worried", "s")}<div class="content">
         <div class="who">${esc(p.nickname)}<small>${ev.ok ? (j.mode === "consult" ? "answered" : "done") : "ran into a problem"}${ev.seconds != null ? " · took " + fmt(ev.seconds) : ""}</small></div>
-        <div class="bubble body">${clampBlock(md(ev.report || "(nothing to report)"), long)}</div></div></div>`;
+        <div class="bubble">${esc(short || "Done.")}${more ? `<details class="full"><summary>See the full report</summary><div class="body">${md(ev.report)}</div></details>` : ""}</div></div></div>`;
       const old = $("job-" + ev.job);
       if (old) { old.outerHTML = html; scrollDown(); } else add(html);
       setTimeout(() => { const el = $("job-" + ev.job); const av = el && el.querySelector(".avatar");
@@ -721,6 +804,8 @@ function renderSetup() {
   $("projectTag").innerHTML = "";
   if (document.activeElement !== $("projectInput") && !$("projectInput").value) $("projectInput").value = p || "";
   $("browse").style.display = state.windows ? "" : "none";
+  $("autostartRow").style.display = state.autostart_supported ? "inline-flex" : "none";
+  $("autostart").checked = state.settings.autostart !== false;
   $("recent").innerHTML = (state.settings.recent || []).filter(r => r !== p).slice(0, 5).map(r => `<button data-recent="${esc(r)}">${esc(r)}</button>`).join("");
   renderHire();
 }
@@ -728,18 +813,24 @@ function renderHire() {
   const installs = state.installs || {}, byApp = (state.team || {}).by_app || {};
   $("hires").innerHTML = Object.values(state.apps).map(a => {
     const { job, actions } = appSteps(a, installs);
-    const crew = (byApp[a.name] || []).map(p => `<div class="p">${avatar(p, appReady(a) ? "idle" : "idle", "s")}<div><b>${esc(p.nickname)}</b>${esc(p.title)}</div></div>`).join("");
+    const firedSet = new Set((state.team || {}).fired || []), mine = byApp[a.name] || [];
+    const allFired = mine.length && mine.every(p => firedSet.has(p.name));
+    const crew = mine.map(p => `<div class="p" style="${firedSet.has(p.name) ? "opacity:.4" : ""}">${avatar(p, "idle", "s")}<div><b>${esc(p.nickname)}</b>${firedSet.has(p.name) ? "Let go" : esc(p.title)}</div></div>`).join("");
+    const fireBtn = !mine.length || a.required ? "" : allFired
+      ? `<button class="primary" data-fire data-fire-app="${a.name}" data-rehire>Rehire</button>`
+      : (a.installed ? `<button class="danger" data-fire data-fire-app="${a.name}">Fire</button>` : "");
     const installed = a.installed, signed = a.signed_in !== false && installed;
     const s1 = `<div class="s ${installed ? "done" : ""}"><span class="n">${installed ? "✓" : "i"}</span>Get the app${!installed && job.state !== "running" ? `<button class="primary" data-install="${a.name}">Install</button>` : job.state === "running" ? `<span class="tag warn" style="margin-left:auto">Installing…</span>` : ""}</div>`;
     const s2 = `<div class="s ${signed ? "done" : ""}"><span class="n">${signed ? "✓" : "ii"}</span>${signingIn[a.name] && !signed ? "Waiting for you to sign in…" : `Sign in with your ${esc(a.plan)}`}${installed && !signed ? `<button class="primary" data-signin="${a.name}">Sign in</button>` : installed && a.signed_in === null ? `<button data-signin="${a.name}">Sign in</button>` : ""}</div>`;
     const s3 = `<div class="s ${appReady(a) ? "done" : ""}"><span class="n">${appReady(a) ? "✓" : "iii"}</span>${appReady(a) ? "On your team" : "Joins your team"}</div>`;
     return `<div class="hire ${appReady(a) ? "on" : ""}">
       <div class="co">${esc(a.company)}</div>
-      <div class="nm">${esc(a.title)}${appReady(a) ? `<span class="tag ok">Hired</span>` : ""}</div>
+      <div class="nm">${esc(a.title)}${allFired ? `<span class="tag bad">Let go</span>` : appReady(a) ? `<span class="tag ok">Hired</span>` : ""}</div>
       <div class="meta"><span class="pill ${/^free to/i.test(a.price) ? "free" : ""}">${esc(a.price)}</span>${a.required ? `<span class="pill">Needed</span>` : ""}</div>
       <div class="ab">${esc(a.about)}</div>
       ${crew ? `<div class="crew">${crew}</div>` : ""}
-      <div class="steps">${s1}${s2}${s3}</div>
+      <div class="steps">${allFired ? "" : s1 + s2 + s3}</div>
+      ${fireBtn ? `<div style="display:flex;justify-content:flex-end">${fireBtn}</div>` : ""}
       ${job.log && job.state === "failed" ? `<details open style="font-size:12px;color:var(--muted)"><summary>The install didn't finish</summary><pre style="white-space:pre-wrap;max-height:140px;overflow:auto">${esc(job.log)}</pre></details>` : ""}
     </div>`;
   }).join("");
@@ -893,15 +984,115 @@ function renderHeader() {
 function renderUpdate() {
   const u = state.update || {}, b = $("updateBtn");
   const updating = ["downloading", "installing"].includes(u.state);
-  b.style.display = u.available && !updating ? "inline-block" : "none";
-  b.textContent = `Update to ${u.latest}`;
-  $("version").innerHTML = u.current ? `QoreBit ${esc(u.current)} · ${u.available ? `<b>${esc(u.latest)} is ready</b>` : "up to date"} · <a id="checkUpdates">Check for updates</a>` : "QoreBit (running from source)";
+  b.style.display = u.available && !updating ? "inline-flex" : "none";
+  b.textContent = "Update ready";
+  b.title = `QoreBit ${u.latest} is ready. Click to see what's new and update.`;
+  const card = $("updCard");
+  card.className = "step" + (u.available ? " ready" : "");
+  card.innerHTML = !u.current
+    ? `<div class="head"><div class="num">◆</div><div class="title">QoreBit <span>· running from source</span></div></div>`
+    : u.available
+    ? `<div class="head"><div class="num">◆</div><div class="title">QoreBit ${esc(u.latest)} is ready <span>· you have ${esc(u.current)}</span></div>
+         <button class="primary" data-install-update>Update &amp; restart</button></div>
+       <div class="desc">About half a minute. QoreBit restarts by itself, right where you left off.</div>`
+    : `<div class="head"><div class="num">◆</div><div class="title">QoreBit ${esc(u.current)} <span>· ${u.error ? "couldn't check just now" : "you're up to date"}</span></div>
+         <button class="primary" id="checkUpdates">Check for updates</button></div>`;
   $("updating").classList.toggle("open", updating);
   if (updating) {
     $("updBar").style.width = (u.progress || 0) + "%";
-    $("updText").textContent = u.state === "downloading" ? `Downloading the new version… ${u.progress || 0}%` : "Installing. QoreBit will close and open again by itself in a few seconds.";
+    $("updTitle").innerHTML = u.state === "downloading" ? `Updating <em class="g">QoreBit</em>…` : `Restarting <em class="g">QoreBit</em>…`;
+    $("updText").textContent = u.state === "downloading" ? `Getting ${u.latest}… ${u.progress || 0}%` : "It opens again by itself in a few seconds. Everything stays where it is.";
   }
   if (u.state === "error" && u.error && renderUpdate.shown !== u.error) { renderUpdate.shown = u.error; toast(u.error); }
+}
+function whatsNew(notes) {
+  const lines = String(notes || "").split(/\n-{3,}\s*\n/)[0].split("\n").map(l => l.replace(/^[\s*•-]+/, "").trim()).filter(Boolean);
+  return lines.filter(l => !/^download qorebit-setup/i.test(l)).slice(0, 8);
+}
+function openUpdate() {
+  const u = state.update || {};
+  if (!u.available) return;
+  const news = whatsNew(u.notes);
+  $("updBody").innerHTML = `<div class="eyebrow top">Update</div>
+    <h1>QoreBit <em class="g">${esc(u.latest)}</em> is ready.</h1>
+    <p>Takes about half a minute. QoreBit closes, updates and opens again by itself, right where you left off: your team, settings and chats stay.${busy ? ` <b>${esc(boss.nickname)} is still working: updating stops the team.</b>` : ""}</p>
+    ${news.length ? `<div class="eyebrow top" style="margin-top:6px">What's new</div><ul class="notes">${news.map(n => `<li>${esc(n)}</li>`).join("")}</ul>` : ""}
+    <div class="foot"><span class="version">You have ${esc(u.current)}</span><button id="updLater">Later</button><button class="primary" id="updGo">Update &amp; restart</button></div>`;
+  $("upd").classList.add("open");
+  $("updLater").onclick = () => $("upd").classList.remove("open");
+  $("updGo").onclick = async () => {
+    $("upd").classList.remove("open"); $("setup").classList.remove("open");
+    try { const r = await api("/api/update/install", {}); state.update = r.update; renderUpdate(); } catch (e) { toast(e.message); }
+  };
+}
+function lastUpdate() {
+  const last = (state.update || {}).last || {};
+  if (last.updated) toast(`QoreBit is updated to ${last.updated}. Everything's where you left it.`);
+  else if (last.failed) {
+    ask({ title: `The update to <em class="g">${esc(last.failed)}</em> didn't finish.`,
+          text: "QoreBit is still on the version you had, and nothing was lost. Trying again usually works. If it doesn't, download the installer and run it once: later updates then install by themselves.",
+          html: last.log ? `<details style="margin-top:4px"><summary style="cursor:pointer;color:var(--muted);font-size:12px">What the installer said</summary><pre class="log">${esc(last.log)}</pre></details>` : "",
+          ok: "Try again", cancel: "Download it instead" }).then(async yes => {
+      if (yes) {
+        const r = await api("/api/update/check", {}); state.update = r.update; renderUpdate();
+        if (r.update.available) openUpdate(); else toast(r.update.error || "You have the newest QoreBit.");
+      } else if (yes === false) api("/api/update/page", {});
+    });
+  }
+}
+
+// A question in QoreBit's own style. Resolves true (ok), false (the other button) or null (closed).
+function ask({ title, text = "", html = "", ok = "OK", cancel = "Cancel", danger = false }) {
+  return new Promise(resolve => {
+    $("askBody").innerHTML = `<h1 style="font-size:30px">${title}</h1>${text ? `<p>${esc(text)}</p>` : ""}${html}
+      <div class="foot">${cancel ? `<button id="askNo">${esc(cancel)}</button>` : ""}<button class="${danger ? "danger" : "primary"}" id="askYes">${esc(ok)}</button></div>`;
+    const bg = $("ask"), done = v => { bg.classList.remove("open"); bg.onclick = null; resolve(v); };
+    bg.classList.add("open");
+    $("askYes").onclick = () => done(true);
+    if (cancel) $("askNo").onclick = () => done(false);
+    bg.onclick = e => { if (e.target === bg) done(null); };
+    $("askYes").focus();
+  });
+}
+
+// -- How it works --------------------------------------------------------------
+function openHow() {
+  const n = boss.nickname;
+  const steps = [
+    ["i", "Your own AI company", "QoreBit turns the AI plans you already pay for (Claude, ChatGPT and, if you like, Gemini, Grok and Muse) into one team. No extra credits, no API keys: each AI works through its own app, signed in with your account."],
+    ["ii", `${n} runs it`, `You only talk to ${n}, your manager (Claude Opus 5.5). ${n} plans the work, splits it up, hands each part to the right person and checks what comes back before telling you it's done.`],
+    ["iii", "The team does the work", "Every employee has a position they're best at: scouts look around, engineers build, reviewers double-check. Quick jobs go to lighter, cheaper models; hard ones go to the strongest. Watch who's working on the right."],
+    ["iv", "Each project, its own chat", "Switch projects from the Project menu at the top, like switching repositories. Every project keeps its own conversation, and after each task its work is saved to GitHub by itself."],
+    ["v", "You stay in charge", `Stop the team any time. Focus sets how hard ${n} thinks. Plan usage shows how much of your Claude and ChatGPT plans you've used. Hire more AIs, give someone a break, or let them go.`],
+    ["vi", "It looks after itself", `QoreBit opens when your computer starts and updates in one click. If your Claude plan runs out, ${nova.nickname} (ChatGPT) runs the team until it resets, then hands back to ${atlas.nickname}.`],
+  ];
+  $("howBody").innerHTML = `<div class="eyebrow top">How it works</div>
+    <h1>A team of AIs, <em class="g">working for you</em>.</h1>
+    <p>Tell ${esc(n)} what you want, in plain words. ${esc(n)} and the team take it from there.</p>
+    <div class="how-grid">${steps.map(([i, t, d]) => `<div class="step"><div class="head"><div class="num">${i}</div><div class="title">${esc(t)}</div></div><div class="desc">${esc(d)}</div></div>`).join("")}</div>
+    <div class="foot"><button id="howHire">Meet the team</button><button class="primary" id="howClose">Got it</button></div>`;
+  $("how").classList.add("open");
+  $("howClose").onclick = () => $("how").classList.remove("open");
+  $("howHire").onclick = () => { $("how").classList.remove("open"); openHire(); };
+}
+
+// -- switching projects (like switching repositories) ----------------------------
+function renderPmenu() {
+  const cur = state.settings.project, list = state.projects || [];
+  const item = p => `<div class="item ${p.path === cur ? "cur" : ""}" data-switch="${esc(p.path)}" title="${esc(p.path)}">
+      <div class="ic">${esc((p.name[0] || "?").toUpperCase())}</div>
+      <div class="tx"><div class="n">${esc(p.name)}</div><div class="p">${p.repo ? "GitHub · " + esc(p.repo) : esc(p.path)}${p.chat ? " · has a chat" : ""}</div></div>
+      ${p.path === cur ? `<span class="now">Open</span>` : ""}</div>`;
+  $("pmenu").innerHTML = `<div class="eyebrow">Your projects</div>
+    ${list.length ? list.map(item).join("") : `<div class="item" style="cursor:default"><div class="tx"><div class="p">No projects yet.</div></div></div>`}
+    <div class="sep"></div>
+    <div class="item act" data-pm="github"><div class="ic">+</div><div class="tx"><div class="n">Open one of your GitHub projects</div></div></div>
+    <div class="item act" data-pm="folder"><div class="ic">+</div><div class="tx"><div class="n">Open a folder on this PC</div></div></div>`;
+}
+function togglePmenu(force) {
+  const m = $("pmenu"), open = force ?? !m.classList.contains("open");
+  if (open) { renderPmenu(); const r = $("projectChip").getBoundingClientRect(); m.style.left = r.left + "px"; m.style.top = (r.bottom + 8) + "px"; }
+  m.classList.toggle("open", open);
 }
 function renderAll() { renderHeader(); refreshPanels(); renderSetup(); renderUpdate(); renderGithubChip(); }
 
@@ -935,8 +1126,9 @@ async function send() {
 }
 function autosize() { const t = $("input"); t.style.height = "auto"; t.style.height = Math.min(t.scrollHeight, 200) + "px"; }
 async function useProject(path) {
-  try { await api("/api/project", { path }); state = await api("/api/state"); $("projectInput").value = state.settings.project; renderAll(); refreshGithub();
-        toast(`Your team is now working in ${state.settings.project.split(/[\\/]/).filter(Boolean).pop()}.`); }
+  try { const pr = await api("/api/project", { path }); state = await api("/api/state"); $("projectInput").value = state.settings.project; renderAll(); refreshGithub();
+        const pname = state.settings.project.split(/[\\/]/).filter(Boolean).pop(), had = (pr.projects || []).find(x => x.path === pr.project);
+        toast(had && had.chat ? `Back in ${pname}. Its chat is just as you left it.` : `Your team is now working in ${pname}.`); }
   catch (e) { toast(e.message); }
 }
 
@@ -945,7 +1137,35 @@ document.addEventListener("click", async (e) => {
   if (e.target.id === "checkUpdates") {
     e.target.textContent = "Checking…";
     try { const r = await api("/api/update/check", {}); state.update = r.update; renderUpdate();
-          toast(r.update.error || (r.update.available ? `QoreBit ${r.update.latest} is ready to install.` : "You have the newest QoreBit.")); }
+          if (r.update.error || !r.update.available) toast(r.update.error || "You have the newest QoreBit."); }
+    catch (err) { toast(err.message); }
+    return;
+  }
+  if (e.target.closest("[data-install-update]")) { openUpdate(); return; }
+  if (e.target.closest("[data-how]")) { openHow(); return; }
+  if (e.target.closest("[data-boss-back]")) {
+    if (busy) return toast("Wait until the team is done, then try again.");
+    const r = await api("/api/manager/back", {}); state.team = r.team; refreshPanels();
+    return toast(`${atlas.nickname} is back. If your Claude plan is still used up, ${nova.nickname} takes over again by itself.`);
+  }
+  const sw = e.target.closest("[data-switch]");
+  if (sw) { togglePmenu(false); if (sw.dataset.switch !== state.settings.project) useProject(sw.dataset.switch); return; }
+  const pm = e.target.closest("[data-pm]");
+  if (pm) {
+    togglePmenu(false);
+    if (pm.dataset.pm === "github") openRepos();
+    else { const r = await api("/api/browse", {}); if (r.path) useProject(r.path); }
+    return;
+  }
+  if (!e.target.closest("#pmenu") && !e.target.closest("#projectChip")) togglePmenu(false);
+  const fire = e.target.closest("[data-fire]");
+  if (fire) {
+    const app = fire.dataset.fireApp, name = fire.dataset.fire, firing = fire.dataset.rehire === undefined;
+    const who = app ? `everyone ${appInfo(app).title} brings (${((state.team.by_app || {})[app] || []).map(p => p.nickname).join(", ")})` : (people[name] || {}).nickname || name;
+    if (firing && !(await ask({ title: `Let ${esc(who)} go?`, text: `They leave the team and ${boss.nickname} stops giving them work. Nobody else is affected. You can rehire them any time from Hire.`, ok: "Let them go", danger: true }))) return;
+    try { const r = await api("/api/fire", app ? { app, fire: firing } : { name, fire: firing }); state.team = r.team;
+      $("profileBg").classList.remove("open"); refreshPanels(); renderHire();
+      toast(firing ? "Done. They're off the team." : "Welcome back! They're on the team again."); }
     catch (err) { toast(err.message); }
     return;
   }
@@ -983,7 +1203,7 @@ $("send").onclick = send;
 $("input").addEventListener("keydown", e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(); } });
 $("input").addEventListener("input", autosize);
 $("setupBtn").onclick = openSetup;
-$("projectChip").onclick = openSetup;
+$("projectChip").onclick = () => togglePmenu();
 $("githubChip").onclick = openGithub;
 $("hireBtn").onclick = openHire; $("hireCta").onclick = openHire; $("openHireFromSetup").onclick = () => { $("setup").classList.remove("open"); openHire(); };
 $("closeHire").onclick = () => $("hire").classList.remove("open");
@@ -994,24 +1214,23 @@ $("recheck").onclick = async () => { $("recheck").disabled = true; try { await r
 $("usageRefresh").onclick = async () => { $("usageRefresh").textContent = "Checking…"; await api("/api/usage", { force: true }).catch(() => {});
   setTimeout(() => $("usageRefresh").textContent = "Refresh", 4000); };
 $("useProject").onclick = () => { renderSetup.changing = false; useProject($("projectInput").value); };
+$("autostart").onchange = async (e) => { const r = await api("/api/settings", { autostart: e.target.checked }); state.settings = r.settings;
+  toast(e.target.checked ? "QoreBit will open by itself when your computer starts." : "QoreBit won't open by itself anymore."); };
 $("changeProject").onclick = () => { renderSetup.changing = true; $("projectInput").value = ""; renderSetup(); };
 $("fromGithub").onclick = openRepos;
 $("closeRepos").onclick = () => $("repos").classList.remove("open");
 $("repoFilter").addEventListener("input", renderRepos);
 $("projectInput").addEventListener("keydown", e => { if (e.key === "Enter") { renderSetup.changing = false; useProject($("projectInput").value); } });
 $("browse").onclick = async () => { const r = await api("/api/browse", {}); if (r.path) { $("projectInput").value = r.path; renderSetup.changing = false; useProject(r.path); } };
-$("newChat").onclick = async () => { if (busy && !confirm("The team is still working. Stop them and start a new chat?")) return; await api("/api/new", {}); };
+$("newChat").onclick = async () => { if (busy && !(await ask({ title: "Start a new chat?", text: "The team is still working. Starting a new chat stops them.", ok: "Stop and start fresh" }))) return; await api("/api/new", {}); };
+$("howBtn").onclick = openHow;
 $("effort").onchange = async () => { const r = await api("/api/settings", { effort: $("effort").value }); state.settings = r.settings;
   toast(`${boss.nickname}'s focus: ${FOCUS[r.settings.effort]}.${["xhigh", "max"].includes(r.settings.effort) ? " Deeper thinking uses more of your Claude plan." : ""}`); };
 $("editTeam").onclick = async () => { const r = await api("/api/open", { what: "team" }); toast(r.opened ? "After saving the team file, press Check again." : "Team file: " + r.path); };
 $("openLogs").onclick = async () => { const r = await api("/api/open", { what: "logs" }); if (!r.opened) toast("Past conversations: " + r.path); };
-$("updateBtn").onclick = async () => {
-  const u = state.update;
-  const warn = busy ? "\n\nThe team is still working: updating stops them." : "";
-  if (!confirm(`Update QoreBit to ${u.latest}?\n\nQoreBit closes, installs the update and opens again. Your settings, team and project stay.${warn}`)) return;
-  try { const r = await api("/api/update/install", {}); state.update = r.update; renderUpdate(); } catch (e) { toast(e.message); }
-};
-document.addEventListener("keydown", e => { if (e.key === "Escape") document.querySelectorAll(".modal-bg.open").forEach(m => m.classList.remove("open")); });
+$("updateBtn").onclick = openUpdate;
+document.addEventListener("keydown", e => { if (e.key === "Escape") togglePmenu(false);
+  if (e.key === "Escape") document.querySelectorAll(".modal-bg.open").forEach(m => m.classList.remove("open")); });
 
 async function poll() {
   try {
@@ -1037,6 +1256,7 @@ setInterval(() => api("/api/ping", {}).catch(() => {}), 20000);
   catch (e) { $("chat").innerHTML = `<div class="oops"><div class="bubble">QoreBit couldn't start properly (${esc(e.message)}). Close this window and open QoreBit again.</div></div>`; return; }
   renderAll(); welcome(); setBusy(state.busy);
   if (needsSetup()) openSetup();
+  lastUpdate();
   refreshGithub();
   poll();
 })();

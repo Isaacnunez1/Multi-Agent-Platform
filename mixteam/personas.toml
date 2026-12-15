@@ -8,10 +8,17 @@
 #       bowtie, earring)
 
 [manager]
-nickname = "Claude"
-title = "Your manager"
+nickname = "Atlas"
+title = "Manager"
 personality = "Calm, warm and decisive. Thinks before acting, gives credit to the team, and keeps you in the loop without fuss."
 look = { skin = "#f2c6a0", hair = "wavy", hair_color = "#6b3e26", shirt = "#c9734f", bg = "#d9b77e", extras = ["tie", "glasses"] }
+
+# Stands in for the manager while your Claude plan is out of usage (runs on ChatGPT).
+[manager_backup]
+nickname = "Nova"
+title = "Acting manager"
+personality = "Quick, organised and upbeat. Keeps the team moving while Atlas rests, and hands back the moment Atlas returns."
+look = { skin = "#d9a27c", hair = "ponytail", hair_color = "#1f1a17", shirt = "#6f8fa8", bg = "#9fb4c7", extras = ["earring", "star"] }
 
 ["Haiku Scout"]
 nickname = "Pip"

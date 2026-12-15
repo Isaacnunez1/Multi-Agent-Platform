@@ -42,11 +42,13 @@ def fetch(url: str, timeout: int = 20):
 
 
 class Updater:
-    def __init__(self, on_ready_to_install=None):
+    def __init__(self, on_ready_to_install=None, home: Path | None = None):
         self.on_ready_to_install = on_ready_to_install  # called with the installer path
+        self.home = home
         self.lock = threading.Lock()
         self.info = {"current": current_version(), "latest": "", "available": False, "notes": "",
-                     "page": RELEASES_PAGE, "state": "idle", "error": "", "progress": 0, "checked": 0}
+                     "page": RELEASES_PAGE, "state": "idle", "error": "", "progress": 0, "checked": 0,
+                     "last": pending_result(home, current_version()) if home else {}}
         self.asset: dict | None = None
 
     def snapshot(self) -> dict:
@@ -114,19 +116,56 @@ class Updater:
             if target.read_bytes()[:2] != b"MZ":
                 raise RuntimeError("the download isn't a Windows program")
             self._set(state="installing", progress=100)
+            if self.home:
+                note_pending(self.home, self.info["current"], self.info["latest"], self.home / "update.log")
             if self.on_ready_to_install:
                 self.on_ready_to_install(target)
         except Exception as e:
             self._set(state="error", error=f"Update failed: {e}"[:300])
 
 
-def run_installer_after_exit(installer: Path) -> None:
-    """Starts the installer a few seconds from now, from a process outside QoreBit's folder,
-    so QoreBit can close first and its files can be replaced. The installer runs silently
-    and reopens QoreBit when it finishes."""
-    path = str(installer).replace("'", "''")
-    script = (f"Start-Sleep -Seconds 3; Start-Process -FilePath '{path}' "
-              "-ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART','/CLOSEAPPLICATIONS'")
-    subprocess.Popen(["powershell", "-NoProfile", "-WindowStyle", "Hidden", "-Command", script],
-                     creationflags=0x00000008 | 0x00000200 | 0x08000000,  # detached, new group, no window
+APP_ID = "{8F1B6C2E-4C1D-4E7A-9B1E-6C2D9A7E5F31}"
+INSTALLER_FLAGS = ["/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/CLOSEAPPLICATIONS", "/FORCECLOSEAPPLICATIONS"]
+
+
+def installer_command(installer: Path, log: Path) -> list[str]:
+    return [str(installer), *INSTALLER_FLAGS, f"/LOG={log}"]
+
+
+def run_installer_after_exit(installer: Path, log: Path) -> None:
+    """Starts the installer right away, as a process of its own (not a child of QoreBit, and with
+    no PowerShell in between). The installer waits for QoreBit to close, closes anything of
+    QoreBit's still running, replaces the files and opens QoreBit again."""
+    subprocess.Popen(installer_command(installer, log), cwd=str(installer.parent),
+                     creationflags=0x00000008 | 0x00000200 | 0x01000000,  # detached, new group, breakaway
                      close_fds=True)
+
+
+def note_pending(home: Path, current: str, latest: str, log: Path) -> None:
+    (home / "update.json").write_text(json.dumps({"from": current, "to": latest, "log": str(log),
+                                                  "at": time.time()}), encoding="utf-8")
+
+
+def pending_result(home: Path, current: str) -> dict:
+    """After an update: {"updated": "0.1.8"} if it worked, {"failed": ..., "log": tail} if not."""
+    f = home / "update.json"
+    if not f.exists():
+        return {}
+    try:
+        info = json.loads(f.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        info = {}
+    try:
+        f.unlink()
+    except OSError:
+        pass
+    if not info.get("to") or not current:
+        return {}
+    if parse(current) >= parse(info["to"]):
+        return {"updated": current}
+    tail = ""
+    try:
+        tail = "\n".join(Path(info.get("log", "")).read_text(encoding="utf-8", errors="replace").splitlines()[-12:])
+    except OSError:
+        pass
+    return {"failed": info["to"], "log": tail}

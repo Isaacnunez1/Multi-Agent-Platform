@@ -12,6 +12,7 @@ import signal
 import subprocess
 import threading
 import time
+import tomllib
 from pathlib import Path
 
 from .apps import NO_WINDOW
@@ -26,10 +27,16 @@ MANAGER_DENIED = ["Edit", "Write", "NotebookEdit", "Bash", "Agent", "Task"]
 APPEND = ("You are {name}, the manager, inside the QoreBit desktop app. Your personality: {personality} "
           "The user cannot approve tool permissions here, and you cannot edit files or run commands "
           "yourself: hand all such work to employees with the team tools, cheapest capable employee "
-          "first. Start by calling team_members. Talk to the user like a friendly person, not a "
+          "first. Call team_members once at the start of a chat (not every turn). Talk to the user like a friendly person, not a "
           "report: short, warm, plain words, no jargon. Call employees by their names and say who did what. "
           "Each employee has a position (their job title) where they excel: give each job to the person "
-          "whose position fits it. When someone new joins, they add to the team and never replace anyone.")
+          "whose position fits it. When someone new joins, they add to the team and never replace anyone. "
+          "Be quick: answer simple questions yourself without calling anyone; give a small task to ONE "
+          "employee, not several; only bring in more people (or a reviewer) when the job is big or risky; "
+          "don't re-check work that already says it passed. Keep delegated tasks short and clear. "
+          "Your replies: a few short sentences or a brief list in plain language, saying what was done and "
+          "what it means for the user. No code, file dumps or technical detail unless the user asks for "
+          "the details; then give them in full.")
 
 
 class Feed:
@@ -66,6 +73,12 @@ def tool_summary(name: str, args: dict) -> str:
     return f"{short} {json.dumps(args)[:200]}"
 
 
+def is_out_of_usage(text: str) -> bool:
+    low = text.lower()
+    return any(w in low for w in ("usage limit", "hit your limit", "limit reached", "out of usage", "out of extra usage",
+                                  "credit balance is too low"))
+
+
 def explain_failure(text: str) -> str:
     low = text.lower()
     if any(w in low for w in ("usage limit", "rate limit", "limit reached", "quota", "429")):
@@ -81,10 +94,13 @@ class Manager:
         self.proc: subprocess.Popen | None = None
         self.thread: threading.Thread | None = None
         self.session_id: str | None = None
+        self.chat_start = 0   # where this chat starts in the feed
         self.log_dir: Path | None = None
         self.stopping = False
         self.lock = threading.Lock()
         self.after_turn = None   # called with (your message, ok) when a turn ends
+        self.reset_hint = None   # returns when Claude's plan resets (epoch seconds), if known
+        self.save_settings = lambda: None
         threading.Thread(target=self._tail_jobs, daemon=True).start()
 
     # -- public ------------------------------------------------------------------
@@ -116,18 +132,187 @@ class Manager:
         if self.thread:
             self.thread.join(timeout=10)
         self.session_id, self.log_dir = None, None
-        self.feed.add("new_chat")
+        self.chat_start = self.feed.add("new_chat")["id"] + 1
 
-    # -- one turn ------------------------------------------------------------------
-    def command(self, claude: str, project: Path) -> list[str]:
+    # -- who runs the team this turn ---------------------------------------------------
+    def claude_on_break(self) -> bool:
+        return float(self.settings.get("claude_break_until") or 0) > time.time()
+
+    def leader(self) -> str:
+        """"claude" normally; "codex" while Claude's plan is out of usage (if ChatGPT is set up)."""
+        if self.claude_on_break() and shutil.which("codex"):
+            return "codex"
+        return "claude"
+
+    def claude_seats(self) -> list[str]:
+        try:
+            team = tomllib.loads(self.team_file.read_text(encoding="utf-8"))
+        except (OSError, tomllib.TOMLDecodeError):
+            return []
+        return [a["name"] for a in team.get("agents", []) if (a.get("cli") or [""])[0] == "claude"]
+
+    def backup_model(self) -> str:
+        """The strongest ChatGPT model on the team (the one GPT Extra High uses)."""
+        try:
+            team = tomllib.loads(self.team_file.read_text(encoding="utf-8"))
+        except (OSError, tomllib.TOMLDecodeError):
+            return ""
+        for a in sorted(team.get("agents", []), key=lambda a: -int(a.get("cost", 0))):
+            cli = a.get("cli") or []
+            if cli[:1] == ["codex"] and "-m" in cli:
+                return cli[cli.index("-m") + 1]
+        return ""
+
+    def mcp_args(self, project: Path, extra_bench: list[str] = ()) -> list[str]:
         if self.log_dir is None:
             self.log_dir = self.runs_dir / time.strftime("%Y%m%d-%H%M%S")
             self.log_dir.mkdir(parents=True, exist_ok=True)
-        mcp = {"mcpServers": {"team": {
-            "command": python_console(),
-            "args": [str(ROOT / "mcp_server.py"), "--workspace", str(project),
-                     "--team", str(self.team_file), "--log-dir", str(self.log_dir),
-                     *[a for name in self.settings.get("bench", []) for a in ("--bench", name)]]}}}
+        benched = [*self.settings.get("bench", []), *self.settings.get("fired", []), *extra_bench]
+        return [str(ROOT / "mcp_server.py"), "--workspace", str(project), "--team", str(self.team_file),
+                "--log-dir", str(self.log_dir), *[a for name in dict.fromkeys(benched) for a in ("--bench", name)]]
+
+    def codex_command(self, codex: str, project: Path) -> list[str]:
+        """GPT as the stand-in manager: same team tools, read-only, no shell of its own."""
+        args = self.mcp_args(project, self.claude_seats())   # Claude's people are on break too
+        effort = {"low": "low", "medium": "medium", "high": "high"}.get(self.settings.get("effort"), "xhigh")
+        cmd = [codex, "exec", "--json", "--skip-git-repo-check", "--sandbox", "read-only", "-C", str(project),
+               "-c", f"model_reasoning_effort={json.dumps(effort)}",
+               "-c", f"mcp_servers.team.command={json.dumps(python_console())}",
+               "-c", f"mcp_servers.team.args={json.dumps(args)}",
+               "-c", "mcp_servers.team.startup_timeout_sec=120",
+               "-c", "mcp_servers.team.tool_timeout_sec=900"]
+        model = self.backup_model()
+        if model:
+            cmd += ["-m", model]
+        return cmd + ["-"]
+
+    def backup_prompt(self, text: str) -> str:
+        """Codex starts fresh each turn: give it the manager's brief and the chat so far."""
+        me = personas().get("manager_backup", {})
+        boss = personas().get("manager", {}).get("nickname", "Atlas")
+        said = [e for e in self.feed.since(self.chat_start) if e["type"] in ("you", "manager")][-13:-1]
+        history = "\n".join(f"{'USER' if e['type'] == 'you' else 'MANAGER'}: {e.get('text', '')[:1500]}" for e in said)
+        brief = APPEND.format(name=me.get("nickname", "the acting manager"),
+                              personality=me.get("personality", "Calm, quick and organised."))
+        return (f"{brief} You are standing in for {boss}, the usual manager, whose Claude plan is out of usage "
+                "for now; Claude's employees are on break too. You have the team tools (team_members, delegate, "
+                "consult, results) and must not edit files or run commands yourself.\n\n"
+                + (f"THE CONVERSATION SO FAR:\n{history}\n\n" if history else "") + f"THE USER NOW SAYS:\n{text}")
+
+    # -- one turn ------------------------------------------------------------------
+    def _turn(self, text: str, project: Path) -> None:
+        started = time.time()
+        refresh_path()
+        ok = False
+        if self.leader() == "claude":
+            ok, detail = self._run_claude(text, project)
+            if not ok and not self.stopping and is_out_of_usage(detail) and shutil.which("codex"):
+                until = (self.reset_hint() if self.reset_hint else None) or time.time() + 3600
+                self.settings["claude_break_until"] = until
+                self.settings["claude_break_from"] = time.time()
+                self.save_settings()
+                me, boss = personas().get("manager_backup", {}), personas().get("manager", {})
+                self.feed.add("handover", nickname=me.get("nickname", "Nova"), boss=boss.get("nickname", "Atlas"),
+                              until=until, look=me.get("look", {}), title=me.get("title", "Acting manager"))
+                ok, detail = self._run_codex(text, project)
+            elif not ok and not self.stopping:
+                self._report(detail)
+        else:
+            ok, detail = self._run_codex(text, project)
+        if not ok and not self.stopping and self.leader() == "codex":
+            self._report(detail, backup=True)
+        self.feed.add("turn_done", seconds=round(time.time() - started), ok=ok)
+        if self.after_turn:
+            try:
+                self.after_turn(text, ok)
+            except Exception as e:
+                self.feed.add("notice", text=f"After this turn: {e}")
+
+    def _report(self, detail: str, backup: bool = False) -> None:
+        hint = "" if backup else explain_failure(detail)
+        self.feed.add("error", text=(hint + "\n\n" if hint else "") + (detail or "The manager stopped unexpectedly."))
+
+    def _spawn(self, cmd: list[str], project: Path, stdin_text: str):
+        env = dict(os.environ, MCP_TIMEOUT="120000", MCP_TOOL_TIMEOUT="900000", PYTHONIOENCODING="utf-8")
+        self.proc = subprocess.Popen(
+            cmd, cwd=project, env=env, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+            text=True, encoding="utf-8", errors="replace", creationflags=NO_WINDOW, start_new_session=not WINDOWS)
+        err: list[str] = []
+        threading.Thread(target=lambda: err.extend(self.proc.stderr), daemon=True).start()
+        try:
+            self.proc.stdin.write(stdin_text)
+            self.proc.stdin.close()
+        except OSError:
+            pass
+        return err
+
+    def _run_claude(self, text: str, project: Path) -> tuple[bool, str]:
+        claude = shutil.which("claude")
+        if not claude:
+            return False, "Claude Code isn't installed. Open Settings to install it."
+        self.feed.add("thinking")
+        try:
+            err = self._spawn(self.command(claude, project), project, text)
+        except OSError as e:
+            return False, f"Couldn't start Claude Code: {e}"
+        state = {"said": False, "result": None}
+        for line in self.proc.stdout:
+            try:
+                self.handle(json.loads(line), state)
+            except (json.JSONDecodeError, AttributeError, TypeError):
+                continue
+        code = self.proc.wait()
+        result = state["result"]
+        ok = code == 0 and result is not None and not result.get("is_error")
+        detail = "".join(err).strip()[-2500:]
+        if result and result.get("is_error"):
+            detail = (str(result.get("result") or result.get("subtype") or "") + "\n" + detail).strip()
+        return ok, detail or ("" if ok else f"Claude Code exited with code {code}.")
+
+    def _run_codex(self, text: str, project: Path) -> tuple[bool, str]:
+        codex = shutil.which("codex")
+        if not codex:
+            return False, "Claude is out of usage and ChatGPT (Codex) isn't set up, so nobody can stand in."
+        self.feed.add("thinking", backup=True)
+        try:
+            err = self._spawn(self.codex_command(codex, project), project, self.backup_prompt(text))
+        except OSError as e:
+            return False, f"Couldn't start Codex: {e}"
+        state = {"said": False, "done": False, "error": ""}
+        for line in self.proc.stdout:
+            try:
+                self.handle_codex(json.loads(line), state)
+            except (json.JSONDecodeError, AttributeError, TypeError):
+                continue
+        code = self.proc.wait()
+        ok = code == 0 and state["done"] and not state["error"]
+        return ok, (state["error"] or "".join(err).strip()[-2500:] or ("" if ok else f"Codex exited with code {code}."))
+
+    def handle_codex(self, ev: dict, state: dict) -> None:
+        kind, item = ev.get("type"), ev.get("item") or {}
+        if kind == "item.completed" and item.get("type") == "agent_message" and str(item.get("text", "")).strip():
+            state["said"] = True
+            self.feed.add("manager", text=item["text"], backup=True)
+        elif kind == "item.started" and item.get("type") == "mcp_tool_call":
+            args = item.get("arguments") or {}
+            if isinstance(args, str):
+                try:
+                    args = json.loads(args)
+                except json.JSONDecodeError:
+                    args = {}
+            name = str(item.get("tool", ""))
+            self.feed.add("tool", name=name, text=tool_summary(name, args),
+                          args={k: v for k, v in args.items() if k in ("agent", "task", "agents", "question", "job_ids")})
+        elif kind == "turn.completed":
+            state["done"] = True
+        elif kind == "turn.failed":
+            state["error"] = str((ev.get("error") or {}).get("message") or "The stand-in manager stopped.")
+        elif kind == "error" and not state["error"]:
+            state["error"] = str(ev.get("message") or "")
+
+
+    def command(self, claude: str, project: Path) -> list[str]:
+        mcp = {"mcpServers": {"team": {"command": python_console(), "args": self.mcp_args(project)}}}
         mcp_file = self.log_dir / "mcp.json"
         mcp_file.write_text(json.dumps(mcp, indent=2), encoding="utf-8")
         cmd = [claude, "-p", "--output-format", "stream-json", "--verbose",
@@ -146,57 +331,6 @@ class Manager:
         me = personas().get("manager", {})
         return APPEND.format(name=me.get("nickname", "the manager"),
                              personality=me.get("personality", "Calm, warm and decisive."))
-
-    def _turn(self, text: str, project: Path) -> None:
-        started = time.time()
-        refresh_path()
-        claude = shutil.which("claude")
-        if not claude:
-            self.feed.add("error", text="Claude Code isn't installed. Open Setup to install it.")
-            self.feed.add("turn_done", seconds=0, ok=False)
-            return
-        env = dict(os.environ, MCP_TIMEOUT="120000", MCP_TOOL_TIMEOUT="900000", PYTHONIOENCODING="utf-8")
-        self.feed.add("thinking")
-        try:
-            self.proc = subprocess.Popen(
-                self.command(claude, project), cwd=project, env=env, stdin=subprocess.PIPE,
-                stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, encoding="utf-8",
-                errors="replace", creationflags=NO_WINDOW, start_new_session=not WINDOWS)
-        except OSError as e:
-            self.feed.add("error", text=f"Couldn't start Claude Code: {e}")
-            self.feed.add("turn_done", seconds=0, ok=False)
-            return
-        err: list[str] = []
-        threading.Thread(target=lambda: err.extend(self.proc.stderr), daemon=True).start()
-        try:
-            self.proc.stdin.write(text)
-            self.proc.stdin.close()
-        except OSError:
-            pass
-        state = {"said": False, "result": None}
-        for line in self.proc.stdout:
-            line = line.strip()
-            if not line:
-                continue
-            try:
-                self.handle(json.loads(line), state)
-            except (json.JSONDecodeError, AttributeError, TypeError):
-                continue
-        code = self.proc.wait()
-        result = state["result"]
-        ok = code == 0 and result is not None and not result.get("is_error")
-        if not ok and not self.stopping:
-            detail = "".join(err).strip()[-2500:]
-            if result and result.get("is_error"):
-                detail = (str(result.get("result") or result.get("subtype") or "") + "\n" + detail).strip()
-            hint = explain_failure(detail)
-            self.feed.add("error", text=(hint + "\n\n" if hint else "") + (detail or f"Claude Code exited with code {code}."))
-        self.feed.add("turn_done", seconds=round(time.time() - started), ok=ok)
-        if self.after_turn:
-            try:
-                self.after_turn(text, ok)
-            except Exception as e:
-                self.feed.add("notice", text=f"After this turn: {e}")
 
     def handle(self, ev: dict, state: dict) -> None:
         kind = ev.get("type")

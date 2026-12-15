@@ -157,3 +157,53 @@ def test_manager_may_name_employees_any_way(app):
     answers = asyncio.run(go())
     assert all(t.startswith("Started job-") for t in answers[:3]), answers
     assert answers[3].startswith("Unknown teammate")
+
+
+OUT_OF_USAGE_CLAUDE = r'''import json, sys
+sys.stdin.read()
+print(json.dumps({"type": "result", "is_error": True, "result": "Claude AI usage limit reached|1900000000"}))
+sys.exit(1)
+'''
+
+STANDIN_CODEX = r'''import json, sys
+args = sys.argv[1:]
+prompt = sys.stdin.read()
+assert "standing in for" in prompt and "THE USER NOW SAYS" in prompt, prompt
+team = next(a for a in args if a.startswith("mcp_servers.team.args="))
+benched = json.loads(team.split("=", 1)[1])
+print(json.dumps({"type": "thread.started", "thread_id": "t1"}))
+print(json.dumps({"type": "item.started", "item": {"type": "mcp_tool_call", "server": "team", "tool": "team_members", "arguments": {}}}))
+print(json.dumps({"type": "item.completed", "item": {"type": "agent_message", "text": "Nova here. benched=" + ",".join(benched[i + 1] for i, a in enumerate(benched) if a == "--bench")}}))
+print(json.dumps({"type": "turn.completed", "usage": {}}))
+'''
+
+
+def test_standin_manager_when_claude_runs_out(app, monkeypatch):
+    a, base, token, tmp = app
+    bin_dir = tmp / "bin"
+    for name, code in (("claude", OUT_OF_USAGE_CLAUDE), ("codex", STANDIN_CODEX)):
+        (tmp / f"{name}_fake.py").write_text(code)
+        exe = bin_dir / name
+        exe.write_text(f"#!/bin/sh\nexec {sys.executable} {tmp / (name + '_fake.py')} \"$@\"\n")
+        exe.chmod(exe.stat().st_mode | stat.S_IEXEC)
+    (a.home / "team.toml").write_text(TEAM.replace('cli = ["fakeai"', 'cli = ["claude"', 1))
+    a._claude_resets = lambda: None
+    a.manager.reset_hint = lambda: 2_000_000_000.0
+    project = tmp / "proj"
+    project.mkdir()
+    call(base, token, "/api/project", {"path": str(project)})
+    call(base, token, "/api/chat", {"text": "hello"})
+    events = wait_turn(base, token)
+    kinds = [e["type"] for e in events]
+    assert "handover" in kinds and "error" not in kinds, events
+    said = [e for e in events if e["type"] == "manager"]
+    assert said and said[-1].get("backup") and said[-1]["text"].startswith("Nova here.") and "Clerk" in said[-1]["text"]  # Claude people rest
+    assert a.settings["claude_break_until"] == 2_000_000_000.0
+    team = call(base, token, "/api/state")["team"]
+    assert team["leader"] == "codex"
+    # the next turn goes straight to the stand-in
+    since = len(call(base, token, "/api/events?since=0")["events"])
+    call(base, token, "/api/chat", {"text": "and again"})
+    events = wait_turn(base, token, since)
+    assert "handover" not in [e["type"] for e in events]
+    assert call(base, token, "/api/manager/back", {})["team"]["leader"] == "claude"

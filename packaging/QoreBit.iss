@@ -29,7 +29,8 @@ SolidCompression=yes
 WizardStyle=modern
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
-CloseApplications=yes
+CloseApplications=force
+SetupLogging=yes
 CloseApplicationsFilter=*.exe,*.dll,*.pyd
 RestartApplications=no
 
@@ -45,6 +46,10 @@ Type: filesandordirs; Name: "{localappdata}\Programs\MixTeam"
 Type: files; Name: "{autoprograms}\MixTeam.lnk"
 Type: files; Name: "{autodesktop}\MixTeam.lnk"
 
+[Registry]
+; QoreBit adds itself to "open when I sign in" (a setting in the app). Uninstalling removes it.
+Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: none; ValueName: "QoreBit"; Flags: uninsdeletevalue
+
 [Files]
 Source: "..\build\QoreBit\*"; DestDir: "{app}"; Flags: recursesubdirs createallsubdirs ignoreversion
 
@@ -56,3 +61,26 @@ Name: "{autodesktop}\QoreBit"; Filename: "{app}\python\pythonw.exe"; Parameters:
 Filename: "{app}\python\pythonw.exe"; Parameters: """{app}\app\QoreBit.pyw"""; WorkingDir: "{app}\app"; Description: "Open QoreBit now"; Flags: nowait postinstall skipifsilent
 ; In-app updates install silently: reopen QoreBit afterwards.
 Filename: "{app}\python\pythonw.exe"; Parameters: """{app}\app\QoreBit.pyw"""; WorkingDir: "{app}\app"; Flags: nowait skipifnotsilent
+
+[Code]
+// In-app updates start this installer while QoreBit is still closing. Give it a moment, then
+// close anything still running from QoreBit's folder (a helper the app started, say), so no
+// file is in use and the update can't fail halfway.
+function PrepareToInstall(var NeedsRestart: Boolean): String;
+var
+  Code: Integer;
+  Dir: String;
+begin
+  Result := '';
+  Dir := ExpandConstant('{app}');
+  StringChangeEx(Dir, '''', '''''', True);
+  if WizardSilent then
+    Sleep(3000);
+  Exec('powershell.exe',
+    '-NoProfile -NonInteractive -WindowStyle Hidden -Command "Get-CimInstance Win32_Process | ' +
+    'Where-Object { $_.ExecutablePath -and $_.ExecutablePath.StartsWith(''' + Dir + '\'', ' +
+    '[System.StringComparison]::OrdinalIgnoreCase) } | ' +
+    'ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }"',
+    '', SW_HIDE, ewWaitUntilTerminated, Code);
+  Sleep(1000);
+end;

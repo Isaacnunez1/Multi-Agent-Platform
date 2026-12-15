@@ -27,7 +27,7 @@ Rules:
 - Work only through your tools; paths are relative to the workspace root.
 - Read before you change. Keep changes small and in the style of the surrounding code.
 - Never invent results: report only what you saw in tool output.
-- When you finish an assignment, reply with a report that stands on its own: what you did, which files you touched (by path), what you ran and its result, and anything still open or uncertain."""
+- When you finish an assignment, reply with a short report that stands on its own. Its first line is "Summary: " and one or two plain sentences. Then, briefly: files you touched (by path), what you ran and its result, anything still open. No pasted code or long quotes."""
 
 LEAD_RULES = """
 You are the lead and the only one who talks to the user. Your team:

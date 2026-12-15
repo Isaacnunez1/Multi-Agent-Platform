@@ -16,7 +16,7 @@ from .config import Seat
 WORKER_RULES = """You are {name}, one member of a software team of different AIs working in the same project folder. The lead gave you the assignment below. Teammates share the files, not your conversation.
 Your job on this team: {about}{persona}
 {mode}
-When you finish, reply with a report that stands on its own: what you did, which files you touched (by path), what you ran and its result, and anything still open or uncertain. Never invent results you did not see.
+When you finish, reply with a short report that stands on its own. Its FIRST line is "Summary: " and one or two plain sentences a non-programmer understands (what you did or found, and whether it worked). Then, briefly: files you touched (by path), what you ran and its result, anything still open. Keep it under about 15 lines: no pasted code, no long quotes, no essays; the files hold the work. Never invent results you did not see.
 
 ASSIGNMENT:
 {task}"""

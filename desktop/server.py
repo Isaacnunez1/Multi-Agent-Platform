@@ -5,6 +5,7 @@ window was opened with, so other programs and web pages can't drive your team.
 """
 
 import json
+import webbrowser
 import os
 import secrets
 import subprocess
@@ -16,8 +17,9 @@ from urllib.parse import parse_qs, urlparse
 
 from mixteam import config as cfg
 
-from . import apps
+from . import apps, autostart
 from .github import GitHub
+from .chats import Chats, repo_of
 from .manager import Feed, Manager
 from .usage import Usage
 from .updater import Updater, run_installer_after_exit
@@ -37,13 +39,17 @@ class App:
         self.home = home or data_dir()
         self.home.mkdir(parents=True, exist_ok=True)
         self.settings_file = self.home / "settings.json"
-        self.settings = {"model": "claude-opus-5-5", "effort": "high", "project": "", "recent": [], "bench": [],
-                         "autosave": True}
+        self.settings = {"model": "claude-opus-5-5", "effort": "medium", "project": "", "recent": [], "bench": [],
+                         "autosave": True, "autostart": True}
         if self.settings_file.exists():
             try:
                 self.settings.update(json.loads(self.settings_file.read_text(encoding="utf-8")))
             except (OSError, json.JSONDecodeError):
                 pass
+        if not self.settings.get("quicker"):  # 0.1.8: answers come faster at Balanced; Thorough was the old default
+            if self.settings.get("effort") == "high":
+                self.settings["effort"] = "medium"
+            self.settings["quicker"] = True
         self.team_file = team_file(self.home)
         self.feed = Feed()
         self.manager = Manager(self.feed, self.settings, self.team_file, self.home / "runs")
@@ -52,12 +58,20 @@ class App:
         self.github = GitHub()
         self.usage = Usage()
         self.manager.after_turn = self._after_turn
+        self.manager.reset_hint = self._claude_resets
+        self.manager.save_settings = self.save
+        self.chats = Chats(self.home / "chats.json")
+        self.chats.restore(self.settings.get("project", ""), self.manager)
         self.apps_cache: dict | None = None
         self.token = secrets.token_urlsafe(24)
         self.last_ping = time.time()
         self.quit_event = threading.Event()   # set when QoreBit should close (e.g. to update)
         self.window = None                     # the window's process, when QoreBit opened one
-        self.updater = Updater(self._install_and_quit)
+        self.updater = Updater(self._install_and_quit, self.home)
+        try:
+            autostart.apply(bool(self.settings.get("autostart", True)))
+        except OSError:
+            pass
 
     def start_update_checks(self) -> None:
         """Checks for a newer version now and every 6 hours."""
@@ -69,12 +83,53 @@ class App:
 
     def _after_turn(self, text: str, ok: bool) -> None:
         self.usage.refresh(force=True)
+        if self.manager.claude_on_break():
+            snap = self.usage.snapshot()
+            data = snap.get("claude") or {}
+            if data.get("ok") and snap.get("checked", 0) > self.settings.get("claude_break_from", 0) + 60 \
+                    and all(w.get("used", 100) < 95 for w in data.get("windows", [])):
+                self.end_claude_break()
         project = self.settings.get("project")
+        self.chats.stash(project, self.manager)
         if ok and project and self.settings.get("autosave", True):
             words = " ".join(text.split())
             said = self.github.save_now_blocking(project, "QoreBit: " + (words[:70] + ("…" if len(words) > 70 else "")))
             if said:
                 self.feed.add("saved", text=said, url=self.github.snapshot().get("url", ""))
+
+    def _claude_resets(self) -> float | None:
+        """When the Claude plan that ran out resets, from the plan usage meter."""
+        self.usage.refresh(force=True)
+        time.sleep(8)
+        data = self.usage.snapshot().get("claude") or {}
+        full = [w.get("resets") for w in data.get("windows", []) if w.get("used", 0) >= 99 and w.get("resets")]
+        return max(full) if full else None
+
+    def end_claude_break(self) -> None:
+        self.settings["claude_break_until"] = 0
+        self.save()
+        boss = cfg.personas().get("manager", {}).get("nickname", "Atlas")
+        self.feed.add("notice", text=f"{boss} is back and running the team again.")
+
+    def fire(self, body: dict) -> dict:
+        """Takes employees off the team (fire) or brings them back (rehire). Give one employee's
+        name, or an app to fire or rehire everyone it brings. Nobody else is affected."""
+        by_app = self.people_by_app()
+        if body.get("app"):
+            people = by_app.get(str(body["app"]), [])
+        else:
+            people = [p for ps in by_app.values() for p in ps if p["name"] == str(body.get("name", ""))]
+        if not people:
+            raise ValueError("Nobody to fire there.")
+        fired, firing = set(self.settings.get("fired", [])), body.get("fire", True) is not False
+        names = {p["name"] for p in people}
+        fired = fired | names if firing else fired - names
+        self.settings["fired"] = sorted(fired)
+        self.save()
+        who = ", ".join(p["nickname"] for p in people)
+        self.feed.add("notice", text=(f"You let {who} go. Everyone else stays on the team." if firing
+                                      else f"{who} {'is' if len(people) == 1 else 'are'} back on the team."))
+        return {"team": self.team()}
 
     def check_hires(self, team: dict) -> None:
         """Welcomes employees who just became available (their AI was installed). They join the
@@ -87,7 +142,7 @@ class App:
         new = [e for e in team.get("employees", []) if e["name"] not in self.settings["hired"]]
         if not new:
             return
-        boss = team.get("manager", {}).get("nickname", "Claude")
+        boss = team.get("manager", {}).get("nickname", "Atlas")
         for e in new:
             self.feed.add("hired", name=e["name"], nickname=e["nickname"], title=e["title"], look=e["look"],
                           about=e["about"], by=boss)
@@ -95,12 +150,15 @@ class App:
         self.save()
 
     def _install_and_quit(self, installer: Path) -> None:
-        run_installer_after_exit(installer)
-        time.sleep(1)  # let the window show "Installing…"
+        time.sleep(1.2)  # let the window show "Restarting…"
         self.quit()
+        run_installer_after_exit(installer, self.home / "update.log")
 
     def quit(self) -> None:
         self.manager.stop()
+        self.chats.stash(self.settings.get("project", ""), self.manager)
+        for name in list(self.signins.procs):
+            self.signins.cancel(name)
         if self.window is not None and self.window.poll() is None:
             self.window.terminate()
         self.quit_event.set()
@@ -114,14 +172,23 @@ class App:
             conf = cfg.load(self.team_file)
         except Exception as e:
             return {"error": f"team.toml has a problem: {e}", "employees": [], "skipped": []}
-        bench = set(self.settings.get("bench", []))
+        bench, fired = set(self.settings.get("bench", [])), set(self.settings.get("fired", []))
         employees = [{"name": s.name, "nickname": s.display, "title": s.title, "personality": s.personality,
                       "look": s.look, "about": s.about, "cost": s.cost, "plan": s.plan,
                       "app": s.cli[0] if s.cli else (s.provider.name if s.provider else ""),
-                      "read_only": s.read_only, "on_break": s.name in bench} for s in conf.workers]
+                      "read_only": s.read_only, "on_break": s.name in bench} for s in conf.workers
+                     if s.name not in fired]
+        standin = self.manager.leader() == "codex"
+        if standin:  # Claude's plan is out of usage: its people rest until it resets
+            for e in employees:
+                if e["app"] == "claude":
+                    e["on_break"], e["plan_break"] = True, True
         employees.sort(key=lambda e: e["on_break"])  # keeps cheapest-first within each group
         return {"employees": employees, "skipped": conf.skipped, "file": str(self.team_file),
-                "manager": cfg.personas().get("manager", {}), "by_app": self.people_by_app()}
+                "manager": cfg.personas().get("manager", {}), "by_app": self.people_by_app(),
+                "fired": sorted(fired), "backup": cfg.personas().get("manager_backup", {}),
+                "leader": "codex" if standin else "claude",
+                "claude_break_until": float(self.settings.get("claude_break_until") or 0) if standin else 0}
 
     def people_by_app(self) -> dict:
         """Who each AI app brings to the team (installed or not), for the Hire screen."""
@@ -149,7 +216,7 @@ class App:
         self.usage.refresh()
         return {"settings": self.settings, "efforts": EFFORTS, "busy": self.manager.busy,
                 "team": team, "apps": self.apps_cache, "usage": self.usage.snapshot(), "installs": self.installer.snapshot(),
-                "windows": WINDOWS, "data_dir": str(self.home), "update": self.updater.snapshot()}
+                "projects": self.projects(), "windows": WINDOWS, "autostart_supported": autostart.supported(), "data_dir": str(self.home), "update": self.updater.snapshot()}
 
     # -- actions ------------------------------------------------------------------
     def set_project(self, path: str) -> dict:
@@ -158,12 +225,24 @@ class App:
             raise ValueError(f"{folder} isn't a folder.")
         if self.manager.busy:
             raise ValueError("Wait for the manager to finish (or press Stop) before switching projects.")
-        if self.settings.get("project") and str(folder) != self.settings["project"]:  # new project, new chat
+        old = self.settings.get("project")
+        if old and str(folder) != old:  # each project keeps its own chat
+            self.chats.stash(old, self.manager)
             self.manager.new_chat()
+            self.chats.restore(str(folder), self.manager)
         self.settings["project"] = str(folder)
-        self.settings["recent"] = [str(folder)] + [r for r in self.settings.get("recent", []) if r != str(folder)][:7]
+        self.settings["recent"] = [str(folder)] + [r for r in self.settings.get("recent", []) if r != str(folder)][:11]
         self.save()
-        return {"project": str(folder)}
+        return {"project": str(folder), "projects": self.projects()}
+
+    def projects(self) -> list[dict]:
+        """The projects you've worked in, newest first, with the GitHub project each is saved to."""
+        out = []
+        for p in self.settings.get("recent", []):
+            if Path(p).is_dir():
+                out.append({"path": p, "name": Path(p).name or p, "repo": repo_of(p),
+                            "chat": bool(self.chats.data.get(p, {}).get("messages"))})
+        return out
 
     def browse(self) -> dict:
         if not WINDOWS:
@@ -200,6 +279,7 @@ class App:
             return {"ok": True}
         if path == "/api/new":
             self.manager.new_chat()
+            self.chats.forget(self.settings.get("project", ""))
             return {"ok": True}
         if path == "/api/project":
             return self.set_project(str(body.get("path", "")))
@@ -210,6 +290,9 @@ class App:
                 self.settings["effort"] = body["effort"]
             if "autosave" in body:
                 self.settings["autosave"] = bool(body["autosave"])
+            if "autostart" in body:
+                self.settings["autostart"] = bool(body["autostart"])
+                autostart.apply(self.settings["autostart"])
             self.save()
             return {"settings": self.settings}
         if path == "/api/apps/refresh":
@@ -272,6 +355,11 @@ class App:
             return {"ok": True}
         if path == "/api/open":
             return self.open_path(str(body.get("what")))
+        if path == "/api/manager/back":
+            self.end_claude_break()
+            return {"team": self.team()}
+        if path == "/api/fire":
+            return self.fire(body)
         if path == "/api/bench":
             name, bench = str(body.get("name", "")), set(self.settings.get("bench", []))
             bench.add(name) if body.get("on_break") else bench.discard(name)
@@ -280,6 +368,9 @@ class App:
             return {"team": self.team()}
         if path == "/api/update/check":
             return {"update": self.updater.check()}
+        if path == "/api/update/page":
+            webbrowser.open(self.updater.snapshot()["page"])
+            return {"ok": True}
         if path == "/api/update/install":
             self.updater.install()
             return {"update": self.updater.snapshot()}
