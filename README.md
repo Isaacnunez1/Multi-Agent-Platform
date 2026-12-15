@@ -69,7 +69,7 @@ simple edits go to cheaper employees.
 | GPT Extra High | ChatGPT | 8 | Deepest thinking; rare, very hard jobs |
 | Gemini / Grok / Muse | their own | 2-3 | Joined automatically once you install their apps |
 
-The GPT employees are the same model (`gpt-6-astra`) at four thinking intensities: low,
+The GPT employees are the same model (the one Codex uses by default for your ChatGPT plan) at four thinking intensities: low,
 medium, high and extra high.
 
 **How the manager chooses:** it gives each job to the cheapest employee who can do it well,

@@ -61,16 +61,16 @@ stdin = true
 # ----------------------------------------------------------------- ChatGPT plan (Codex)
 # Same model at four thinking intensities. Codex can edit files AND run commands (builds,
 # tests) inside its sandbox, limited to the project folder.
-# Model name: check it matches what Codex offers you (run `codex`, then /model). If the
-# name is wrong every GPT employee fails: fix it here, or delete the two "-m" entries to use
-# Codex's default model.
+# No model is named, so they use the model Codex picks by default for your ChatGPT plan
+# (always one your plan allows). To pin one, add "-m", "<model name>" after "exec"; run
+# `codex`, then /model, to see the names your plan offers.
 
 [[agents]]
 name = "GPT Light"
 plan = "ChatGPT plan"
 cost = 2
 about = "Quick and cheap: simple fixes, running the build or tests and reporting results, small scripts. Can run commands."
-cli = ["codex", "exec", "-m", "gpt-6-astra", "-c", "model_reasoning_effort=\"low\"",
+cli = ["codex", "exec", "-c", "model_reasoning_effort=\"low\"",
        "--sandbox", "workspace-write", "--skip-git-repo-check", "-o", "{output_file}", "-"]
 stdin = true
 
@@ -79,7 +79,7 @@ name = "GPT Medium"
 plan = "ChatGPT plan"
 cost = 3
 about = "Everyday engineer that can run commands: features, bug fixes, writing and running tests."
-cli = ["codex", "exec", "-m", "gpt-6-astra", "-c", "model_reasoning_effort=\"medium\"",
+cli = ["codex", "exec", "-c", "model_reasoning_effort=\"medium\"",
        "--sandbox", "workspace-write", "--skip-git-repo-check", "-o", "{output_file}", "-"]
 stdin = true
 
@@ -88,7 +88,7 @@ name = "GPT High"
 plan = "ChatGPT plan"
 cost = 5
 about = "Strong engineer for harder features and debugging that needs running code to find the cause."
-cli = ["codex", "exec", "-m", "gpt-6-astra", "-c", "model_reasoning_effort=\"high\"",
+cli = ["codex", "exec", "-c", "model_reasoning_effort=\"high\"",
        "--sandbox", "workspace-write", "--skip-git-repo-check", "-o", "{output_file}", "-"]
 stdin = true
 
@@ -97,7 +97,7 @@ name = "GPT Extra High"
 plan = "ChatGPT plan"
 cost = 8
 about = "Deepest thinking on the ChatGPT side: very hard algorithms, stubborn bugs, large careful changes. Slow and expensive; use rarely."
-cli = ["codex", "exec", "-m", "gpt-6-astra", "-c", "model_reasoning_effort=\"xhigh\"",
+cli = ["codex", "exec", "-c", "model_reasoning_effort=\"xhigh\"",
        "--sandbox", "workspace-write", "--skip-git-repo-check", "-o", "{output_file}", "-"]
 stdin = true
 

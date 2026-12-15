@@ -49,6 +49,8 @@ def team_file(home: Path | None = None) -> Path:
     mine, base = home / "team.toml", home / "team.toml.base"   # base: hash of the copy we made
     bundled = (ROOT / "team.toml").read_bytes()
     custom = home / "custom_agents.toml"   # employees you made in QoreBit, kept apart so updates keep them
+    if custom.exists() and BAD_MODEL in custom.read_bytes():
+        custom.write_bytes(custom.read_bytes().replace(BAD_MODEL, b""))
     if custom.exists():
         bundled = bundled.rstrip(b"\n") + b"\n" + custom.read_bytes()
     untouched = mine.exists() and base.exists() and \
@@ -56,7 +58,22 @@ def team_file(home: Path | None = None) -> Path:
     if not mine.exists() or (untouched and mine.read_bytes() != bundled):
         mine.write_bytes(bundled)
         base.write_text(hashlib.sha256(bundled).hexdigest(), encoding="utf-8")
+    _drop_bad_model(mine)
     return mine
+
+
+BAD_MODEL = b'"-m", "gpt-6-astra", '   # 0.1.12 and older named a model ChatGPT plans don't offer
+
+
+def _drop_bad_model(mine: Path) -> None:
+    """GPT employees use Codex's default model instead of one ChatGPT refuses."""
+    for f in (mine.parent / "custom_agents.toml", mine):
+        try:
+            data = f.read_bytes()
+        except OSError:
+            continue
+        if BAD_MODEL in data:
+            f.write_bytes(data.replace(BAD_MODEL, b""))
 
 
 def python_console() -> str:

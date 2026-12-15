@@ -714,7 +714,7 @@ function appInfo(name) { return (state.apps || {})[name] || { title: name, app: 
 function brainOf(e) {
   const a = appInfo(e.app);
   const model = { "Haiku Scout": "Claude Haiku", "Haiku Clerk": "Claude Haiku", "Sonnet": "Claude Sonnet", "Opus": "Claude Opus" }[e.name]
-    || (e.name.startsWith("GPT") ? `GPT Astra, ${e.name.replace("GPT ", "").toLowerCase()} thinking` : a.title || e.name);
+    || (e.name.startsWith("GPT") ? `ChatGPT in Codex, ${e.name.replace("GPT ", "").toLowerCase()} thinking` : a.title || e.name);
   return `${model}, in ${a.app || e.app}`;
 }
 
@@ -765,7 +765,7 @@ function openProfile(id) {
       ${e.read_only ? `<dt>Access</dt><dd>Reads and reports; never changes your files</dd>` : ""}`
       : `<dt>Position</dt><dd>${esc(p.title)}: runs the team</dd>
       <dt>Good at</dt><dd>Planning the work, giving each part to the teammate whose position fits it best, for the least of your plan, and checking the results before telling you</dd>
-      <dt>Brain</dt><dd>${p.backup ? "GPT Astra, extra high thinking, in Codex" : "Claude Opus 5.5, in Claude Code"}</dd>
+      <dt>Brain</dt><dd>${p.backup ? "ChatGPT in Codex, extra high thinking" : "Claude Opus 5.5, in Claude Code"}</dd>
       <dt>Plan</dt><dd>${p.backup ? "Your ChatGPT Plus or Pro: stands in while your Claude plan is used up" : "Your Claude Pro or Max"}</dd>
       <dt>Cost</dt><dd>Set how hard ${esc(p.nickname)} thinks with Focus, at the top</dd>
       <dt>Access</dt><dd>Reads your project and hands out the work; the team makes the changes</dd>`}

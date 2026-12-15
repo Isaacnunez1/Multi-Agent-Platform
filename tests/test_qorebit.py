@@ -467,3 +467,23 @@ def test_inbox_task_runs_and_answers(tmp_path, monkeypatch):
     assert out["answer"] == "Made the logo 20% bigger." and out["ok"]
     r = app.post("/api/share", {})
     assert r["url"].endswith(app.share_key) and "proj" in app.share_html
+
+
+def test_gpt_employees_use_codex_default_model(tmp_path, monkeypatch):
+    import tomllib
+    from desktop import paths
+    from desktop.manager import Manager, Feed
+    bundled = tomllib.loads((paths.ROOT / "team.toml").read_text(encoding="utf-8"))
+    gpt = [a for a in bundled["agents"] if a.get("cli", [""])[0] == "codex"]
+    assert gpt and all("-m" not in a["cli"] for a in gpt)
+    # an older, edited copy and an employee made on a GPT brain get fixed too
+    home = tmp_path / "home"
+    home.mkdir()
+    old = '[[agents]]\nname = "GPT Medium"\ncost = 3\nabout = "x"\ncli = ["codex", "exec", "-m", "gpt-6-astra", "-c", "x", "-"]\n'
+    (home / "team.toml").write_text(old)
+    (home / "team.toml.base").write_text("edited")
+    (home / "custom_agents.toml").write_text(old.replace("GPT Medium", "Leo").replace("[[agents]]", "[[agents]]\ncustom = true"))
+    f = paths.team_file(home)
+    assert "gpt-6-astra" not in f.read_text() and "gpt-6-astra" not in (home / "custom_agents.toml").read_text()
+    m = Manager(Feed(), {}, f, tmp_path / "runs")
+    assert m.backup_model() == ""
