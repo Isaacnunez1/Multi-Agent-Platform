@@ -287,6 +287,14 @@
   .hire .s.done { color: var(--muted); }
   .hire .s button { margin-left: auto; padding: 7px 11px; white-space: nowrap; flex: none; }
 
+  .copied { display: flex; align-items: center; justify-content: center; gap: 8px; margin: 10px auto 4px; width: fit-content;
+            padding: 7px 14px; border: 1px solid rgba(143, 184, 150, .45); border-radius: 999px; background: rgba(143, 184, 150, .1);
+            color: var(--sage); font-size: 13px; font-weight: 500; }
+  .copied.no { border-color: var(--line-strong); background: transparent; color: var(--soft); }
+  .pastesteps { list-style: none; counter-reset: s; padding: 0; margin: 16px auto 0; width: fit-content; display: grid; gap: 7px; font-size: 13.5px; }
+  .pastesteps li { counter-increment: s; display: flex; gap: 10px; align-items: baseline; }
+  .pastesteps li::before { content: counter(s); font: 500 15px var(--serif); color: var(--gold); width: 14px; }
+  .pastesteps kbd { font: 600 12px var(--sans); padding: 2px 7px; border: 1px solid var(--line-strong); border-bottom-width: 2px; border-radius: 4px; color: var(--bright); }
   .code { font: 500 44px/1 var(--serif); letter-spacing: .14em; color: var(--gold-light); text-align: center; padding: 18px 0 6px; user-select: all; }
   .center-note { text-align: center; color: var(--soft); font-size: 13px; margin: 6px 0 4px; }
   .spinner { width: 34px; height: 34px; border-radius: 50%; border: 2px solid var(--line); border-top-color: var(--gold); animation: spin 1s linear infinite; margin: 18px auto 8px; }
@@ -1145,8 +1153,15 @@ function renderSignin() {
     if (j.code) {
       html += `<p>${signinFor === "github" ? "GitHub opened in your browser. Enter this code there:" : "Enter this code on the page that opened in your browser:"}</p>
         <div class="code">${esc(j.code)}</div>
-        <div class="center-note">It's already copied: click the first box on the page and press <b>Ctrl+V</b>.</div>
-        <div style="text-align:center;margin-top:10px"><button data-copy-code="${esc(j.code)}">Copy again</button></div>`;
+        ${copiedCodes[signinFor] === j.code
+          ? `<div class="copied">✓ Copied for you: it's on your clipboard, no need to type it</div>`
+          : `<div class="copied no">Press Copy below to copy it</div>`}
+        <ol class="pastesteps">
+          <li><span>On the ${signinFor === "github" ? "GitHub" : "sign-in"} page, click the first box</span></li>
+          <li><span>Press <kbd>Ctrl</kbd> + <kbd>V</kbd> to paste the code</span></li>
+          <li><span>Click <b>Continue</b>, then approve</span></li>
+        </ol>
+        <div style="text-align:center;margin-top:14px"><button data-copy-code="${esc(j.code)}">${copiedCodes[signinFor] === j.code ? "Copy again" : "Copy"}</button></div>`;
     } else {
       html += `<div class="spinner"></div><div class="center-note">Your browser is opening. Sign in there and approve.<br>QoreBit notices by itself when you're done.</div>`;
     }
@@ -1155,7 +1170,21 @@ function renderSignin() {
   }
   $("signinBody").innerHTML = html;
 }
+const copiedCodes = {};   // sign-in codes QoreBit really put on the clipboard
+function copyCode(name, j) {
+  const ok = () => { copiedCodes[name] = j.code; renderSignin();
+    toast(`Your ${j.title || "sign-in"} code is copied. Paste it on the page with Ctrl+V.`); };
+  if (j.copied || name === "github") return ok();   // GitHub's app copies it itself (--clipboard)
+  if (!navigator.clipboard) return;
+  navigator.clipboard.writeText(j.code).then(ok, () => {});
+}
+// The browser only lets a page copy while its window is in front: try again when you come back.
+window.addEventListener("focus", () => {
+  for (const [name, j] of Object.entries(state.signins || {}))
+    if (j.code && j.state === "running" && copiedCodes[name] !== j.code) copyCode(name, j);
+});
 function signinsChanged(next) {
+  if (state) state.signins = next || {};
   for (const [name, j] of Object.entries(next || {})) {
     const before = signinsSeen[name];
     if (j.state === "done" && before !== "done") {
@@ -1163,7 +1192,7 @@ function signinsChanged(next) {
       if (name === "github") refreshGithub(); else { refreshApps().catch(() => {}); api("/api/usage", { force: true }).catch(() => {}); }
       if (name === signinFor) setTimeout(() => { if (signinFor === name && (state.signins[name] || {}).state === "done") { $("signin").classList.remove("open"); signinFor = null; toast(`You're signed in to ${j.title}.`); } }, 1600);
     }
-    if (j.code && !(before === "code") && j.state === "running" && navigator.clipboard) navigator.clipboard.writeText(j.code).catch(() => {});
+    if (j.code && !(before === "code") && j.state === "running") copyCode(name, j);
     signinsSeen[name] = j.code && j.state === "running" ? "code" : j.state;
   }
   state.signins = next; renderSignin();
@@ -1635,7 +1664,7 @@ document.addEventListener("click", async (e) => {
   if (e.target.closest("[data-retry-signin]")) { const n = signinFor; await api(n === "github" ? "/api/github/signin" : "/api/apps/signin", n === "github" ? {} : { app: n }).catch(err => toast(err.message)); showSignin(n); return; }
   if (e.target.closest("[data-open-signin]")) { api("/api/signin/open", { name: signinFor }).catch(err => toast(err.message)); return; }
   if (e.target.closest("[data-send-code]")) { api("/api/signin/send", { name: signinFor, text: $("signinCode").value }).then(() => toast("Sent.")).catch(err => toast(err.message)); return; }
-  const cc = e.target.closest("[data-copy-code]"); if (cc) { navigator.clipboard.writeText(cc.dataset.copyCode).then(() => toast("Copied. Paste it on the page with Ctrl+V.")); return; }
+  const cc = e.target.closest("[data-copy-code]"); if (cc) { navigator.clipboard.writeText(cc.dataset.copyCode).then(() => { if (signinFor) copiedCodes[signinFor] = cc.dataset.copyCode; renderSignin(); toast("Copied. Paste it on the page with Ctrl+V."); }, () => toast("Couldn't copy. Type the code on the page instead.")); return; }
   const rp = e.target.closest("[data-repo-pick]"); if (rp && !e.target.closest("button")) { openRepo(rp.dataset.repoPick); return; }
   if (e.target.id === "ghFromRepo") { $("gh").classList.remove("open"); openRepos(); return; }
   if (e.target.id === "projectToGh") { $("setup").classList.remove("open"); openGithub(); return; }
