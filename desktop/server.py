@@ -48,6 +48,7 @@ class App:
         self.feed = Feed()
         self.manager = Manager(self.feed, self.settings, self.team_file, self.home / "runs")
         self.installer = apps.Installer()
+        self.signins = apps.SignIns(self.home)
         self.github = GitHub()
         self.usage = Usage()
         self.manager.after_turn = self._after_turn
@@ -142,7 +143,7 @@ class App:
 
     def state(self) -> dict:
         if self.apps_cache is None:
-            self.apps_cache = apps.all_status()
+            self.apps_cache = apps.all_status(self.signins.done)
         team = self.team()
         self.check_hires(team)
         self.usage.refresh()
@@ -212,7 +213,7 @@ class App:
             self.save()
             return {"settings": self.settings}
         if path == "/api/apps/refresh":
-            self.apps_cache = apps.all_status()
+            self.apps_cache = apps.all_status(self.signins.done)
             team = self.team()
             self.check_hires(team)
             return {"apps": self.apps_cache, "team": team}
@@ -225,7 +226,12 @@ class App:
             self.github.install_tools()
             return {"ok": True}
         if path == "/api/github/signin":
-            return {"message": self.github.sign_in()}
+            return {"message": self.github.sign_in(self.signins)}
+        if path == "/api/github/repos":
+            return {"repos": self.github.repos()}
+        if path == "/api/github/clone":
+            self.github.clone(str(body.get("repo", "")))
+            return {"ok": True}
         if path == "/api/github/connect":
             self.github.connect(self.settings.get("project", ""), str(body.get("name", "")),
                                 private=body.get("private", True) is not False)
@@ -250,7 +256,20 @@ class App:
             name = str(body.get("app"))
             if name not in apps.APPS:
                 raise ValueError("Unknown app.")
-            return {"message": apps.sign_in(name)}
+            return {"message": apps.sign_in(name, self.signins, self.home)}
+        if path == "/api/signin/send":
+            self.signins.send(str(body.get("name", "")), str(body.get("text", "")))
+            return {"ok": True}
+        if path == "/api/signin/open":
+            url = self.signins.snapshot().get(str(body.get("name", "")), {}).get("url", "")
+            if not url.startswith("https://"):
+                raise ValueError("There's no sign-in page to open.")
+            import webbrowser
+            webbrowser.open(url)
+            return {"ok": True}
+        if path == "/api/signin/cancel":
+            self.signins.cancel(str(body.get("name", "")))
+            return {"ok": True}
         if path == "/api/open":
             return self.open_path(str(body.get("what")))
         if path == "/api/bench":
@@ -320,7 +339,8 @@ def make_server(app: App, port: int = 0) -> ThreadingHTTPServer:
                                            "installs": app.installer.snapshot(),
                                            "update": app.updater.snapshot(),
                                            "usage": app.usage.snapshot(),
-                                           "github_job": app.github.snapshot()})
+                                           "github_job": app.github.snapshot(),
+                                           "signins": app.signins.snapshot()})
             except Exception as e:
                 return self.json(500, {"error": f"{type(e).__name__}: {e}"})
             return self.json(404, {"error": "not found"})

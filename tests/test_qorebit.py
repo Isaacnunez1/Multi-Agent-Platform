@@ -116,3 +116,39 @@ def test_every_ai_has_an_install_and_sign_in():
     for name in apps.APPS:
         assert apps.install_steps(name) if os.name == "nt" or shutil.which("npm") or name in ("claude", "muse") else True
         assert apps.APPS[name]["title"] and apps.APPS[name]["who"]
+
+
+FAKE_LOGIN = r'''
+import sys, time
+print("! First copy your one-time code: AB12-CD34", flush=True)
+print("Open this URL to continue in your web browser: https://example.com/login/device", flush=True)
+sys.stdout.write("Authenticate Git with your credentials? (Y/n) "); sys.stdout.flush()
+a = sys.stdin.readline().strip()
+sys.stdout.write("Press Enter to finish... "); sys.stdout.flush()
+b = sys.stdin.readline()
+print("answers:", repr(a), repr(b))
+sys.exit(0 if a == "y" and b == "\n" else 3)
+'''
+
+
+def test_sign_in_runs_hidden_answers_questions_and_shows_the_code(tmp_path, monkeypatch):
+    import sys
+    import time as _time
+    from desktop import apps
+    opened = []
+    monkeypatch.setattr(apps.webbrowser, "open", lambda url: opened.append(url))
+    script = tmp_path / "fake_login.py"
+    script.write_text(FAKE_LOGIN)
+    s = apps.SignIns(tmp_path)
+    monkeypatch.setattr(apps, "OPENS_URL_ITSELF", {"muse"})
+    s.start("muse", [sys.executable, str(script)], "Muse")
+    for _ in range(100):
+        if s.snapshot()["muse"]["state"] != "running":
+            break
+        _time.sleep(0.1)
+    job = s.snapshot()["muse"]
+    assert job["state"] == "done", job["log"]
+    assert job["code"] == "AB12-CD34" and job["url"] == "https://example.com/login/device"
+    assert opened == ["https://example.com/login/device"]
+    assert "muse" in apps.SignIns(tmp_path).done           # remembered across restarts
+    assert apps.status.__defaults__ is not None

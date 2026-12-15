@@ -2,9 +2,12 @@
 
 import json
 import os
+import re
 import shutil
 import subprocess
 import threading
+import time
+import webbrowser
 
 from pathlib import Path
 
@@ -81,7 +84,7 @@ def signed_in(name: str, exe: str) -> bool | None:
     return None
 
 
-def status(name: str) -> dict:
+def status(name: str, done: set | frozenset = frozenset()) -> dict:
     exe = shutil.which(name)
     info = {"name": name, **APPS[name], "installed": bool(exe), "version": "", "signed_in": False}
     if not exe:
@@ -92,13 +95,16 @@ def status(name: str) -> dict:
     except Exception as e:
         info["version"] = f"(version check failed: {type(e).__name__})"
     info["signed_in"] = signed_in(name, exe)
+    if info["signed_in"] is None and name not in ("claude", "codex"):
+        # These apps can't be asked: a sign-in that finished in QoreBit counts.
+        info["signed_in"] = name in done
     return info
 
 
-def all_status() -> dict:
+def all_status(done: set | frozenset = frozenset()) -> dict:
     refresh_path()
     results = {}
-    threads = [threading.Thread(target=lambda n=n: results.__setitem__(n, status(n))) for n in APPS]
+    threads = [threading.Thread(target=lambda n=n: results.__setitem__(n, status(n, done))) for n in APPS]
     for t in threads:
         t.start()
     for t in threads:
@@ -186,25 +192,147 @@ class Installer:
             return {k: dict(v) for k, v in self.jobs.items()}
 
 
-# What opens each app's sign-in. Gemini CLI signs in from its own first screen:
-# choose "Sign in with Google" there.
-SIGN_IN = {"claude": ["auth", "login"], "codex": ["login"], "gemini": [], "grok": ["login"], "muse": ["login"]}
+# The command that signs each app in. All of them run hidden: QoreBit answers their yes/no
+# questions, shows any one-time code in its own window, and the browser opens for the sign-in.
+SIGN_IN = {"claude": ["auth", "login"], "codex": ["login"], "grok": ["login", "--oauth"], "muse": ["login"],
+           # Gemini CLI has no login command: a first question signs in with Google, then exits.
+           "gemini": ["-p", "Reply with just the word OK."]}
+# Apps that only print the sign-in address: QoreBit opens it in the browser for them.
+OPENS_URL_ITSELF = {"github"}
+
+ANSI = re.compile(r"\x1b\[[0-9;?]*[A-Za-z]|\x1b\][^\x07]*\x07")
+CODE = re.compile(r"code[^A-Za-z0-9]{0,20}([A-Z0-9]{4}-[A-Z0-9]{4,5})")
+URL = re.compile(r"https://[^\s'\"<>)]+")
+YES_NO = re.compile(r"(\[\s*[yY]\s*/\s*[nN]\s*\]|\(\s*[yY]\s*/\s*[nN]\s*\)|do you want to continue\??\s*$)", re.I)
+ENTER = re.compile(r"press enter", re.I)
+PASTE = re.compile(r"paste (the |your )?(authorization )?code", re.I)
 
 
-def sign_in(name: str) -> str:
-    """Opens the app's sign-in in its own window (it opens the browser). Returns a message."""
+def prepare_gemini() -> None:
+    """Tells Gemini CLI to sign in with a Google account (its free option), unless it's set already."""
+    f = Path.home() / ".gemini" / "settings.json"
+    try:
+        data = json.loads(f.read_text(encoding="utf-8")) if f.exists() else {}
+    except (OSError, json.JSONDecodeError):
+        return
+    auth = data.setdefault("security", {}).setdefault("auth", {})
+    if not auth.get("selectedType") and not data.get("selectedAuthType"):
+        auth["selectedType"] = "oauth-personal"
+        f.parent.mkdir(parents=True, exist_ok=True)
+        f.write_text(json.dumps(data, indent=2), encoding="utf-8")
+
+
+class SignIns:
+    """Runs sign-ins hidden in the background and keeps what the window needs to show:
+    the one-time code (if any), the sign-in address, and whether it worked."""
+
+    def __init__(self, home: Path | None = None):
+        self.jobs: dict[str, dict] = {}
+        self.procs: dict[str, subprocess.Popen] = {}
+        self.lock = threading.Lock()
+        self.file = (home / "signed_in.json") if home else None
+        try:
+            self.done: set[str] = set(json.loads(self.file.read_text(encoding="utf-8"))) if self.file and self.file.exists() else set()
+        except (OSError, json.JSONDecodeError):
+            self.done = set()
+
+    def remember(self, name: str) -> None:
+        self.done.add(name)
+        if self.file:
+            try:
+                self.file.write_text(json.dumps(sorted(self.done)), encoding="utf-8")
+            except OSError:
+                pass
+
+    def snapshot(self) -> dict:
+        with self.lock:
+            return {k: {kk: vv for kk, vv in v.items() if kk != "log"} | {"log": v["log"][-1500:]}
+                    for k, v in self.jobs.items()}
+
+    def start(self, name: str, args: list[str], title: str, cwd: Path | None = None) -> None:
+        self.cancel(name)
+        with self.lock:
+            self.jobs[name] = {"state": "running", "title": title, "code": "", "url": "", "log": "",
+                               "needs_code": False, "started": time.time()}
+        proc = subprocess.Popen(args, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                                creationflags=NO_WINDOW, cwd=str(cwd) if cwd else None,
+                                env=dict(os.environ, NO_COLOR="1", FORCE_COLOR="0"))
+        self.procs[name] = proc
+        threading.Thread(target=self._read, args=(name, proc), daemon=True).start()
+
+    def send(self, name: str, text: str) -> None:
+        proc = self.procs.get(name)
+        if not proc or proc.poll() is not None:
+            raise ValueError("That sign-in isn't waiting for anything.")
+        proc.stdin.write((text.strip() + "\n").encode())
+        proc.stdin.flush()
+        with self.lock:
+            self.jobs[name]["needs_code"] = False
+
+    def cancel(self, name: str) -> None:
+        proc = self.procs.pop(name, None)
+        if proc and proc.poll() is None:
+            proc.kill()
+        with self.lock:
+            if self.jobs.get(name, {}).get("state") == "running":
+                self.jobs[name]["state"] = "cancelled"
+
+    def _answer(self, proc: subprocess.Popen, text: str) -> None:
+        try:
+            proc.stdin.write(text.encode())
+            proc.stdin.flush()
+        except OSError:
+            pass
+
+    def _read(self, name: str, proc: subprocess.Popen) -> None:
+        text, answered = "", 0
+        deadline = time.time() + 900
+        while True:
+            chunk = proc.stdout.read1(4096) if hasattr(proc.stdout, "read1") else proc.stdout.read(1)
+            if not chunk:
+                break
+            text += ANSI.sub("", chunk.decode("utf-8", errors="replace"))
+            new = text[answered:]
+            with self.lock:
+                job = self.jobs[name]
+                job["log"] = text[-6000:]
+                if not job["code"] and (m := CODE.search(text)):
+                    job["code"] = m.group(1)
+                urls = [u.rstrip(".,") for u in URL.findall(text) if "localhost" not in u and "127.0.0.1" not in u]
+                first_url = not job["url"] and urls
+                if urls:
+                    job["url"] = urls[0]
+                if PASTE.search(new):
+                    job["needs_code"] = True
+            if first_url and name in OPENS_URL_ITSELF:
+                webbrowser.open(urls[0])
+            tail = new.rstrip()[-200:]
+            if YES_NO.search(tail):
+                self._answer(proc, "y\n")
+                answered = len(text)
+            elif ENTER.search(tail):
+                self._answer(proc, "\n")
+                answered = len(text)
+            if time.time() > deadline:
+                proc.kill()
+                break
+        code = proc.wait()
+        with self.lock:
+            job = self.jobs[name]
+            if job["state"] == "running":
+                job["state"] = "done" if code == 0 else "failed"
+                job["exit"] = code
+        if code == 0:
+            self.remember(name)
+
+
+def sign_in(name: str, signins: "SignIns", cwd: Path | None = None) -> str:
+    """Starts an app's sign-in, hidden. The browser opens for it."""
     refresh_path()
     exe = shutil.which(name)
     if not exe:
         raise RuntimeError(f"{APPS[name]['app']} is not installed yet.")
-    args = SIGN_IN.get(name, ["login"])
-    args = [exe, *args]
-    hint = " In the window that opens, choose \"Sign in with Google\"." if name == "gemini" else ""
-    if WINDOWS:
-        subprocess.Popen(args, creationflags=NEW_CONSOLE)
-        return "A sign-in window opened." + hint + " Finish signing in in your browser, then come back here."
-    for term in ("x-terminal-emulator", "gnome-terminal", "konsole", "xterm"):
-        if shutil.which(term):
-            subprocess.Popen([term, "-e", *args])
-            return "A terminal opened for signing in. Finish in your browser, then press Check again."
-    return f"Open a terminal and run: {' '.join([name, *args[1:]])}"
+    if name == "gemini":
+        prepare_gemini()
+    signins.start(name, [exe, *SIGN_IN.get(name, ["login"])], APPS[name]["title"], cwd)
+    return f"Your browser will open: sign in to {APPS[name]['title']} there, then come back."

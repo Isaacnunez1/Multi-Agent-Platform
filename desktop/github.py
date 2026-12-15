@@ -4,13 +4,14 @@ Uses Git and the GitHub app for the command line (gh). Signing in happens in the
 on github.com; QoreBit never sees a password or a key. Projects are created private.
 """
 
+import json
 import re
 import shutil
 import subprocess
 import threading
 from pathlib import Path
 
-from .apps import NEW_CONSOLE, NO_WINDOW, run
+from .apps import NO_WINDOW, run
 from .paths import WINDOWS, refresh_path
 
 GITIGNORE = """# Added by QoreBit so private or bulky files aren't saved to GitHub.
@@ -46,6 +47,12 @@ def web_url(remote: str) -> str:
     """https://github.com/owner/repo from any GitHub remote address."""
     m = re.search(r"github\.com[:/]+([^/\s]+)/([^/\s]+?)(?:\.git)?/?$", remote.strip())
     return f"https://github.com/{m.group(1)}/{m.group(2)}" if m else ""
+
+
+def projects_dir() -> Path:
+    """Where projects opened from GitHub live: Documents\\QoreBit Projects."""
+    docs = Path.home() / "Documents"
+    return (docs if docs.is_dir() else Path.home()) / "QoreBit Projects"
 
 
 def repo_name(folder: Path) -> str:
@@ -147,17 +154,45 @@ class GitHub:
         refresh_path()
         return {"message": "GitHub tools are installed."}
 
-    def sign_in(self) -> str:
+    def sign_in(self, signins) -> str:
+        """Signs in through the browser, hidden: the one-time code shows in QoreBit and is
+        copied, so it only needs pasting on the GitHub page."""
         refresh_path()
         gh = shutil.which("gh")
         if not gh:
             raise ValueError("Install the GitHub tools first (step 1).")
-        args = [gh, "auth", "login", "--hostname", "github.com", "--git-protocol", "https", "--web"]
-        if WINDOWS:
-            subprocess.Popen(args, creationflags=NEW_CONSOLE)
-            return ("A small window opened with a one-time code. Press Enter there, then paste the code "
-                    "on the GitHub page in your browser and approve. Come back here when it says done.")
-        return "Open a terminal and run: gh auth login --web"
+        self.setup_done = False
+        signins.start("github", [gh, "auth", "login", "--hostname", "github.com", "--git-protocol", "https",
+                                 "--web", "--clipboard", "--skip-ssh-key"], "GitHub")
+        return "GitHub opens in your browser. Paste the code QoreBit shows you, then approve."
+
+    # -- starting from a project that's already on GitHub ----------------------------
+    def repos(self) -> list[dict]:
+        out = _gh("repo", "list", "--limit", "200", "--json", "nameWithOwner,name,description,isPrivate,updatedAt",
+                  timeout=60)
+        if out.returncode != 0:
+            raise ValueError("Couldn't list your GitHub projects. Sign in to GitHub first.")
+        repos = json.loads(out.stdout or "[]")
+        for r in repos:
+            r["local"] = str(projects_dir() / r["name"]) if (projects_dir() / r["name"]).is_dir() else ""
+        return sorted(repos, key=lambda r: r.get("updatedAt", ""), reverse=True)
+
+    def clone(self, repo: str) -> None:
+        if not re.fullmatch(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+", repo or ""):
+            raise ValueError("Pick one of your GitHub projects.")
+        self._start("clone", self._clone, repo)
+
+    def _clone(self, repo: str) -> dict:
+        target = projects_dir() / repo.split("/")[1]
+        if target.is_dir() and any(target.iterdir()):
+            if web_url(_git(target, "remote", "get-url", "origin").stdout).lower() != f"https://github.com/{repo}".lower():
+                target = projects_dir() / repo.replace("/", "-")
+        if target.is_dir() and (target / ".git").exists():
+            self._step(_git(target, "pull", "--ff-only", timeout=600), "Getting the latest version")
+        else:
+            target.parent.mkdir(parents=True, exist_ok=True)
+            self._step(_gh("repo", "clone", repo, str(target), timeout=900), "Downloading the project")
+        return {"path": str(target), "url": f"https://github.com/{repo}", "message": f"{repo.split('/')[1]} is ready."}
 
     def connect(self, project: str, name: str, private: bool = True) -> None:
         folder = Path(project or "")

@@ -236,6 +236,15 @@
   .hire .s.done { color: var(--muted); }
   .hire .s button { margin-left: auto; padding: 7px 11px; white-space: nowrap; flex: none; }
 
+  .code { font: 500 44px/1 var(--serif); letter-spacing: .14em; color: var(--gold-light); text-align: center; padding: 18px 0 6px; user-select: all; }
+  .center-note { text-align: center; color: var(--soft); font-size: 13px; margin: 6px 0 4px; }
+  .spinner { width: 34px; height: 34px; border-radius: 50%; border: 2px solid var(--line); border-top-color: var(--gold); animation: spin 1s linear infinite; margin: 18px auto 8px; }
+  @keyframes spin { to { transform: rotate(360deg) } }
+  .repo { display: flex; align-items: center; gap: 12px; padding: 11px 12px; border: 1px solid var(--line-soft); border-radius: 4px; margin-bottom: 6px; cursor: pointer; }
+  .repo:hover { border-color: var(--line-strong); background: var(--wash); }
+  .repo .rn { font: 500 18px var(--serif); color: var(--bright); }
+  .repo .rd { color: var(--muted); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #repoList { max-height: 46vh; overflow: auto; }
   .profile { text-align: center; }
   .profile .avatar { margin: 0 auto 12px; }
   .profile h1 { margin: 0; } .profile .title { color: var(--gold); font: italic 400 18px var(--serif); margin-bottom: 16px; }
@@ -310,14 +319,18 @@
     <p>QoreBit runs on the AI plans you already have, through each AI's own app. No extra credits, no keys to copy.</p>
     <div id="appSteps"></div>
     <div class="step" id="projectStep">
-      <div class="head"><div class="num">iii</div><div class="title">Pick a project folder</div><span class="tag" id="projectTag"></span></div>
-      <div class="desc">The folder your team works in. A new, empty folder is a good place to start.</div>
-      <div class="actions inrow" style="display:flex">
-        <input type="text" id="projectInput" placeholder="C:\code\my-project">
-        <button id="browse">Browse</button>
-        <button class="primary" id="useProject">Use this folder</button>
+      <div class="head"><div class="num">iii</div><div class="title" id="projectTitle">Choose your project</div><span class="tag" id="projectTag"></span>
+        <button class="ghost" id="changeProject" style="display:none">Change</button></div>
+      <div class="desc" id="projectDesc">What your team works on. Start from one of your GitHub projects, or pick a folder on this PC.</div>
+      <div id="projectPick">
+        <div class="actions"><button class="primary" id="fromGithub">Start from GitHub</button><span style="color:var(--muted);font-size:12px">or pick a folder:</span></div>
+        <div class="actions inrow" style="display:flex">
+          <input type="text" id="projectInput" placeholder="C:\code\my-project">
+          <button id="browse">Browse</button>
+          <button id="useProject">Use this folder</button>
+        </div>
+        <div class="recent" id="recent"></div>
       </div>
-      <div class="recent" id="recent"></div>
     </div>
     <div class="step" style="cursor:pointer" id="setupHire">
       <div class="head"><div class="num">+</div><div class="title">Want more AIs? <span>Gemini, Grok, Muse</span></div><button id="openHireFromSetup">Hire</button></div>
@@ -360,6 +373,21 @@
   </div>
 </div>
 
+<!-- A sign-in in progress (runs hidden; this shows the code and what to do) -->
+<div class="modal-bg" id="signin"><div class="modal" id="signinBody" style="width:min(540px,94vw)"></div></div>
+
+<!-- Start from one of your GitHub projects -->
+<div class="modal-bg" id="repos">
+  <div class="modal">
+    <div class="eyebrow" style="margin-left:0">GitHub</div>
+    <h1>Start from <em class="g">GitHub</em>.</h1>
+    <p>Pick one of your projects. QoreBit sets it up on this PC (in Documents, QoreBit Projects) and keeps it saved to GitHub. Nothing else to choose.</p>
+    <input type="text" id="repoFilter" placeholder="Search your projects" style="width:100%;margin-bottom:10px">
+    <div id="repoList"><div class="empty">Loading your projects…</div></div>
+    <div class="foot"><button id="closeRepos">Cancel</button></div>
+  </div>
+</div>
+
 <!-- An employee's profile -->
 <div class="modal-bg" id="profileBg"><div class="modal profile" id="profile"></div></div>
 
@@ -380,6 +408,7 @@ let state = null, since = 0, busy = false, people = {}, boss = { nickname: "Clau
 let gh = null, ghBusyWas = "";
 const jobs = new Map();          // job id -> {job, agent, brief, mode, t, state, report, seconds}
 const signingIn = {};
+let signinFor = null, signinsSeen = {};
 const LINES = {
   working: ["is on it", "is reading through the code", "is making the changes", "is trying it out", "is double-checking", "is tidying up"],
   reading: ["is looking around", "is reading through the code", "is taking notes", "is connecting the dots"],
@@ -680,9 +709,16 @@ function renderSetup() {
     </div>`;
   }).join("");
   const p = state.settings.project;
-  $("projectStep").classList.toggle("ok", !!p);
-  $("projectStep").querySelector(".num").textContent = p ? "✓" : "iii";
-  $("projectTag").innerHTML = p ? `<span class="tag ok">Ready</span>` : "";
+  const picking = !p || renderSetup.changing;
+  $("projectStep").classList.toggle("ok", !!p && !picking);
+  $("projectStep").querySelector(".num").textContent = p && !picking ? "✓" : "iii";
+  $("projectTitle").innerHTML = p && !picking ? `Working in <em class="g">${esc(p.split(/[\\/]/).filter(Boolean).pop())}</em>` : "Choose your project";
+  const onGh = gh && gh.project && gh.project.url;
+  $("projectDesc").innerHTML = p && !picking ? (onGh ? "Saved to GitHub, and kept up to date automatically." : `On this PC. <a id="projectToGh">Save it to GitHub</a> to keep a safe copy.`)
+    : "What your team works on. Start from one of your GitHub projects, or pick a folder on this PC.";
+  $("projectPick").style.display = picking ? "" : "none";
+  $("changeProject").style.display = p && !picking ? "" : "none";
+  $("projectTag").innerHTML = "";
   if (document.activeElement !== $("projectInput") && !$("projectInput").value) $("projectInput").value = p || "";
   $("browse").style.display = state.windows ? "" : "none";
   $("recent").innerHTML = (state.settings.recent || []).filter(r => r !== p).slice(0, 5).map(r => `<button data-recent="${esc(r)}">${esc(r)}</button>`).join("");
@@ -711,6 +747,80 @@ function renderHire() {
 function needsSetup() { return !appReady(state.apps.claude) || !state.settings.project; }
 function openSetup() { renderSetup(); $("setup").classList.add("open"); }
 function openHire() { renderHire(); $("hire").classList.add("open"); refreshApps().catch(() => {}); }
+
+// -- signing in (the app runs hidden; this shows the code and what to do) --------
+function showSignin(name) { signinFor = name; state.signins = state.signins || {}; renderSignin(); $("signin").classList.add("open"); }
+function renderSignin() {
+  if (!signinFor) return;
+  const j = (state.signins || {})[signinFor] || { state: "running" };
+  const title = j.title || (signinFor === "github" ? "GitHub" : appInfo(signinFor).title);
+  let html = `<div class="eyebrow" style="margin-left:0">Signing in</div><h1>${esc(title)}</h1>`;
+  if (j.state === "done") {
+    html += `<div class="center-note" style="font-size:15px;color:var(--sage);margin:22px 0">✓ You're signed in to ${esc(title)}.</div>
+      <div class="foot"><button class="primary" data-close-signin>Done</button></div>`;
+  } else if (j.state === "failed" || j.state === "cancelled") {
+    html += `<p>${j.state === "cancelled" ? "Sign-in was cancelled." : "The sign-in didn't finish. Try again; if it keeps happening, send Claude the details below."}</p>
+      ${j.log ? `<details><summary style="cursor:pointer;color:var(--soft);font-size:12px">Details</summary><pre style="white-space:pre-wrap;font-size:11.5px;color:var(--soft);max-height:180px;overflow:auto">${esc(j.log)}</pre></details>` : ""}
+      <div class="foot"><button data-close-signin>Close</button><button class="primary" data-retry-signin>Try again</button></div>`;
+  } else {
+    if (j.code) {
+      html += `<p>${signinFor === "github" ? "GitHub opened in your browser. Enter this code there:" : "Enter this code on the page that opened in your browser:"}</p>
+        <div class="code">${esc(j.code)}</div>
+        <div class="center-note">It's already copied: click the first box on the page and press <b>Ctrl+V</b>.</div>
+        <div style="text-align:center;margin-top:10px"><button data-copy-code="${esc(j.code)}">Copy again</button></div>`;
+    } else {
+      html += `<div class="spinner"></div><div class="center-note">Your browser is opening. Sign in there and approve.<br>QoreBit notices by itself when you're done.</div>`;
+    }
+    if (j.needs_code) html += `<div class="actions" style="margin:16px 0 0;justify-content:center"><input type="text" id="signinCode" placeholder="If the page shows a code, paste it here" style="width:300px"><button data-send-code>Send</button></div>`;
+    html += `<div class="foot">${j.url ? `<a data-open-signin style="margin-right:auto;font-size:12px">No page opened? Open it</a>` : ""}<button data-cancel-signin>Cancel</button></div>`;
+  }
+  $("signinBody").innerHTML = html;
+}
+function signinsChanged(next) {
+  for (const [name, j] of Object.entries(next || {})) {
+    const before = signinsSeen[name];
+    if (j.state === "done" && before !== "done") {
+      delete signingIn[name];
+      if (name === "github") refreshGithub(); else { refreshApps().catch(() => {}); api("/api/usage", { force: true }).catch(() => {}); }
+      if (name === signinFor) setTimeout(() => { if (signinFor === name && (state.signins[name] || {}).state === "done") { $("signin").classList.remove("open"); signinFor = null; toast(`You're signed in to ${j.title}.`); } }, 1600);
+    }
+    if (j.code && !(before === "code") && j.state === "running" && navigator.clipboard) navigator.clipboard.writeText(j.code).catch(() => {});
+    signinsSeen[name] = j.code && j.state === "running" ? "code" : j.state;
+  }
+  state.signins = next; renderSignin();
+}
+
+// -- start from GitHub ------------------------------------------------------------
+let repoCache = [];
+async function openRepos() {
+  if (!gh) await refreshGithub();
+  if (!gh || !(gh.git && gh.gh && gh.signed_in)) { openGithub(); toast("First, connect QoreBit to your GitHub (two quick steps)."); return; }
+  $("setup").classList.remove("open"); $("repos").classList.add("open"); $("repoFilter").value = "";
+  $("repoList").innerHTML = `<div class="spinner"></div>`;
+  try { repoCache = (await api("/api/github/repos", {})).repos; renderRepos(); }
+  catch (e) { $("repoList").innerHTML = `<div class="oops"><div class="bubble">${esc(e.message)}</div></div>`; }
+}
+function renderRepos() {
+  const q = $("repoFilter").value.trim().toLowerCase();
+  const list = repoCache.filter(r => !q || (r.name + " " + (r.description || "")).toLowerCase().includes(q));
+  $("repoList").innerHTML = list.length ? list.map(r => `<div class="repo" data-repo-pick="${esc(r.nameWithOwner)}"><div style="min-width:0;flex:1">
+      <div class="rn">${esc(r.name)}</div><div class="rd">${esc(r.description || (r.isPrivate ? "Private" : "Public"))}</div></div>
+      <button data-repo="${esc(r.nameWithOwner)}">${r.local ? "Open" : "Use this"}</button></div>`).join("")
+    : `<div class="empty">${repoCache.length ? "No match." : "You don't have any projects on GitHub yet. Pick a folder instead, then use Save to GitHub."}</div>`;
+}
+async function openRepo(repo) {
+  $("repoList").innerHTML = `<div class="spinner"></div><div class="center-note">Getting ${esc(repo.split("/")[1])} ready…</div>`;
+  try {
+    await api("/api/github/clone", { repo });
+    for (let i = 0; i < 400; i++) {
+      await new Promise(r => setTimeout(r, 1500));
+      const g = (await api("/api/github/status", {})).github; const j = g.job;
+      if (j.state === "running") continue;
+      if (j.state === "done" && j.path) { $("repos").classList.remove("open"); renderSetup.changing = false; await useProject(j.path); return; }
+      throw new Error(j.message || "Couldn't get that project.");
+    }
+  } catch (e) { $("repoList").innerHTML = `<div class="oops"><div class="bubble">${esc(e.message)}</div></div>`; }
+}
 
 // -- GitHub ---------------------------------------------------------------------
 function renderGithubChip() {
@@ -745,7 +855,8 @@ function renderGithub() {
       working && job.what === "connect" ? `<span class="tag warn">Creating and saving…</span>` :
       `<input type="text" id="ghName" value="${esc(p ? p.suggested : "")}" style="width:220px" title="Its name on GitHub">
        <label class="switch" style="margin:0"><input type="checkbox" id="ghPrivate" checked><span class="track"></span><span>Private</span></label>
-       <button class="primary" data-gh="connect">Create &amp; save</button>`);
+       <button class="primary" data-gh="connect">Create &amp; save</button>`,
+      tools && signed ? `<div class="desc" style="margin-top:10px">Already have it on GitHub? <a id="ghFromRepo">Open one of your GitHub projects instead</a>.</div>` : "");
   } else {
     html += step("iii", true, false, `<em class="g">${esc(p.folder)}</em> is on GitHub`,
       `${p.changes ? `<b>${p.changes} change${p.changes > 1 ? "s" : ""}</b> not saved yet.` : "Everything is saved."}${p.last_saved ? ` Last saved ${esc(p.last_saved)}.` : ""}`,
@@ -838,6 +949,15 @@ document.addEventListener("click", async (e) => {
     catch (err) { toast(err.message); }
     return;
   }
+  if (e.target.closest("[data-close-signin]")) { $("signin").classList.remove("open"); signinFor = null; return; }
+  if (e.target.closest("[data-cancel-signin]")) { api("/api/signin/cancel", { name: signinFor }).catch(() => {}); $("signin").classList.remove("open"); delete signingIn[signinFor]; signinFor = null; renderSetup(); return; }
+  if (e.target.closest("[data-retry-signin]")) { const n = signinFor; await api(n === "github" ? "/api/github/signin" : "/api/apps/signin", n === "github" ? {} : { app: n }).catch(err => toast(err.message)); showSignin(n); return; }
+  if (e.target.closest("[data-open-signin]")) { api("/api/signin/open", { name: signinFor }).catch(err => toast(err.message)); return; }
+  if (e.target.closest("[data-send-code]")) { api("/api/signin/send", { name: signinFor, text: $("signinCode").value }).then(() => toast("Sent.")).catch(err => toast(err.message)); return; }
+  const cc = e.target.closest("[data-copy-code]"); if (cc) { navigator.clipboard.writeText(cc.dataset.copyCode).then(() => toast("Copied. Paste it on the page with Ctrl+V.")); return; }
+  const rp = e.target.closest("[data-repo-pick]"); if (rp && !e.target.closest("button")) { openRepo(rp.dataset.repoPick); return; }
+  if (e.target.id === "ghFromRepo") { $("gh").classList.remove("open"); openRepos(); return; }
+  if (e.target.id === "projectToGh") { $("setup").classList.remove("open"); openGithub(); return; }
   const url = e.target.closest("[data-open-url]"); if (url) { api("/api/github/open", { url: url.dataset.openUrl }).catch(err => toast(err.message)); return; }
   const prof = e.target.closest("[data-profile]"); if (prof) return openProfile(prof.dataset.profile);
   const go = e.target.closest("[data-goto]"); if (go) { const el = $("job-" + go.dataset.goto); if (el) el.scrollIntoView({ behavior: "smooth", block: "center" }); return; }
@@ -845,13 +965,14 @@ document.addEventListener("click", async (e) => {
   const b = e.target.closest("button"); if (!b) return;
   try {
     if (b.dataset.install) { await api("/api/apps/install", { app: b.dataset.install }); state.installs[b.dataset.install] = { state: "running", log: "" }; renderSetup(); }
-    else if (b.dataset.signin) { const r = await api("/api/apps/signin", { app: b.dataset.signin }); toast(r.message); signingIn[b.dataset.signin] = Date.now(); renderSetup(); watchSignIn(); }
-    else if (b.dataset.recent) useProject(b.dataset.recent);
+    else if (b.dataset.signin) { await api("/api/apps/signin", { app: b.dataset.signin }); signingIn[b.dataset.signin] = Date.now(); showSignin(b.dataset.signin); renderSetup(); watchSignIn(); }
+    else if (b.dataset.repo) { openRepo(b.dataset.repo); }
+    else if (b.dataset.recent) { renderSetup.changing = false; useProject(b.dataset.recent); }
     else if (b.dataset.example) { $("input").value = b.dataset.example; autosize(); $("input").focus(); }
     else if (b.dataset.gh) {
       const what = b.dataset.gh;
       if (what === "install") { await api("/api/github/install", {}); }
-      else if (what === "signin") { const r = await api("/api/github/signin", {}); toast(r.message); }
+      else if (what === "signin") { await api("/api/github/signin", {}); showSignin("github"); }
       else if (what === "connect") { await api("/api/github/connect", { name: $("ghName").value, private: $("ghPrivate").checked }); }
       else if (what === "save") { await api("/api/github/save", { message: "Saved from QoreBit" }); }
       await refreshGithub(); watchGithub(what);
@@ -872,9 +993,13 @@ $("closeSetup").onclick = () => $("setup").classList.remove("open");
 $("recheck").onclick = async () => { $("recheck").disabled = true; try { await refreshApps(); } finally { $("recheck").disabled = false; } };
 $("usageRefresh").onclick = async () => { $("usageRefresh").textContent = "Checking…"; await api("/api/usage", { force: true }).catch(() => {});
   setTimeout(() => $("usageRefresh").textContent = "Refresh", 4000); };
-$("useProject").onclick = () => useProject($("projectInput").value);
-$("projectInput").addEventListener("keydown", e => { if (e.key === "Enter") useProject($("projectInput").value); });
-$("browse").onclick = async () => { const r = await api("/api/browse", {}); if (r.path) { $("projectInput").value = r.path; useProject(r.path); } };
+$("useProject").onclick = () => { renderSetup.changing = false; useProject($("projectInput").value); };
+$("changeProject").onclick = () => { renderSetup.changing = true; $("projectInput").value = ""; renderSetup(); };
+$("fromGithub").onclick = openRepos;
+$("closeRepos").onclick = () => $("repos").classList.remove("open");
+$("repoFilter").addEventListener("input", renderRepos);
+$("projectInput").addEventListener("keydown", e => { if (e.key === "Enter") { renderSetup.changing = false; useProject($("projectInput").value); } });
+$("browse").onclick = async () => { const r = await api("/api/browse", {}); if (r.path) { $("projectInput").value = r.path; renderSetup.changing = false; useProject(r.path); } };
 $("newChat").onclick = async () => { if (busy && !confirm("The team is still working. Stop them and start a new chat?")) return; await api("/api/new", {}); };
 $("effort").onchange = async () => { const r = await api("/api/settings", { effort: $("effort").value }); state.settings = r.settings;
   toast(`${boss.nickname}'s focus: ${FOCUS[r.settings.effort]}.${["xhigh", "max"].includes(r.settings.effort) ? " Deeper thinking uses more of your Claude plan." : ""}`); };
@@ -894,6 +1019,7 @@ async function poll() {
     for (const ev of r.events) { since = ev.id + 1; handle(ev); }
     if (r.busy !== busy) setBusy(r.busy);
     if (JSON.stringify(r.update) !== JSON.stringify(state.update)) { state.update = r.update; renderUpdate(); }
+    if (r.signins && JSON.stringify(r.signins) !== JSON.stringify(state.signins)) signinsChanged(r.signins);
     if (r.usage && JSON.stringify(r.usage) !== JSON.stringify(state.usage)) { state.usage = r.usage; renderPlans(); }
     if (r.github_job && gh && r.github_job.state !== ghBusyWas) { ghBusyWas = r.github_job.state; gh.job = r.github_job; renderGithubChip(); }
     if (JSON.stringify(r.installs) !== JSON.stringify(state.installs)) {
