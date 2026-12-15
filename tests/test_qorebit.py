@@ -509,3 +509,63 @@ def test_fable_is_a_reserve_specialist(tmp_path):
     app.post("/api/settings", {"model": "gpt-who-knows"})
     assert app.settings["model"] == "claude-fable-5-2"
     assert "Fable (Orion)" in app.manager.extra_rules()
+
+
+def test_chat_history_keeps_every_chat(tmp_path, monkeypatch):
+    from desktop.server import App
+    from desktop.chats import Chats
+    import json
+    home = tmp_path / "home"
+    home.mkdir()
+    a_dir, b_dir = tmp_path / "A", tmp_path / "B"
+    a_dir.mkdir(), b_dir.mkdir()
+    # an older chats.json (one chat per project) is carried over
+    (home / "chats.json").write_text(json.dumps({str(a_dir): {"session_id": "s-old", "t": 1,
+                                                 "messages": [{"type": "you", "text": "make a logo", "t": 1}]}}))
+    app = App(home)
+    app.settings["project"] = str(a_dir)
+    lst = app.chat_list()["list"]
+    assert [c["title"] for c in lst] == ["make a logo"] and app.chat_list()["current"] == lst[0]["id"]
+    first = lst[0]["id"]
+    # New chat keeps the old one
+    app.post("/api/new", {})
+    assert app.manager.session_id is None and app.chat_list()["current"] == ""
+    app.manager.feed.add("you", text="(Scheduled job, nobody is watching) fix the footer")
+    app.manager.feed.add("manager", text="Fixed.")
+    app.manager.session_id = "s-two"
+    app.chats.stash(str(a_dir), app.manager)
+    titles = [c["title"] for c in app.chat_list()["list"]]
+    assert titles == ["fix the footer", "make a logo"]
+    # open the old one again: its memory comes back
+    app.post("/api/chat/open", {"id": first})
+    assert app.manager.session_id == "s-old"
+    texts = [e.get("text") for e in app.manager.feed.since(app.manager.chat_start)]
+    assert texts == ["make a logo"]
+    # a chat in another project switches project too
+    app.post("/api/new", {})
+    app.set_project(str(b_dir))
+    app.manager.feed.add("you", text="hello B")
+    app.chats.stash(str(b_dir), app.manager)
+    b_chat = app.chat_list()["current"]
+    app.post("/api/chat/open", {"id": first})
+    assert app.settings["project"] == str(a_dir)
+    app.post("/api/chat/open", {"id": b_chat})
+    assert app.settings["project"] == str(b_dir) and app.manager.feed.since(app.manager.chat_start)[0]["text"] == "hello B"
+    app.post("/api/chat/rename", {"id": first, "title": "Logo work"})
+    assert any(c["title"] == "Logo work" for c in app.chat_list()["list"])
+    app.post("/api/chat/delete", {"id": first})
+    assert first not in [c["id"] for c in app.chat_list()["list"]]
+    # survives a restart
+    assert [c["title"] for c in Chats(home / "chats.json").listing()][0] == "hello B"
+
+
+def test_update_closes_the_old_window(tmp_path):
+    """Edge hands QoreBit's window to a background process, so closing for an update has to close
+    every window of QoreBit's own Edge profile, not just the process QoreBit started."""
+    from desktop.server import close_windows_command
+    cmd = close_windows_command(tmp_path / "Isaac's data")
+    script = cmd[-1]
+    assert cmd[0] == "powershell.exe" and "msedge.exe" in script and "Stop-Process" in script
+    assert str(tmp_path / "Isaac''s data" / "window").lower() in script   # quoted for PowerShell
+    page = (Path(__file__).resolve().parents[1] / "desktop" / "ui" / "index.html").read_text(encoding="utf-8")
+    assert 'u.state === "installing"' in page and "window.close()" in page

@@ -43,6 +43,27 @@ BROWSE_PS = ("Add-Type -AssemblyName System.Windows.Forms;"
              "if ($d.ShowDialog($f) -eq 'OK') { [Console]::Out.Write($d.SelectedPath) }")
 
 
+def close_windows_command(home: Path) -> list[str]:
+    """Closes every window of QoreBit's own Edge profile (home/window). The Edge we start hands the
+    window to a background Edge process and exits at once, so ending the process we started
+    doesn't close the window: without this, an update left the old window stuck on "Restarting…"."""
+    folder = str(home / "window").replace("'", "''").lower()
+    script = (f"$d = '{folder}'; Get-CimInstance Win32_Process -Filter \"Name='msedge.exe'\" | "
+              "Where-Object { $_.CommandLine -and $_.CommandLine.ToLower().Contains($d) } | "
+              "ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }")
+    return ["powershell.exe", "-NoProfile", "-NonInteractive", "-WindowStyle", "Hidden", "-Command", script]
+
+
+def close_windows(home: Path) -> None:
+    if os.name != "nt":
+        return
+    try:
+        subprocess.run(close_windows_command(home), timeout=10, capture_output=True,
+                       creationflags=0x08000000)  # no console window
+    except Exception:
+        pass
+
+
 class App:
     def __init__(self, home: Path | None = None):
         self.home = home or data_dir()
@@ -191,6 +212,7 @@ class App:
         return ""
 
     def _before_turn(self, text: str) -> None:
+        self.chats.stash(self.settings.get("project", ""), self.manager)   # shows up in Recents right away
         self.turn_before = self.checkpoints.snapshot(self.settings.get("project", ""), "Before: " + text[:150])
 
     def _on_event(self, ev: dict) -> None:
@@ -272,6 +294,8 @@ class App:
         text = starters.ACTIONS[what].format(topic=str(body.get("topic", "")).strip()[:500] or "what we should do next",
                                              repo=str(body.get("repo", "")).strip()[:200] or "this project")
         self.manager.send(text)
+        if what == "meeting":
+            self.feed.add("meeting_start", topic=str(body.get("topic", "")).strip()[:500])
         return {"ok": True}
 
     def undo(self, body: dict) -> dict:
@@ -357,6 +381,7 @@ class App:
             self.signins.cancel(name)
         if self.window is not None and self.window.poll() is None:
             self.window.terminate()
+        close_windows(self.home)
         self.quit_event.set()
 
     def save(self) -> None:
@@ -428,7 +453,7 @@ class App:
         self.usage.refresh()
         return {"settings": self.settings, "efforts": EFFORTS, "busy": self.manager.busy,
                 "team": team, "apps": self.apps_cache, "usage": self.usage.snapshot(), "installs": self.installer.snapshot(),
-                "projects": self.projects(), "report": self.history.daily_report(), "published": self.publisher.info(self.settings.get("project", "")), "inbox": str(self.inbox.inbox), "templates": {k: {"title": v["title"], "about": v["about"]} for k, v in starters.TEMPLATES.items()}, "windows": WINDOWS, "autostart_supported": autostart.supported(), "data_dir": str(self.home), "update": self.updater.snapshot()}
+                "projects": self.projects(), "report": self.history.daily_report(), "chats": self.chat_list(), "published": self.publisher.info(self.settings.get("project", "")), "inbox": str(self.inbox.inbox), "templates": {k: {"title": v["title"], "about": v["about"]} for k, v in starters.TEMPLATES.items()}, "windows": WINDOWS, "autostart_supported": autostart.supported(), "data_dir": str(self.home), "update": self.updater.snapshot()}
 
     # -- actions ------------------------------------------------------------------
     def set_project(self, path: str) -> dict:
@@ -448,13 +473,39 @@ class App:
         self.save()
         return {"project": str(folder), "projects": self.projects()}
 
+    def chat_list(self) -> dict:
+        return {"list": self.chats.listing(), "current": self.chats.current(self.settings.get("project", "")) or ""}
+
+    def open_chat(self, chat_id: str) -> dict:
+        chat = self.chats.chats.get(chat_id)
+        if not chat:
+            raise ValueError("That chat isn't there anymore.")
+        current = self.settings.get("project", "")
+        if chat_id == self.chats.current(current):
+            return {"chats": self.chat_list(), "project": current}
+        if self.manager.busy:
+            raise ValueError("The team is still working in this chat. Wait until they're done (or press Stop), "
+                             "then switch.")
+        project = chat["project"]
+        if not Path(project).is_dir():
+            raise ValueError(f"That chat's project folder ({project}) isn't on this PC anymore.")
+        self.chats.stash(current, self.manager)
+        self.manager.new_chat()
+        if project != current:
+            self.preview.stop()
+            self.settings["project"] = project
+            self.settings["recent"] = [project] + [r for r in self.settings.get("recent", []) if r != project][:11]
+            self.save()
+        self.chats.restore(project, self.manager, chat_id)
+        return {"chats": self.chat_list(), "project": project, "projects": self.projects()}
+
     def projects(self) -> list[dict]:
         """The projects you've worked in, newest first, with the GitHub project each is saved to."""
         out = []
         for p in self.settings.get("recent", []):
             if Path(p).is_dir():
                 out.append({"path": p, "name": Path(p).name or p, "repo": repo_of(p),
-                            "chat": bool(self.chats.data.get(p, {}).get("messages"))})
+                            "chat": self.chats.has_chat(p)})
         return out
 
     def browse(self) -> dict:
@@ -491,9 +542,26 @@ class App:
             self.manager.stop()
             return {"ok": True}
         if path == "/api/new":
+            project = self.settings.get("project", "")
+            self.chats.stash(project, self.manager)       # the old chat stays in Recents
             self.manager.new_chat()
-            self.chats.forget(self.settings.get("project", ""))
-            return {"ok": True}
+            self.chats.start_new(project)
+            return {"ok": True, "chats": self.chat_list()}
+        if path == "/api/chats":
+            return {"chats": self.chat_list()}
+        if path == "/api/chat/open":
+            return self.open_chat(str(body.get("id", "")))
+        if path == "/api/chat/rename":
+            self.chats.rename(str(body.get("id", "")), str(body.get("title", "")))
+            return {"chats": self.chat_list()}
+        if path == "/api/chat/delete":
+            cid = str(body.get("id", ""))
+            if cid == self.chats.current(self.settings.get("project", "")):
+                if self.manager.busy:
+                    raise ValueError("The team is working in this chat. Wait or press Stop, then delete it.")
+                self.manager.new_chat()
+            self.chats.delete(cid)
+            return {"chats": self.chat_list()}
         if path == "/api/project":
             return self.set_project(str(body.get("path", "")))
         if path == "/api/browse":

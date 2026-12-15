@@ -46,9 +46,17 @@ ACTIONS = {
                 "and fixed, one line each."),
     "explain": ("Explain this project to me in plain words: what it is, how it's organised, how to run it, and "
                 "anything that looks broken, risky or unsafe. Use a scout; don't change any files. Keep it short."),
-    "meeting": ("Hold a short team meeting about: {topic}. Use consult to ask two to four teammates with different "
-                "positions at once. Then tell me what each one thinks (one line each, by name) and your "
-                "recommendation. Don't change any files."),
+    "meeting": ("Hold a team meeting about: {topic}. Don't change any files.\n"
+                "Round 1: use consult once to ask three or four teammates with different positions (mix Claude and "
+                "GPT people when you can; cheap and middle tiers are fine; never Fable unless I asked) for their "
+                "view in two or three plain sentences.\n"
+                "Round 2: use consult once more with the same teammates: tell them in a few lines what the others "
+                "said, and ask each to agree or push back in two sentences and say what they would decide.\n"
+                "Then answer me in exactly this shape, nothing before or after it:\n"
+                "Resolution: <the decision, one sentence>\n"
+                "Why: <one sentence>\n"
+                "Next steps:\n- <step>\n- <step> (at most three)\n"
+                "Votes: <Name: agrees | Name: has a concern, a few words why> (one line, separated by ' · ')"),
     "explore": ("This is {repo}, a project from GitHub I want to understand. Have a scout read it, then tell me in "
                 "plain words: what it does, how it works, how to run it, and whether it looks safe to use (anything "
                 "that sends data somewhere, runs downloaded code or asks for keys). Don't change any files."),

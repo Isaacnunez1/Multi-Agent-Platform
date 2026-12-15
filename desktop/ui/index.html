@@ -109,6 +109,29 @@
   .member .status { font-size: 11.5px; color: var(--amber); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .member.break { opacity: .42; }
   .member.boss { margin-bottom: 16px; }
+  .newchat { width: 100%; display: flex; align-items: center; justify-content: center; gap: 10px; padding: 12px; font-size: 11.5px;
+             border-color: var(--line-strong); color: var(--gold-light); }
+  .newchat span { font: 400 20px/1 var(--serif); color: var(--gold); }
+  .newchat:hover { border-color: var(--gold); }
+  #chatFilter { flex: 0 1 96px; min-width: 0; padding: 3px 8px; font-size: 11px; order: 3; letter-spacing: 0; text-transform: none; }
+  .recents { display: grid; gap: 1px; max-height: 38vh; overflow: auto; margin: 0 -4px; padding: 0 4px; }
+  .recents.tall { max-height: none; }
+  .chatrow { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border-radius: 4px; cursor: pointer; border: 1px solid transparent; position: relative; }
+  .chatrow:hover { background: var(--raise); }
+  .chatrow.on { background: rgba(200, 180, 138, .09); border-color: rgba(200, 180, 138, .28); }
+  .chatrow .w { flex: 1; min-width: 0; }
+  .chatrow .t { color: var(--bright); font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .chatrow .s { color: var(--muted); font-size: 10.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .chatrow .live { width: 7px; height: 7px; border-radius: 50%; background: var(--amber); box-shadow: 0 0 0 0 rgba(224,168,80,.6); animation: livepulse 1.4s infinite; flex: none; }
+  @keyframes livepulse { 0% { box-shadow: 0 0 0 0 rgba(224,168,80,.55); } 100% { box-shadow: 0 0 0 8px rgba(224,168,80,0); } }
+  .chatrow .acts { display: none; gap: 2px; }
+  .chatrow:hover .acts { display: flex; }
+  .chatrow .acts button { padding: 2px 6px; font-size: 11px; border: none; color: var(--muted); letter-spacing: 0; text-transform: none; }
+  .chatrow .acts button:hover { color: var(--bright); }
+  .recents .group { font-size: 10px; letter-spacing: .14em; text-transform: uppercase; color: var(--muted); margin: 10px 10px 4px; }
+  .teamhead { cursor: pointer; }
+  .teamhead .fold { order: 3; color: var(--muted); font-size: 11px; transition: transform .2s; }
+  .teamhead.closed .fold { transform: rotate(-90deg); }
   .hire-cta { margin: 16px 4px 0; width: calc(100% - 8px); }
   .hire-note { color: var(--muted); font-size: 11.5px; text-align: center; margin: 8px 6px 0; }
 
@@ -448,18 +471,22 @@
   <div class="spacer"></div>
   <button class="update" id="updateBtn" title="Install the newest QoreBit. Your settings and team stay."></button>
   <button class="ghost" id="howBtn" title="What QoreBit is and how it works">How it works</button>
-  <button class="ghost" id="newChat" title="Start a fresh conversation">New chat</button>
   <button class="ghost" id="hireBtn" title="Add more AIs to your team">Hire</button>
   <button class="ghost" id="setupBtn" title="Apps, sign-in, project folder and updates">Settings</button>
 </header>
 
 <main>
   <aside class="side left">
-    <div class="eyebrow">Your team</div>
+    <button class="newchat" id="newChat" title="Start a fresh conversation (your current one stays in Recents)"><span>+</span>New chat</button>
+    <div class="eyebrow" style="margin-top:18px">Recents <input type="text" id="chatFilter" placeholder="Search" title="Search your chats"></div>
+    <div class="recents" id="recents"><div class="empty">Your chats show up here.</div></div>
+    <div class="eyebrow teamhead" id="teamHead" title="Show or hide your team" style="margin-top:16px">Your team <span class="fold" id="teamFold">▾</span></div>
+    <div id="teamBox">
     <div id="boss"></div>
     <div id="members"><div class="empty">Saying hello to everyone…</div></div>
     <button class="hire-cta" id="hireCta">+ Hire another AI</button>
     <div class="hire-note" id="hireNote"></div>
+    </div>
   </aside>
 
   <section class="center">
@@ -902,6 +929,7 @@ function renderThinking() {
 function handle(ev) {
   switch (ev.type) {
     case "you": {
+      if (!ev.restored) setTimeout(loadChats, 700);
       const picsIn = (String(ev.text).match(/\[Attached picture: ([^ \]]+)/g) || []).length;
       const shown = String(ev.text).replace(/\n*\[Attached picture:[^\]]*\]/g, "").trim();
       add(`<div class="row you"><div class="bubble">${esc(shown)}${picsIn ? `<div style="font-size:11px;color:var(--muted);margin-top:4px">+ ${picsIn} picture${picsIn > 1 ? "s" : ""}</div>` : ""}</div></div>`, true); break;
@@ -984,6 +1012,7 @@ function handle(ev) {
         const el = $("job-" + j.job); if (el) el.querySelector(".bubble").textContent = "Stopped before finishing."; }
       if (document.hidden) document.title = "✓ Done · QoreBit";
       deskNotify(ev);
+      loadChats();
       loadStats();
       refreshPanels(); break;
     case "new_chat": jobs.clear(); welcome(); refreshPanels(); break;
@@ -1059,7 +1088,7 @@ function setBusy(b) {
   send.textContent = b ? "Stop" : "Send";
   send.className = b ? "danger" : "primary";
   $("hint").textContent = b ? `${boss.nickname} and the team are working. You can watch, or press Stop.` : "Press Enter to send · Shift+Enter for a new line";
-  refreshPanels();
+  refreshPanels(); renderChats();
 }
 
 // -- settings / setup -----------------------------------------------------------
@@ -1350,6 +1379,8 @@ function renderUpdate() {
     $("updTitle").innerHTML = u.state === "downloading" ? `Updating <em class="g">QoreBit</em>…` : `Restarting <em class="g">QoreBit</em>…`;
     $("updText").textContent = u.state === "downloading" ? `Getting ${u.latest}… ${u.progress || 0}%` : "It opens again by itself in a few seconds. Everything stays where it is.";
   }
+  // This window closes itself; the updated QoreBit opens a fresh one when it's ready.
+  if (u.state === "installing" && !renderUpdate.closing) { renderUpdate.closing = true; setTimeout(() => window.close(), 1500); }
   if (u.state === "error" && u.error && renderUpdate.shown !== u.error) { renderUpdate.shown = u.error; toast(u.error); }
 }
 function whatsNew(notes) {
@@ -1573,7 +1604,7 @@ function togglePmenu(force) {
   if (open) { renderPmenu(); const r = $("projectChip").getBoundingClientRect(); m.style.left = r.left + "px"; m.style.top = (r.bottom + 8) + "px"; }
   m.classList.toggle("open", open);
 }
-function renderAll() { renderHeader(); refreshPanels(); renderSetup(); renderUpdate(); renderGithubChip(); }
+function renderAll() { renderHeader(); refreshPanels(); renderChats(); renderSetup(); renderUpdate(); renderGithubChip(); }
 
 async function refreshApps() { const r = await api("/api/apps/refresh", {}); state.apps = r.apps; state.team = r.team; renderAll(); }
 async function watchSignIn() {  // after "Sign in": re-check every few seconds until it's done
@@ -1721,7 +1752,10 @@ $("closeRepos").onclick = () => $("repos").classList.remove("open");
 $("repoFilter").addEventListener("input", renderRepos);
 $("projectInput").addEventListener("keydown", e => { if (e.key === "Enter") { renderSetup.changing = false; useProject($("projectInput").value); } });
 $("browse").onclick = async () => { const r = await api("/api/browse", {}); if (r.path) { $("projectInput").value = r.path; renderSetup.changing = false; useProject(r.path); } };
-$("newChat").onclick = async () => { if (busy && !(await ask({ title: "Start a new chat?", text: "The team is still working. Starting a new chat stops them.", ok: "Stop and start fresh" }))) return; await api("/api/new", {}); };
+$("newChat").onclick = async () => {
+  if (busy && !(await ask({ title: "Start a new chat?", text: "The team is still working in this chat. Starting a new one stops them (this chat stays in Recents).", ok: "Stop and start fresh" }))) return;
+  const r = await api("/api/new", {}); state.chats = r.chats; renderChats(); $("input").focus();
+};
 $("howBtn").onclick = openHow;
 $("ctabs").onclick = e => { const b = e.target.closest("[data-view]"); if (b) setView(b.dataset.view); };
 $("pvRefresh").onclick = () => loadPreview(true);
@@ -2004,6 +2038,63 @@ $("bossModel").onchange = async e => {
     toast(e.target.value === "claude-fable-5-2" ? `${atlas.nickname} now thinks with Fable. It takes effect from your next message.` : `${atlas.nickname} is back on Opus.`); }
   catch (err) { toast(err.message); }
 };
+
+// -- Recents: every chat, like Claude's sidebar -------------------------------------------
+function ago(t) {
+  const s = Date.now() / 1000 - t;
+  return s < 60 ? "just now" : s < 3600 ? `${Math.floor(s / 60)} min ago` : s < 86400 ? `${Math.floor(s / 3600)} h ago`
+    : s < 7 * 86400 ? `${Math.floor(s / 86400)} d ago` : new Date(t * 1000).toLocaleDateString([], { month: "short", day: "numeric" });
+}
+function dayGroup(t) {
+  const d = new Date(t * 1000), now = new Date(), start = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime() / 1000;
+  return t >= start ? "Today" : t >= start - 86400 ? "Yesterday" : t >= start - 7 * 86400 ? "This week" : "Earlier";
+}
+function renderChats() {
+  const c = state && state.chats; if (!c) return;
+  const q = ($("chatFilter").value || "").trim().toLowerCase();
+  const list = c.list.filter(x => !q || (x.title + " " + x.project_name).toLowerCase().includes(q));
+  const projectNow = state.settings.project;
+  let html = "", last = "";
+  if (!c.current && !q) html += `<div class="chatrow on"><div class="w"><div class="t">New chat</div><div class="s">${esc((projectNow || "").split(/[\\/]/).pop() || "")}</div></div>${busy ? `<span class="live" title="The team is working"></span>` : ""}</div>`;
+  for (const x of list) {
+    const g = dayGroup(x.t); if (g !== last) { html += `<div class="group">${g}</div>`; last = g; }
+    const on = x.id === c.current;
+    html += `<div class="chatrow ${on ? "on" : ""}" data-chat="${x.id}" title="${esc(x.title)}">
+      <div class="w"><div class="t">${esc(x.title)}</div><div class="s">${esc(x.project_name)} · ${ago(x.t)}</div></div>
+      ${on && busy ? `<span class="live" title="The team is working in this chat"></span>` : ""}
+      <div class="acts"><button data-chat-rename="${x.id}" title="Rename">✎</button><button data-chat-delete="${x.id}" title="Delete">✕</button></div></div>`;
+  }
+  $("recents").innerHTML = html || `<div class="empty">${q ? "No chat matches." : "Your chats show up here."}</div>`;
+}
+async function loadChats() { try { state.chats = (await api("/api/chats", {})).chats; renderChats(); } catch (e) {} }
+$("chatFilter").addEventListener("input", renderChats);
+$("recents").addEventListener("click", async e => {
+  const rn = e.target.closest("[data-chat-rename]"), del = e.target.closest("[data-chat-delete]"), row = e.target.closest("[data-chat]");
+  if (rn) {
+    const x = state.chats.list.find(c => c.id === rn.dataset.chatRename);
+    const title = await ask({ title: "Rename this chat", input: "A short name", value: x ? x.title : "", ok: "Rename" });
+    if (title) { state.chats = (await api("/api/chat/rename", { id: rn.dataset.chatRename, title })).chats; renderChats(); }
+    return;
+  }
+  if (del) {
+    if (!(await ask({ title: "Delete this chat?", text: "It's removed from Recents for good. The work the team did in your project stays.", ok: "Delete", danger: true }))) return;
+    try { state.chats = (await api("/api/chat/delete", { id: del.dataset.chatDelete })).chats; renderChats(); } catch (err) { toast(err.message); }
+    return;
+  }
+  if (row && !row.classList.contains("on")) {
+    try {
+      const r = await api("/api/chat/open", { id: row.dataset.chat });
+      state.chats = r.chats;
+      if (r.project !== state.settings.project) { state = await api("/api/state"); renderAll(); } else renderChats();
+    } catch (err) { toast(err.message); }
+  }
+});
+$("teamHead").onclick = () => {
+  const closed = $("teamHead").classList.toggle("closed");
+  $("teamBox").style.display = closed ? "none" : ""; $("recents").classList.toggle("tall", closed);
+  localStorage.setItem("teamFolded", closed ? "1" : "0");
+};
+if (localStorage.getItem("teamFolded") === "1") { $("teamHead").classList.add("closed"); $("teamBox").style.display = "none"; $("recents").classList.add("tall"); }
 </script>
 </body>
 </html>
