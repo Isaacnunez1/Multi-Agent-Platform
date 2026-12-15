@@ -88,16 +88,24 @@ def test_mcp_server_end_to_end(tmp_path, fake_app):
                 asked = text(await session.call_tool("consult", {"agents": ["Reviewer"], "question": "ok?"}))
                 bad = text(await session.call_tool("delegate", {"agent": "Nobody", "task": "x"}))
                 done = text(await session.call_tool("results", {"job_ids": ["job-1", "job-2", "job-3"], "wait_seconds": 60}))
-                return dict(tools=tools, members=members, started=started, asked=asked, bad=bad, done=done)
+                own = text(await session.call_tool("check_work", {"checker": "Coder", "task": "t", "summary": "s",
+                                                                    "done_means": ["it works"]}))
+                chk = text(await session.call_tool("check_work", {"checker": "Reviewer", "task": "t", "summary": "s",
+                                                                    "done_means": ["it works"]}))
+                card = text(await session.call_tool("results", {"job_ids": ["job-4"], "wait_seconds": 60}))
+                return dict(tools=tools, members=members, started=started, asked=asked, bad=bad, done=done,
+                            own=own, chk=chk, card=card)
 
     r = asyncio.run(scenario())
-    assert r["tools"] == {"team_members", "delegate", "consult", "results"}
+    assert r["tools"] == {"team_members", "delegate", "consult", "results", "check_work"}
     assert "Coder, position: Engineer (cost 5; fakeai app; can edit files)" in r["members"] and "Unavailable: Missing" in r["members"]
     assert "Started job-1" in r["started"][0] and "Started job-2" in r["started"][1]
     assert "Unknown teammate" in r["bad"]
     assert "Coder did: piece 1" in r["done"] and "Coder did: piece 2" in r["done"]
     assert "Reviewer did:" in r["done"] and "Still running" not in r["done"]
     assert (ws / "note-Coder.txt").exists()
+    assert "can't check it" in r["own"] and "job-4" in r["chk"]                 # a builder never checks their own work
+    assert "Checked by" in r["card"] and "COULDN'T CHECK: it works" in r["card"]  # no proof, no pass
     assert list((ROOT / "runs").glob("*/log.jsonl"))
 
 

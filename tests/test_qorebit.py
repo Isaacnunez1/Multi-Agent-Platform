@@ -750,3 +750,71 @@ def test_chat_export_writes_a_readable_file(tmp_path, monkeypatch):
     assert out.startswith("# Fix: the footer?") and "**You:**" in out and "Done, it's fixed." in out
     ui = (Path(__file__).parent.parent / "desktop" / "ui" / "index.html").read_text(encoding="utf-8")
     assert "function chatMenu" in ui and "contextmenu" in ui
+
+
+def test_checker_needs_real_proof(tmp_path):
+    """A line passes only when QoreBit itself ran a real command; the checker's word isn't enough."""
+    import json as _json
+    import sys as _sys
+    from mixteam import checker
+    py = f'"{_sys.executable}"'
+    plan = [{"line": 1, "command": f"{py} -c \"print('12 passed')\""},
+            {"line": 2, "command": f"{py} -c \"import sys; print('1 failed'); sys.exit(1)\""},
+            {"line": 3, "command": "echo all good"},
+            {"line": 4, "command": "git push origin main"},
+            {"line": 5, "command": None, "why": "only a person can judge the colours"}]
+    judged = [{"line": n, "result": "pass", "note": "looks fine"} for n in range(1, 6)]   # the checker says pass to all
+    judged[1] = {"line": 2, "result": "fail", "note": "1 test failed"}
+    prompts = []
+
+    def call(prompt):
+        prompts.append(prompt)
+        return "Here you go:\n```json\n" + _json.dumps(plan if len(prompts) == 1 else judged) + "\n```"
+
+    card = checker.check(call, "Pip", tmp_path, "add tests", "added tests", ["tests pass", "nothing fails", "it's good",
+                                                                             "it's pushed", "colours are right"])
+    res = [l["result"] for l in card["lines"]]
+    assert res == ["pass", "fail", "couldn't check", "couldn't check", "couldn't check"]
+    assert card["lines"][0]["proof"]["output"] == "12 passed" and card["lines"][0]["proof"]["exit"] == 0
+    assert card["lines"][3]["proof"]["output"].startswith("Not run")            # never pushes or deletes
+    assert card["lines"][2]["proof"] is None and "proves nothing" in card["lines"][2]["note"]
+    assert "colours" in card["lines"][4]["note"]
+    assert "12 passed" in prompts[1] and "fresh eyes" in prompts[0]             # the judge sees QoreBit's real output
+    assert card["counts"] == {"pass": 1, "fail": 1, "couldn't check": 3}
+    assert "1 pass, 1 fail, 3 couldn't check" in checker.report(card, "Pip")
+    assert checker.parse_list("no json here") == []
+    with pytest.raises(ValueError):
+        checker.check(call, "Pip", tmp_path, "t", "s", [" "])
+    from desktop.manager import TEAM_TOOLS
+    assert "mcp__team__check_work" in TEAM_TOOLS                                # Atlas is allowed to use it
+
+
+def test_team_handbook(tmp_path):
+    """Your rules, kept by QoreBit, given to Atlas and written into each AI app's own instruction file."""
+    from desktop.server import App
+    app = App(tmp_path / "home")
+    proj = tmp_path / "proj"; proj.mkdir()
+    (proj / "AGENTS.md").write_text("# House notes\nkeep me\n", encoding="utf-8")
+    app.settings["project"] = str(proj)
+    app.post("/api/rule/add", {"text": "Always write tests", "scope": "all"})
+    r = app.post("/api/rule/add", {"text": "Keep the design dark and gold", "scope": "project"})
+    assert [(x["text"], x["scope"]) for x in r["rules"]] == [("Always write tests", "all"), ("Keep the design dark and gold", "project")]
+    claude_md, agents_md = (proj / "CLAUDE.md").read_text(encoding="utf-8"), (proj / "AGENTS.md").read_text(encoding="utf-8")
+    assert "- Always write tests" in claude_md and "Keep the design dark and gold" in agents_md and "keep me" in agents_md
+    assert "HANDBOOK RULES" in app.manager.extra_rules() and "Always write tests" in app.manager.extra_rules()
+    with pytest.raises(ValueError):
+        app.post("/api/rule/add", {"text": "always write tests", "scope": "all"})       # no duplicates
+    other = tmp_path / "other"; other.mkdir()
+    app.settings["project"] = str(other)
+    assert [x["text"] for x in app.handbook_state()["rules"]] == ["Always write tests"]   # project rules stay home
+    app.settings["project"] = str(proj)
+    gone = app.post("/api/rule/delete", {"id": r["rules"][0]["id"]})["removed"]
+    assert "Always write tests" not in (proj / "CLAUDE.md").read_text(encoding="utf-8")
+    app.post("/api/rule/restore", {"rule": gone})                                        # undo
+    assert [x["text"] for x in app.handbook_state()["rules"]][0] == "Always write tests"
+    for x in app.handbook_state()["rules"]:
+        app.post("/api/rule/delete", {"id": x["id"]})
+    assert not (proj / "CLAUDE.md").exists()                                             # QoreBit made it, QoreBit tidies it
+    assert (proj / "AGENTS.md").read_text(encoding="utf-8") == "# House notes\nkeep me\n"
+    ui = (Path(__file__).parent.parent / "desktop" / "ui" / "index.html").read_text(encoding="utf-8")
+    assert 'data-quick="handbook"' in ui and "function renderHandbook" in ui and 'case "check"' in ui

@@ -589,10 +589,30 @@
   .handoff { margin-top: 10px; padding: 8px 11px; border-left: 2px solid var(--gold); background: rgba(212,175,90,.05); font-size: 12.5px; }
   .handoff .h { font-size: 10.5px; letter-spacing: .14em; text-transform: uppercase; color: var(--gold); margin-bottom: 4px; }
   .handoff ul { margin: 0; padding-left: 16px; } .handoff p { margin: 0; }
+  .hbtabs { display: flex; gap: 6px; margin: 4px 0 10px; }
+  .hbtabs button { text-transform: none; letter-spacing: 0; font-size: 13px; padding: 6px 14px; }
+  .hbtabs button.on { border-color: var(--gold); color: var(--gold); }
+  .hbtabs button span { color: var(--muted); margin-left: 4px; }
+  .toastact { margin-left: 14px; padding: 3px 10px; font-size: 11px; }
   .declist { display: flex; flex-direction: column; gap: 8px; max-height: 46vh; overflow: auto; margin: 6px 0 14px; }
   .decrow { display: flex; gap: 12px; align-items: flex-start; padding: 10px 12px; border: 1px solid var(--line-strong); border-radius: 4px; }
   .decrow .w { flex: 1; min-width: 0; } .decrow b { display: block; font-weight: 600; }
   .decrow .why { color: var(--soft); font-size: 12.5px; margin-top: 2px; } .decrow .src { color: var(--muted); font-size: 11.5px; margin-top: 4px; }
+  .checkcard { max-width: 780px; margin: 0 auto 18px; border: 1px solid rgba(143,191,143,.4); border-radius: 4px; background: rgba(143,191,143,.03); padding: 14px 16px; }
+  .checkcard.hasfail { border-color: rgba(214,130,130,.45); background: rgba(214,130,130,.03); }
+  .checkcard .top { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+  .checkcard .t { font-family: var(--serif, "Cormorant Garamond", serif); font-size: 19px; }
+  .checkcard .n { color: var(--soft); font-size: 12.5px; }
+  .checkcard .by { display: flex; gap: 10px; align-items: center; color: var(--soft); font-size: 12.5px; margin: 8px 0 10px; }
+  .checkcard ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+  .checkcard li { display: flex; gap: 12px; align-items: flex-start; padding-top: 8px; border-top: 1px solid var(--line); }
+  .checkcard .mk { flex: none; min-width: 132px; font-size: 10.5px; letter-spacing: .14em; text-transform: uppercase; padding-top: 2px; }
+  .checkcard li.pass .mk { color: var(--sage); } .checkcard li.fail .mk { color: var(--rose); } .checkcard li.unk .mk { color: var(--muted); }
+  .checkcard li.pass .mk::before { content: "✓ "; } .checkcard li.fail .mk::before { content: "✗ "; } .checkcard li.unk .mk::before { content: "? "; }
+  .checkcard .w { flex: 1; min-width: 0; } .checkcard .ln { font-size: 13.5px; } .checkcard .note { color: var(--soft); font-size: 12.5px; margin-top: 2px; }
+  .checkcard .proof summary { cursor: pointer; color: var(--gold); font-size: 11px; letter-spacing: .12em; text-transform: uppercase; margin-top: 4px; }
+  .checkcard .proof .cmd { display: flex; gap: 10px; flex-wrap: wrap; align-items: baseline; margin: 6px 0 4px; font-size: 12px; color: var(--muted); }
+  .checkcard .proof pre { max-height: 220px; overflow: auto; margin: 0; padding: 8px 10px; background: rgba(0,0,0,.35); border-radius: 3px; font-size: 11.5px; white-space: pre-wrap; word-break: break-word; }
   .changes { max-width: 780px; margin: 0 auto 18px; border: 1px solid var(--line-strong); border-radius: 4px; background: rgba(255,255,255,.015); padding: 14px 16px; }
   .changes .top { display: flex; align-items: center; gap: 10px; }
   .changes .top .t { font: 500 18px/1.2 var(--serif); color: var(--bright); flex: 1; }
@@ -721,7 +741,7 @@
         <button data-quick="explain">Explain this project</button>
         <button data-quick="bughunt">Bug hunt</button>
         <button data-quick="meeting">Team meeting</button>
-        <button data-quick="decisions">Decisions</button>
+        <button data-quick="handbook">Handbook</button>
         <button data-quick="explore">Explore a GitHub project</button>
         <button data-quick="schedule">Scheduled jobs</button>
         <button data-quick="publish">Publish</button>
@@ -936,7 +956,12 @@ async function api(path, body) {
   if (!r.ok) throw new Error(data.error || `Something went wrong (${r.status})`);
   return data;
 }
-function toast(text) { const t = $("toast"); t.textContent = text; t.style.display = "block"; clearTimeout(toast.h); toast.h = setTimeout(() => t.style.display = "none", 6000); }
+function toast(text, action) {
+  const t = $("toast"); t.textContent = text; t.style.display = "block"; clearTimeout(toast.h);
+  if (action) { const b = document.createElement("button"); b.className = "toastact"; b.textContent = action.label;
+    b.onclick = () => { t.style.display = "none"; action.fn(); }; t.appendChild(b); }
+  toast.h = setTimeout(() => t.style.display = "none", action ? 9000 : 6000);
+}
 function esc(s) { return String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c])); }
 function fmt(s) { s = Math.max(0, Math.round(s)); return s < 60 ? `${s}s` : `${Math.floor(s / 60)}m ${String(s % 60).padStart(2, "0")}s`; }
 function until(ts) {
@@ -1164,35 +1189,63 @@ function qcHtml(qc) {
 function decsHtml(decs) {
   return decs && decs.length ? `<div class="decs">${decs.map(d => `<button data-open-decisions title="${esc(d.why ? "Why: " + d.why : "")}"><b>Decision saved</b>${esc(d.what)}</button>`).join("")}</div>` : "";
 }
-async function openDecisions() {
+let hbData = { rules: [], decisions: [] };
+async function openHandbook() {
   if (!state.settings.project) return openSetup();
-  let r; try { r = await api("/api/decisions", {}); } catch (e) { return toast(e.message); }
-  renderDecisions(r.decisions); $("decModal").classList.add("open");
+  try { hbData = await api("/api/handbook", {}); } catch (e) { return toast(e.message); }
+  renderHandbook(); $("decModal").classList.add("open");
 }
-function renderDecisions(list) {
+const openDecisions = openHandbook;
+function renderHandbook() {
+  const proj = (state.settings.project || "").split(/[\\/]/).pop();
   const src = { meeting: "From a team meeting", chat: `Made with ${atlas.nickname} in the chat`, you: "Added by you" };
-  $("decBody").innerHTML = `<div class="eyebrow top">Decision history</div>
-    <h1>What we <em class="g">decided</em>, and why.</h1>
-    <p>The big choices made in ${esc((state.settings.project || "").split(/[\\/]/).pop())}. ${esc(atlas.nickname)} reads this list before every job, so the team keeps to it until you change your mind. Meeting results and decisions made in the chat are added by themselves.</p>
-    <div class="declist">${list.length ? list.map(d => `<div class="decrow"><div class="w"><b>${esc(d.decision)}</b>${d.why ? `<div class="why">Why: ${esc(d.why)}</div>` : ""}
+  const { rules, decisions } = hbData;
+  $("decBody").innerHTML = `<div class="eyebrow top">Team handbook</div>
+    <h1>How we <em class="g">work</em>, and what we decided.</h1>
+    <p>Your rules and the team's big decisions, kept by QoreBit, not by any AI company, so switching AIs loses nothing. ${esc(atlas.nickname)} reads them before every job, and the rules are also written into the instruction files Claude Code and Codex read in the project, so they hold for every employee, even outside QoreBit.</p>
+    <div class="hbtabs"><button class="${hbTab === "rules" ? "on" : ""}" data-hb-tab="rules">Rules <span>${rules.length}</span></button><button class="${hbTab === "decisions" ? "on" : ""}" data-hb-tab="decisions">Decisions <span>${decisions.length}</span></button></div>
+    ${hbTab === "rules" ? `
+    <div class="declist">${rules.length ? rules.map(r => `<div class="decrow"><div class="w"><b>${esc(r.text)}</b>
+      <div class="src">${r.scope === "project" ? "Only in " + esc(proj) : "Everywhere"} · ${new Date(r.t * 1000).toLocaleDateString([], { month: "short", day: "numeric", year: "numeric" })}</div></div>
+      <button class="ghost" data-rule-delete="${esc(r.id)}">Remove</button></div>`).join("") : `<div class="empty">No rules yet. Add the things you keep having to tell the team, like "always write tests" or "keep the design dark and gold".</div>`}</div>
+    <div class="eyebrow" style="margin-left:0">Add a rule</div>
+    <div class="formgrid">
+      <label class="full">The rule<input type="text" id="ruleText" placeholder="Like: never change the logo without asking me"></label>
+      <label class="full">Where it applies<select id="ruleScope"><option value="all">Everywhere, in every project</option><option value="project">Only in ${esc(proj)}</option></select></label>
+    </div>
+    <div class="foot"><button id="decClose">Close</button><button class="primary" id="ruleAdd">Add the rule</button></div>` : `
+    <div class="declist">${decisions.length ? decisions.map(d => `<div class="decrow"><div class="w"><b>${esc(d.decision)}</b>${d.why ? `<div class="why">Why: ${esc(d.why)}</div>` : ""}
       <div class="src">${esc(src[d.source] || d.source)} · ${new Date(d.t * 1000).toLocaleDateString([], { month: "short", day: "numeric", year: "numeric" })}</div></div>
-      <button class="ghost" data-dec-delete="${esc(d.id)}" title="Take it off the list">Remove</button></div>`).join("") : `<div class="empty">No decisions yet. Conclude a team meeting, or add one here.</div>`}</div>
-    <div class="eyebrow" style="margin-left:0">Add a decision</div>
+      <button class="ghost" data-dec-delete="${esc(d.id)}" title="Take it off the list">Remove</button></div>`).join("") : `<div class="empty">No decisions yet. Meeting results and big choices made in the chat show up here by themselves.</div>`}</div>
+    <div class="eyebrow" style="margin-left:0">Add a decision for ${esc(proj)}</div>
     <div class="formgrid">
       <label class="full">The decision<input type="text" id="decWhat" placeholder="Like: we use Stripe for payments"></label>
       <label class="full">Why <small style="color:var(--muted)">(optional)</small><input type="text" id="decWhy" placeholder="Like: it's what the client already uses"></label>
     </div>
-    <div class="foot"><button id="decClose">Close</button><button class="primary" id="decAdd">Add it</button></div>`;
+    <div class="foot"><button id="decClose">Close</button><button class="primary" id="decAdd">Add the decision</button></div>`}`;
   $("decClose").onclick = () => $("decModal").classList.remove("open");
-  $("decAdd").onclick = async () => {
-    try { const r = await api("/api/decision/add", { decision: $("decWhat").value, why: $("decWhy").value }); renderDecisions(r.decisions); toast("Added to the decision history."); }
+  if ($("ruleAdd")) {
+    const add = async () => { try { hbData = await api("/api/rule/add", { text: $("ruleText").value, scope: $("ruleScope").value }); renderHandbook(); toast("Saved. The team follows it from the next job."); } catch (e) { toast(e.message); } };
+    $("ruleAdd").onclick = add; $("ruleText").onkeydown = e => { if (e.key === "Enter") add(); };
+  }
+  if ($("decAdd")) $("decAdd").onclick = async () => {
+    try { await api("/api/decision/add", { decision: $("decWhat").value, why: $("decWhy").value }); hbData = await api("/api/handbook", {}); renderHandbook(); toast("Added to the decisions."); }
     catch (e) { toast(e.message); }
   };
 }
+let hbTab = "rules";
 document.addEventListener("click", async e => {
-  if (e.target.closest("[data-open-decisions]")) return openDecisions();
+  if (e.target.closest("[data-open-decisions]")) { hbTab = "decisions"; return openHandbook(); }
+  const tab = e.target.closest("[data-hb-tab]"); if (tab) { hbTab = tab.dataset.hbTab; return renderHandbook(); }
   const del = e.target.closest("[data-dec-delete]");
-  if (del) { try { const r = await api("/api/decision/delete", { id: del.dataset.decDelete }); renderDecisions(r.decisions); } catch (err) { toast(err.message); } }
+  if (del) { try { await api("/api/decision/delete", { id: del.dataset.decDelete }); hbData = await api("/api/handbook", {}); renderHandbook(); } catch (err) { toast(err.message); } }
+  const rd = e.target.closest("[data-rule-delete]");
+  if (rd) {
+    try {
+      const r = await api("/api/rule/delete", { id: rd.dataset.ruleDelete }); hbData = r; renderHandbook();
+      toast("Rule removed.", { label: "Undo", fn: async () => { hbData = await api("/api/rule/restore", { rule: r.removed }); if ($("decModal").classList.contains("open")) renderHandbook(); toast("Rule put back."); } });
+    } catch (err) { toast(err.message); }
+  }
 });
 function brief(text, max = 260) {
   const r = String(text || "");
@@ -1255,6 +1308,12 @@ function handleOne(ev) {
         fly(deskEl("manager"), deskEl(p.name), "Task for " + p.nickname);
         add(`<div class="assign"><div class="card">${avatar(p, "idle", "s")}<div style="min-width:0"><b>${esc(boss.nickname)} → ${esc(p.nickname)}</b>
           <div>${esc(brief(a.task, 150))}</div></div></div></div>`);
+      } else if (ev.name === "check_work") {
+        const p = person(a.checker);
+        liveAdd(`<div class="tx"><b>${esc(boss.nickname)} → ${esc(p.nickname)}</b> check the work before you see it</div>`, "act");
+        fly(deskEl("manager"), deskEl(p.name), "Check for " + p.nickname);
+        add(`<div class="assign"><div class="card">${avatar(p, "idle", "s")}<div style="min-width:0"><b>${esc(boss.nickname)} asks ${esc(p.nickname)} to check the work</b>
+          <div>${(a.done_means || []).map(x => "• " + esc(x)).join("<br>")}</div></div></div></div>`);
       } else if (ev.name === "consult") {
         const names = (a.agents || []).map(n => person(n).nickname).join(", ");
         liveAdd(`<div class="tx"><b>${esc(boss.nickname)} asks ${esc(names)}</b> ${esc(brief(a.question, 120))}</div>`, "act");
@@ -1272,7 +1331,7 @@ function handleOne(ev) {
       const p = person(ev.agent);
       add(`<div class="row employee working" id="job-${esc(ev.job)}">${avatar(p, "working", "s")}<div class="content">
         <div class="who">${esc(p.nickname)}<small>${esc(p.title)}</small></div>
-        <div class="bubble">${ev.mode === "consult" ? "Thinking about it" : "Working on it"}… <span data-live-job="${esc(ev.job)}">0s</span></div></div></div>`);
+        <div class="bubble">${ev.mode === "consult" ? "Thinking about it" : ev.mode === "check" ? "Checking the work" : "Working on it"}… <span data-live-job="${esc(ev.job)}">0s</span></div></div></div>`);
       refreshPanels(); break;
     }
     case "job_done": {
@@ -1304,6 +1363,18 @@ function handleOne(ev) {
         <ul>${list}</ul>${more}${lastQc && lastQc.turn === turnNo ? qcHtml(lastQc) : ""}
         <div class="acts"><span class="why">${ev.safe ? "Safe mode: keep these changes?" : "Changed your mind? Undo puts every file back."}</span>
           ${ev.safe ? `<button data-undo>Undo</button><button class="primary" data-keep>Keep</button>` : `<button data-undo>Undo</button>`}</div></div>`);
+      break;
+    }
+    case "check": {
+      const p = person(ev.agent), c = ev.counts || {}, lines = ev.lines || [];
+      const mark = { pass: "Pass", fail: "Fail", "couldn't check": "Couldn't check" };
+      const sum = [`${c.pass || 0} pass`, c.fail ? `${c.fail} fail` : "", c["couldn't check"] ? `${c["couldn't check"]} couldn't check` : ""].filter(Boolean).join(" · ");
+      liveAdd(`${avatar(p, c.fail ? "worried" : "happy", "s")}<div class="tx"><b>${esc(p.nickname)} checked it</b> ${esc(sum)}</div>`, c.fail ? "bad" : "ok");
+      add(`<div class="checkcard ${c.fail ? "hasfail" : ""}"><div class="top"><div class="t">Checked before you see it</div><span class="n">${esc(sum)}</span></div>
+        <div class="by">${avatar(p, "idle", "s")}<span>Checked by <b>${esc(p.nickname)}</b> (${esc(p.title || ev.agent)}), in a fresh session that didn't do the work. QoreBit ran every check itself: the proof is exactly what it printed.</span></div>
+        <ul>${lines.map(l => { const r = l.result === "pass" ? "pass" : l.result === "fail" ? "fail" : "unk", pr = l.proof;
+          return `<li class="${r}"><span class="mk">${mark[l.result] || "Couldn't check"}</span><div class="w"><div class="ln">${esc(l.line)}</div>${l.note ? `<div class="note">${esc(l.note)}</div>` : ""}
+          ${pr ? `<details class="proof"><summary>Proof</summary><div class="cmd"><code>${esc(pr.command)}</code><span>${pr.exit === null || pr.exit === undefined ? "didn't finish" : "exit code " + pr.exit}${pr.seconds != null ? " · " + pr.seconds + "s" : ""}</span></div><pre>${esc(pr.output || "(printed nothing)")}</pre></details>` : ""}</div></li>`; }).join("")}</ul></div>`);
       break;
     }
     case "undone": { const c = $("ch-" + ev.after); if (c) { c.classList.add("done"); c.querySelector(".why").textContent = "Undone: the files are back as they were."; } break; }
@@ -2023,7 +2094,7 @@ async function quick(what) {
   if (what === "schedule") return openSched();
   if (what === "publish") return openPublish();
   if (what === "share") return openShare();
-  if (what === "decisions") return openDecisions();
+  if (what === "handbook" || what === "decisions") { hbTab = "rules"; return openHandbook(); }
   if (busy) return toast("The team is busy. Try again when they're done.");
   if (needsSetup()) return openSetup();
   let topic = "";

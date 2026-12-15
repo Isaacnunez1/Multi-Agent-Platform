@@ -27,6 +27,7 @@ from pathlib import Path
 from mcp.server.mcpserver import MCPServer
 
 from mixteam import config as cfg
+from mixteam import checker as checker_mod
 from mixteam.team import Team
 
 HERE = Path(__file__).parent
@@ -70,6 +71,8 @@ How to hand out work:
   how to build/test, and the report you want back.
 - Check results in proportion to risk: spot-check routine work, read critical changes
   closely, or have a cheaper employee review it and judge their findings.
+- check_work checks finished code work against its "done means..." list, run by a teammate who
+  didn't build it. Pass and fail come with proof QoreBit recorded itself; trust them over reports.
 Employees have names (shown in quotes in team_members, e.g. Haiku Scout "Pip"). Use the
 employee's id (e.g. Haiku Scout) in delegate and consult, but call them by name when you talk to
 the user ("I asked Pip to look around"). When you report to the user, say who did what.
@@ -88,11 +91,11 @@ class JobBoard:
         self.lock = threading.Lock()
         self.workspace: Path | None = None
 
-    def start(self, agent: str, kind: str, text: str, brief: str | None = None) -> str:
+    def start(self, agent: str, kind: str, text: str, brief: str | None = None, fn=None) -> str:
         worker = self.team.workers[agent]
         with self.lock:
             job_id = f"job-{next(self.ids)}"
-        fn = worker.run if kind == "delegate" else worker.answer
+        fn = fn or (worker.run if kind == "delegate" else worker.answer)
         say = self.team.console.say
         console = self.team.console
         say("Lead", f"-> {worker.label} [{job_id}]: {' '.join((brief or text).split())[:300]}", kind)
@@ -267,6 +270,35 @@ def build(workspace: Path, team_file: Path, log_dir: Path | None = None,
             return problem
         ids = [board.start(a, "consult", with_memory(notes, a, question), question) for a in dict.fromkeys(agents)]
         return f"Asked {', '.join(agents)}: jobs {ids}. Collect the answers with results({ids})."
+
+    @server.tool()
+    def check_work(checker: str, task: str, summary: str, done_means: list[str]) -> str:
+        """Check finished work before you tell the user it's done. checker: a teammate who did NOT
+        work on it (a cheaper one is fine). task: what the user asked for. summary: what the team says
+        it did. done_means: 2-8 short lines that must be true, each checkable (the same list you
+        wrote before the work started). The checker proposes a command per line, QoreBit runs it
+        and records the real output, and each line comes back pass, fail or couldn't check, with
+        that proof. Returns a job id; collect the card with results."""
+        checker = resolve(checker)
+        problem = check([checker])
+        if problem:
+            return problem
+        builders = {j["agent"] for j in board.jobs.values() if j["kind"] == "delegate"}
+        if checker in builders:
+            return (f"{checker} worked on this, so they can't check it. Pick a teammate who didn't: "
+                    f"{', '.join(n for n in names if n not in builders) or 'nobody else is free'}.")
+        worker = team.workers[checker]
+        who = worker.who if hasattr(worker, "who") else checker
+        call = worker.call if hasattr(worker, "call") else worker.answer
+
+        def run_check(_text: str) -> str:
+            card = checker_mod.check(call, who, workspace, task, summary, done_means)
+            team.console.record(kind="check", agent=checker, task=" ".join(task.split())[:300], **card)
+            return checker_mod.report(card, who)
+
+        lines = "; ".join(str(l) for l in done_means)[:200]
+        return board.start(checker, "check", lines, "Checking the work: " + lines, fn=run_check) + \
+            " started. Collect the card with results."
 
     @server.tool()
     async def results(job_ids: list[str], wait_seconds: int = 240) -> str:

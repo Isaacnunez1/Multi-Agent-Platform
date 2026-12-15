@@ -106,7 +106,7 @@ def selftest() -> int:
 
     names = asyncio.run(tools())
     print("team tools:", names)
-    assert names == ["consult", "delegate", "results", "team_members"], names
+    assert names == ["check_work", "consult", "delegate", "results", "team_members"], names
     print("SELFTEST OK")
     return 0
 

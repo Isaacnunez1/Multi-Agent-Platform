@@ -20,7 +20,8 @@ from mixteam.config import personas
 
 from .paths import ROOT, WINDOWS, python_console, refresh_path
 
-TEAM_TOOLS = ["mcp__team__team_members", "mcp__team__delegate", "mcp__team__consult", "mcp__team__results"]
+TEAM_TOOLS = ["mcp__team__team_members", "mcp__team__delegate", "mcp__team__consult", "mcp__team__results",
+              "mcp__team__check_work"]
 # The manager plans and checks; employees do the work. It may read, never edit or run.
 MANAGER_ALLOWED = TEAM_TOOLS + ["Read", "Glob", "Grep"]
 MANAGER_DENIED = ["Edit", "Write", "NotebookEdit", "Bash", "Agent", "Task"]
@@ -72,6 +73,8 @@ def tool_summary(name: str, args: dict) -> str:
         return f"Asks {', '.join(args.get('agents', []))}: {args.get('question', '')}"
     if short == "results":
         return f"Waits for {', '.join(args.get('job_ids', []))}"
+    if short == "check_work":
+        return f"Asks {args.get('checker', '?')} to check the work: {'; '.join(args.get('done_means') or [])}"
     if short == "team_members":
         return "Checks who is on the team"
     if short in ("Read", "Glob", "Grep"):
@@ -345,7 +348,8 @@ class Manager:
                     args = {}
             name = str(item.get("tool", ""))
             self.feed.add("tool", name=name, text=tool_summary(name, args),
-                          args={k: v for k, v in args.items() if k in ("agent", "task", "agents", "question", "job_ids")})
+                          args={k: v for k, v in args.items() if k in ("agent", "task", "agents", "question", "job_ids",
+                                                                         "checker", "done_means")})
         elif kind == "turn.completed":
             state["done"] = True
         elif kind == "turn.failed":
@@ -380,13 +384,15 @@ class Manager:
             rules += (" Bringing in Fable (Orion) always counts as a big request: say why first and wait "
                       "for their OK, unless they asked for him.")
         if self.settings.get("quality_check", True):
-            rules += (" QUALITY CHECK: before you tell the user that work which changed code is done, have a DIFFERENT, "
-                      "cheaper employee review the change and run the project's tests or a quick check (delegate it "
-                      "read-only in spirit: review, run, report; no rewrites). If they find a real problem, send the "
-                      "fix back to the employee who did the work (at most two rounds), then check again. End that "
-                      "reply with one line: \"Quality check: <name> reviewed and tested it: <short result>\" (or "
-                      "\"Quality check: <name> found <problem>; still open\" if it isn't fixed). Skip it for answers, "
-                      "plans, docs and text-only changes.")
+            rules += (" QUALITY CHECK: for any request that will change code, BEFORE handing out the work, write a "
+                      "\"Done means:\" list in your reply: 2 to 6 short lines that must be true when it's finished, each "
+                      "one checkable (tests pass, the page builds, the form rejects an empty email). Put the same list "
+                      "in the brief. When the work is back, call check_work with a DIFFERENT employee from whoever "
+                      "built it (a cheaper one is fine) and that same list. QoreBit runs the checks itself and shows the "
+                      "user a card with the proof, so never claim a line passed unless check_work says so. If lines "
+                      "fail, send the fix back to whoever built it and check again (at most two rounds). End your "
+                      "reply with one line: \"Quality check: <name> checked it: <n> of <m> pass<, what failed or "
+                      "couldn't be checked>\". Skip all of this for answers, plans, docs and text-only changes.")
         rules += (" DECISIONS: when the user and the team settle a BIG choice (an approach, a tool or library, a design "
                   "direction, what is in or out of scope), write it on its own line as \"Decision: <the choice> — Why: "
                   "<the reason>\". The app saves these as the project's decision history. Not for small, routine choices.")
@@ -422,7 +428,8 @@ class Manager:
                     self.feed.add("tool", name=block.get("name", "").removeprefix("mcp__team__"),
                                   text=tool_summary(block.get("name", ""), args),
                                   args={k: v for k, v in args.items() if k in ("agent", "task", "agents", "question",
-                                                                               "job_ids", "file_path", "pattern", "path")})
+                                                                               "job_ids", "file_path", "pattern", "path", "checker",
+                                                                               "done_means")})
         elif kind == "result":
             state["result"] = ev
             if not ev.get("is_error") and not state["said"] and str(ev.get("result") or "").strip():
@@ -454,6 +461,9 @@ class Manager:
                 if rec.get("kind") == "job_start":
                     self.feed.add("job_start", job=rec["job"], agent=rec.get("agent"), label=rec.get("label"),
                                   mode=rec.get("mode"), brief=rec.get("brief", ""))
+                elif rec.get("kind") == "check":
+                    self.feed.add("check", agent=rec.get("agent"), task=rec.get("task", ""),
+                                  lines=rec.get("lines", []), counts=rec.get("counts", {}))
                 elif rec.get("kind") == "job_done":
                     self.feed.add("job_done", job=rec["job"], agent=rec.get("agent"), ok=rec.get("ok", True),
                                   report=rec.get("report", ""), seconds=rec.get("seconds"),

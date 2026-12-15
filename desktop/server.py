@@ -31,6 +31,7 @@ from .publish import Publisher
 from .inbox import Inbox
 from .meetings import Meetings
 from .decisions import Decisions, from_text
+from .handbook import Handbook
 from .manager import Feed, Manager
 from .usage import Usage
 from .updater import Updater, run_installer_after_exit
@@ -109,6 +110,8 @@ class App:
         self.feed.listeners.append(self._on_event)
         self.meetings = Meetings(self.home)
         self.decisions = Decisions(self.home)
+        self.handbook = Handbook(self.home)
+        self.manager.prompt_extras.append(lambda: self.handbook.reminder(self.settings.get("project", "")))
         self.manager.prompt_extras.append(lambda: self.decisions.reminder(self.settings.get("project", "")))
         self.run = secrets.token_hex(4)   # this run of the app (feed event ids start again each run)
         self.manager.after_room = lambda room: self.meetings.turn_over(room["id"], room.get("session_id"), room.get("log_dir"))
@@ -226,6 +229,7 @@ class App:
         return ""
 
     def _before_turn(self, text: str) -> None:
+        self.handbook.sync(self.settings.get("project", ""))   # before the snapshot, so it isn't the team's change
         self.chats.stash(self.settings.get("project", ""), self.manager)   # shows up in Recents right away
         self.turn_before = self.checkpoints.snapshot(self.settings.get("project", ""), "Before: " + text[:150])
 
@@ -488,6 +492,17 @@ class App:
         self.settings["recent"] = [str(folder)] + [r for r in self.settings.get("recent", []) if r != str(folder)][:11]
         self.save()
         return {"project": str(folder), "projects": self.projects()}
+
+    # -- the handbook ------------------------------------------------------------------------
+    def handbook_state(self) -> dict:
+        project = self.settings.get("project", "")
+        return {"rules": [{**r, "scope": "project" if r.get("project") else "all"} for r in self.handbook.for_project(project)],
+                "decisions": self.decisions.listing(project)}
+
+    def _rules_changed(self) -> dict:
+        if not self.manager.busy:      # while the team works, it's written at the start of the next job
+            self.handbook.sync(self.settings.get("project", ""))
+        return self.handbook_state()
 
     # -- team meetings -------------------------------------------------------------------
     def _note_decisions(self, ev: dict) -> None:
@@ -825,6 +840,20 @@ class App:
             self.meetings.set_status(m["id"], "open")
             self.meetings.set_current(m["id"])
             return self.meeting_state()
+        if path == "/api/handbook":
+            return self.handbook_state()
+        if path == "/api/rule/add":
+            project = self.settings.get("project", "")
+            if body.get("scope") == "project" and not project:
+                raise ValueError("Choose a project first.")
+            self.handbook.add(str(body.get("text", "")), project if body.get("scope") == "project" else "")
+            return self._rules_changed()
+        if path == "/api/rule/delete":
+            gone = self.handbook.delete(str(body.get("id", "")))
+            return {**self._rules_changed(), "removed": gone}
+        if path == "/api/rule/restore":
+            self.handbook.restore(body.get("rule") or {})
+            return self._rules_changed()
         if path == "/api/decisions":
             return {"decisions": self.decisions.listing(self.settings.get("project", ""))}
         if path == "/api/decision/add":
