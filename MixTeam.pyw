@@ -114,24 +114,26 @@ def main() -> None:
 
     from desktop.server import App, serve_in_background
     app = App()
+    app.start_update_checks()
     server, url = serve_in_background(app, args.port)
     lock.write_text(json.dumps({"url": url, "pid": os.getpid()}), encoding="utf-8")
     try:
         if args.no_window:
             print(url, flush=True)
-            while True:
-                time.sleep(3600)
+            app.quit_event.wait()
+            return
         started = time.time()
-        window = open_window(url, home)
+        window = app.window = open_window(url, home)
         if window is not None:
-            window.wait()
-        if window is None or time.time() - started < 5:
+            while window.poll() is None and not app.quit_event.is_set():
+                time.sleep(0.5)
+        if not app.quit_event.is_set() and (window is None or time.time() - started < 5):
             # The window handed off to a browser that was already open: stay up while the
             # page keeps checking in (it pings every few seconds while open).
-            while time.time() - app.last_ping < 180:
-                time.sleep(5)
+            while time.time() - app.last_ping < 180 and not app.quit_event.is_set():
+                time.sleep(2)
     finally:
-        app.manager.stop()
+        app.quit()
         server.shutdown()
         try:
             lock.unlink()

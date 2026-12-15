@@ -125,3 +125,13 @@ def test_selftest_runs():
     out = subprocess.run([sys.executable, str(ROOT / "MixTeam.pyw"), "--selftest"], capture_output=True,
                          text=True, timeout=120, env=env)
     assert out.returncode == 0 and "SELFTEST OK" in out.stdout, out.stdout + out.stderr
+
+
+def test_claude_sign_in_check_tolerates_extra_output():
+    from desktop.apps import claude_logged_in
+    assert claude_logged_in('{"loggedIn": true, "authMethod": "claude.ai"}') is True
+    assert claude_logged_in('Update available: 2.2.0\n{\n  "loggedIn": true\n}\n') is True
+    assert claude_logged_in('{"loggedIn": false}') is False
+    assert claude_logged_in("Not logged in. Run claude auth login") is False
+    assert claude_logged_in("Login method: Claude Max account") is True
+    assert claude_logged_in("something unexpected") is None

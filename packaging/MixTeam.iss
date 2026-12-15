@@ -27,6 +27,8 @@ WizardStyle=modern
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 CloseApplications=yes
+CloseApplicationsFilter=*.exe,*.dll,*.pyd
+RestartApplications=no
 
 [Tasks]
 Name: "desktopicon"; Description: "Create a desktop shortcut"; GroupDescription: "Shortcuts:"
@@ -45,3 +47,5 @@ Name: "{autodesktop}\MixTeam"; Filename: "{app}\python\pythonw.exe"; Parameters:
 
 [Run]
 Filename: "{app}\python\pythonw.exe"; Parameters: """{app}\app\MixTeam.pyw"""; WorkingDir: "{app}\app"; Description: "Open MixTeam now"; Flags: nowait postinstall skipifsilent
+; In-app updates install silently: reopen MixTeam afterwards.
+Filename: "{app}\python\pythonw.exe"; Parameters: """{app}\app\MixTeam.pyw"""; WorkingDir: "{app}\app"; Flags: nowait skipifnotsilent

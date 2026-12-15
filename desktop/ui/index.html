@@ -129,6 +129,14 @@
   .recent { margin: 8px 0 0 34px; display: flex; flex-direction: column; gap: 4px; }
   .recent button { text-align: left; font-size: 12.5px; padding: 4px 8px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .modal .foot { display: flex; justify-content: flex-end; gap: 8px; margin-top: 14px; }
+  button.update { background: var(--ok); border-color: var(--ok); color: #fff; display: none; }
+  button.update:hover { background: #0b8048; }
+  .updating { position: fixed; inset: 0; background: rgba(246, 247, 251, .96); display: none; align-items: center; justify-content: center; z-index: 30; flex-direction: column; gap: 12px; text-align: center; }
+  .updating.open { display: flex; }
+  .updating .bar { width: 320px; height: 8px; border-radius: 99px; background: var(--line); overflow: hidden; }
+  .updating .bar div { height: 100%; width: 0; background: var(--accent); transition: width .3s; }
+  .version { margin-right: auto; align-self: center; font-size: 12px; color: var(--muted); }
+  .version a { color: var(--accent); cursor: pointer; }
   .toast { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); background: #1d2033; color: #fff; padding: 9px 16px; border-radius: 10px; font-size: 13px; z-index: 20; display: none; max-width: 80vw; }
   @media (max-width: 1100px) { main { grid-template-columns: 230px 1fr 290px; } }
 </style>
@@ -140,6 +148,7 @@
   <div class="chip"><span class="label">Manager</span><span class="value">Claude Opus 5.5</span>
     <span class="label">· thinking</span><select id="effort" title="How hard the manager thinks. Higher uses more of your Claude plan."></select></div>
   <div class="spacer"></div>
+  <button class="update" id="updateBtn" title="Install the newest MixTeam. Your settings and team stay."></button>
   <button id="newChat">New chat</button>
   <button id="setupBtn">Setup</button>
 </header>
@@ -190,10 +199,17 @@
       <div class="recent" id="recent"></div>
     </div>
     <div class="foot">
+      <span class="version" id="version"></span>
       <button id="recheck">Check again</button>
       <button class="primary" id="closeSetup">Done</button>
     </div>
   </div>
+</div>
+<div class="updating" id="updating">
+  <img src="/icon.svg" width="54" alt="">
+  <h1 style="margin:0;font-size:20px" id="updTitle">Updating MixTeam…</h1>
+  <div class="bar"><div id="updBar"></div></div>
+  <div style="color:var(--muted)" id="updText">Downloading the new version.</div>
 </div>
 <div class="toast" id="toast"></div>
 
@@ -201,6 +217,7 @@
 const TOKEN = location.hash.slice(1);
 const $ = (id) => document.getElementById(id);
 let state = null, since = 0, busy = false, jobs = new Map(), lastJobKey = "";
+const signingIn = {};  // app -> time sign-in started: re-check until it is done
 
 async function api(path, body) {
   const opts = { headers: { "X-Token": TOKEN } };
@@ -269,7 +286,11 @@ function renderSetup() {
     let tag, actions = "";
     if (job.state === "running") tag = `<span class="tag warn">installing…</span>`;
     else if (!a.installed) { tag = `<span class="tag ${a.required ? "bad" : "warn"}">not installed</span>`; actions = `<button class="primary" data-install="${a.name}">Install</button>`; }
-    else if (!a.signed_in) { tag = `<span class="tag warn">not signed in</span>`; actions = `<button class="primary" data-signin="${a.name}">Sign in</button>`; }
+    else if (!a.signed_in) {
+      tag = signingIn[a.name] ? `<span class="tag warn">waiting for sign-in…</span>`
+          : a.signed_in === null ? `<span class="tag warn">couldn't check sign-in</span>` : `<span class="tag warn">not signed in</span>`;
+      actions = `<button class="primary" data-signin="${a.name}">Sign in</button>`;
+    }
     else tag = `<span class="tag ok">ready · ${esc(a.version)}</span>`;
     if (a.installed && a.signed_in) actions = `<button data-signin="${a.name}">Switch account</button>`;
     return `<div class="step ${appReady(a) ? "ok" : ""}">
@@ -356,6 +377,7 @@ async function poll() {
     const r = await api(`/api/events?since=${since}`);
     for (const ev of r.events) { since = ev.id + 1; handle(ev); }
     if (r.busy !== busy) setBusy(r.busy);
+    if (JSON.stringify(r.update) !== JSON.stringify(state.update)) { state.update = r.update; renderUpdate(); }
     const changed = JSON.stringify(r.installs) !== JSON.stringify(state.installs);
     if (changed) {
       const finished = Object.keys(r.installs).some(k => r.installs[k].state !== "running" && (state.installs[k] || {}).state === "running");
@@ -377,7 +399,39 @@ async function refreshApps() {
   const r = await api("/api/apps/refresh", {}); state.apps = r.apps;
   const s = await api("/api/state"); state = s; renderAll();
 }
-function renderAll() { renderHeader(); renderTeam(); renderSetup(); }
+// After "Sign in", check every few seconds (for up to 5 minutes) until the app says it's signed in.
+async function watchSignIn() {
+  if (watchSignIn.on) return; watchSignIn.on = true;
+  try {
+    while (Object.keys(signingIn).length) {
+      await new Promise(r => setTimeout(r, 4000));
+      try { await refreshApps(); } catch (e) { continue; }
+      for (const [name, t] of Object.entries(signingIn)) {
+        if (appReady(state.apps[name])) { delete signingIn[name]; toast(`${state.apps[name].title} is signed in.`); }
+        else if (Date.now() - t > 300000) delete signingIn[name];
+      }
+      renderSetup();
+    }
+  } finally { watchSignIn.on = false; }
+}
+// Coming back to the window (e.g. from the browser after signing in) re-checks too.
+window.addEventListener("focus", () => { if (state && $("setup").classList.contains("open") && !watchSignIn.on) refreshApps().catch(() => {}); });
+function renderUpdate() {
+  const u = state.update || {}, b = $("updateBtn");
+  b.style.display = u.available && !["downloading", "installing"].includes(u.state) ? "inline-block" : "none";
+  b.textContent = `Update to ${u.latest}`;
+  $("version").innerHTML = u.current ? `MixTeam ${esc(u.current)} · ${u.available ? `<b>${esc(u.latest)} is available</b>` : "up to date"} · <a id="checkUpdates">Check for updates</a>`
+                                     : `MixTeam (running from source)`;
+  const busyUpdating = ["downloading", "installing"].includes(u.state);
+  $("updating").classList.toggle("open", busyUpdating);
+  if (busyUpdating) {
+    $("updBar").style.width = (u.progress || 0) + "%";
+    $("updText").textContent = u.state === "downloading" ? `Downloading the new version… ${u.progress || 0}%`
+      : "Installing. MixTeam will close and reopen by itself in a few seconds.";
+  }
+  if (u.state === "error" && u.error && renderUpdate.shown !== u.error) { renderUpdate.shown = u.error; toast(u.error); }
+}
+function renderAll() { renderHeader(); renderTeam(); renderSetup(); renderUpdate(); }
 function needsSetup() { return !appReady(state.apps.claude) || !state.settings.project; }
 function openSetup() { renderSetup(); $("setup").classList.add("open"); }
 
@@ -398,10 +452,23 @@ document.addEventListener("click", async (e) => {
   const b = e.target.closest("button"); if (!b) return;
   try {
     if (b.dataset.install) { await api("/api/apps/install", { app: b.dataset.install }); state.installs[b.dataset.install] = { state: "running", log: "" }; renderSetup(); }
-    else if (b.dataset.signin) { const r = await api("/api/apps/signin", { app: b.dataset.signin }); toast(r.message); }
+    else if (b.dataset.signin) { const r = await api("/api/apps/signin", { app: b.dataset.signin }); toast(r.message); signingIn[b.dataset.signin] = Date.now(); renderSetup(); watchSignIn(); }
     else if (b.dataset.recent) useProject(b.dataset.recent);
     else if (b.dataset.example) { $("input").value = b.dataset.example; autosize(); $("input").focus(); }
   } catch (err) { toast(err.message); }
+});
+$("updateBtn").onclick = async () => {
+  const u = state.update;
+  const warn = busy ? "\n\nThe manager is still working: updating stops it." : "";
+  if (!confirm(`Update MixTeam from ${u.current} to ${u.latest}?\n\nMixTeam closes, installs the update and reopens. Your settings, team and project stay.${warn}`)) return;
+  try { const r = await api("/api/update/install", {}); state.update = r.update; renderUpdate(); } catch (e) { toast(e.message); }
+};
+document.addEventListener("click", async (e) => {
+  if (e.target.id !== "checkUpdates") return;
+  e.target.textContent = "Checking…";
+  try { const r = await api("/api/update/check", {}); state.update = r.update; renderUpdate();
+        toast(r.update.error || (r.update.available ? `MixTeam ${r.update.latest} is available.` : "You have the newest MixTeam.")); }
+  catch (err) { toast(err.message); }
 });
 $("send").onclick = send;
 $("input").addEventListener("keydown", e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(); } });

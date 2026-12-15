@@ -23,11 +23,32 @@ def run(args: list[str], timeout: int = 30) -> subprocess.CompletedProcess:
                           timeout=timeout, stdin=subprocess.DEVNULL, creationflags=NO_WINDOW)
 
 
+def claude_logged_in(output: str) -> bool | None:
+    """Reads `claude auth status --json`, tolerating extra lines (update notices, warnings)."""
+    start, end = output.find("{"), output.rfind("}")
+    if start != -1 and end > start:
+        try:
+            return bool(json.loads(output[start:end + 1]).get("loggedIn"))
+        except json.JSONDecodeError:
+            pass
+    low = output.lower()
+    if "not logged in" in low or "not signed in" in low:
+        return False
+    if "login method" in low or "logged in" in low:
+        return True
+    return None
+
+
 def signed_in(name: str, exe: str) -> bool | None:
+    """True or False, or None when the app's answer couldn't be read."""
     try:
         if name == "claude":
             out = run([exe, "auth", "status", "--json"])
-            return bool(json.loads(out.stdout or "{}").get("loggedIn"))
+            answer = claude_logged_in((out.stdout or "") + "\n" + (out.stderr or ""))
+            if answer is None:
+                out = run([exe, "auth", "status", "--text"])
+                answer = claude_logged_in((out.stdout or "") + "\n" + (out.stderr or ""))
+            return answer
         if name == "codex":
             return run([exe, "login", "status"]).returncode == 0
     except Exception:

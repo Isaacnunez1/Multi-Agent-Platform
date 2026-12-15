@@ -18,6 +18,7 @@ from mixteam import config as cfg
 
 from . import apps
 from .manager import Feed, Manager
+from .updater import Updater, run_installer_after_exit
 from .paths import UI, WINDOWS, data_dir, team_file
 
 EFFORTS = ["low", "medium", "high", "xhigh", "max"]
@@ -47,6 +48,28 @@ class App:
         self.apps_cache: dict | None = None
         self.token = secrets.token_urlsafe(24)
         self.last_ping = time.time()
+        self.quit_event = threading.Event()   # set when MixTeam should close (e.g. to update)
+        self.window = None                     # the window's process, when MixTeam opened one
+        self.updater = Updater(self._install_and_quit)
+
+    def start_update_checks(self) -> None:
+        """Checks for a newer version now and every 6 hours."""
+        def loop():
+            while not self.quit_event.is_set():
+                self.updater.check()
+                self.quit_event.wait(6 * 3600)
+        threading.Thread(target=loop, daemon=True).start()
+
+    def _install_and_quit(self, installer: Path) -> None:
+        run_installer_after_exit(installer)
+        time.sleep(1)  # let the window show "Installing…"
+        self.quit()
+
+    def quit(self) -> None:
+        self.manager.stop()
+        if self.window is not None and self.window.poll() is None:
+            self.window.terminate()
+        self.quit_event.set()
 
     def _team_copy(self) -> Path:
         mine = self.home / "team.toml"
@@ -74,7 +97,7 @@ class App:
             self.apps_cache = apps.all_status()
         return {"settings": self.settings, "efforts": EFFORTS, "busy": self.manager.busy,
                 "team": self.team(), "apps": self.apps_cache, "installs": self.installer.snapshot(),
-                "windows": WINDOWS, "data_dir": str(self.home)}
+                "windows": WINDOWS, "data_dir": str(self.home), "update": self.updater.snapshot()}
 
     # -- actions ------------------------------------------------------------------
     def set_project(self, path: str) -> dict:
@@ -151,6 +174,11 @@ class App:
             return {"message": apps.sign_in(name)}
         if path == "/api/open":
             return self.open_path(str(body.get("what")))
+        if path == "/api/update/check":
+            return {"update": self.updater.check()}
+        if path == "/api/update/install":
+            self.updater.install()
+            return {"update": self.updater.snapshot()}
         if path == "/api/ping":
             return {"ok": True}
         raise LookupError(path)
@@ -195,7 +223,8 @@ def make_server(app: App, port: int = 0) -> ThreadingHTTPServer:
                 if url.path == "/api/events":
                     since = int(parse_qs(url.query).get("since", ["0"])[0])
                     return self.json(200, {"events": app.feed.since(since), "busy": app.manager.busy,
-                                           "installs": app.installer.snapshot()})
+                                           "installs": app.installer.snapshot(),
+                                           "update": app.updater.snapshot()})
             except Exception as e:
                 return self.json(500, {"error": f"{type(e).__name__}: {e}"})
             return self.json(404, {"error": "not found"})

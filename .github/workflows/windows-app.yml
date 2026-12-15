@@ -24,6 +24,12 @@ jobs:
           python -m pip install -r requirements.txt
           python -m pytest -q
 
+      - name: Pick the version number
+        shell: pwsh
+        run: |
+          $v = if ($env:GITHUB_REF_TYPE -eq 'tag') { $env:GITHUB_REF_NAME.TrimStart('v') } else { "0.1.$env:GITHUB_RUN_NUMBER" }
+          "MIXTEAM_VERSION=$v" >> $env:GITHUB_ENV
+
       - name: Build the app folder (embedded Python + app)
         run: python packaging/build.py
 
@@ -35,9 +41,7 @@ jobs:
       - name: Make the installer and the portable zip
         shell: pwsh
         run: |
-          $v = if ($env:GITHUB_REF_TYPE -eq 'tag') { $env:GITHUB_REF_NAME.TrimStart('v') } else { "0.1.$env:GITHUB_RUN_NUMBER" }
-          $env:MIXTEAM_VERSION = $v
-          "MIXTEAM_VERSION=$v" >> $env:GITHUB_ENV
+          $v = $env:MIXTEAM_VERSION
           $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
           if (-not (Test-Path $iscc)) { choco install innosetup -y --no-progress }
           & $iscc packaging\MixTeam.iss

@@ -7,6 +7,7 @@ Nothing needs installing on the user's PC: the folder carries its own Python.
 """
 
 import io
+import os
 import platform
 import shutil
 import subprocess
@@ -50,8 +51,11 @@ def main() -> None:
         else:
             shutil.copy2(src, app / name)
     shutil.copy2(ROOT / "packaging" / "mixteam.ico", OUT / "mixteam.ico")
+    # The installed app compares this with the newest release to offer updates.
+    version = os.environ.get("MIXTEAM_VERSION") or sys.exit("Set MIXTEAM_VERSION (e.g. 0.1.4)")
+    (app / "VERSION").write_text(version + "\n", encoding="utf-8")
     size = sum(f.stat().st_size for f in OUT.rglob("*") if f.is_file()) / 1e6
-    print(f"Built {OUT} ({size:.0f} MB) with Python {version}")
+    print(f"Built MixTeam {version} in {OUT} ({size:.0f} MB) with Python {platform.python_version()}")
 
 
 if __name__ == "__main__":
