@@ -5,6 +5,7 @@ window was opened with, so other programs and web pages can't drive your team.
 """
 
 import json
+import re
 import webbrowser
 import os
 import secrets
@@ -28,6 +29,7 @@ from .schedules import Schedules, PRESETS
 from . import employees, notify, share
 from .publish import Publisher
 from .inbox import Inbox
+from .meetings import Meetings
 from .manager import Feed, Manager
 from .usage import Usage
 from .updater import Updater, run_installer_after_exit
@@ -98,6 +100,9 @@ class App:
         self.turn_before = ""
         self.manager.before_turn = self._before_turn
         self.feed.listeners.append(self._on_event)
+        self.meetings = Meetings(self.home)
+        self.run = secrets.token_hex(4)   # this run of the app (feed event ids start again each run)
+        self.manager.after_room = lambda room: self.meetings.turn_over(room["id"], room.get("session_id"), room.get("log_dir"))
         self.schedules = Schedules(self.home)
         self.publisher = Publisher(self.home, self.github)
         self.inbox = Inbox(self.home)
@@ -216,6 +221,8 @@ class App:
         self.turn_before = self.checkpoints.snapshot(self.settings.get("project", ""), "Before: " + text[:150])
 
     def _on_event(self, ev: dict) -> None:
+        if ev.get("meeting"):
+            self._meeting_event(ev)
         if ev["type"] == "job_done" and not ev.get("restored"):
             self.history.add("job", agent=ev.get("agent"), ok=bool(ev.get("ok")), seconds=ev.get("seconds"),
                              cost=self.seat_costs().get(ev.get("agent"), 0), project=self.settings.get("project", ""))
@@ -294,8 +301,6 @@ class App:
         text = starters.ACTIONS[what].format(topic=str(body.get("topic", "")).strip()[:500] or "what we should do next",
                                              repo=str(body.get("repo", "")).strip()[:200] or "this project")
         self.manager.send(text)
-        if what == "meeting":
-            self.feed.add("meeting_start", topic=str(body.get("topic", "")).strip()[:500])
         return {"ok": True}
 
     def undo(self, body: dict) -> dict:
@@ -453,7 +458,7 @@ class App:
         self.usage.refresh()
         return {"settings": self.settings, "efforts": EFFORTS, "busy": self.manager.busy,
                 "team": team, "apps": self.apps_cache, "usage": self.usage.snapshot(), "installs": self.installer.snapshot(),
-                "projects": self.projects(), "report": self.history.daily_report(), "chats": self.chat_list(), "published": self.publisher.info(self.settings.get("project", "")), "inbox": str(self.inbox.inbox), "templates": {k: {"title": v["title"], "about": v["about"]} for k, v in starters.TEMPLATES.items()}, "windows": WINDOWS, "autostart_supported": autostart.supported(), "data_dir": str(self.home), "update": self.updater.snapshot()}
+                "projects": self.projects(), "report": self.history.daily_report(), "chats": self.chat_list(), **self.meeting_state(), "run": self.run, "published": self.publisher.info(self.settings.get("project", "")), "inbox": str(self.inbox.inbox), "templates": {k: {"title": v["title"], "about": v["about"]} for k, v in starters.TEMPLATES.items()}, "windows": WINDOWS, "autostart_supported": autostart.supported(), "data_dir": str(self.home), "update": self.updater.snapshot()}
 
     # -- actions ------------------------------------------------------------------
     def set_project(self, path: str) -> dict:
@@ -472,6 +477,83 @@ class App:
         self.settings["recent"] = [str(folder)] + [r for r in self.settings.get("recent", []) if r != str(folder)][:11]
         self.save()
         return {"project": str(folder), "projects": self.projects()}
+
+    # -- team meetings -------------------------------------------------------------------
+    def _meeting_event(self, ev: dict) -> None:
+        mid = ev["meeting"]
+        self.meetings.record(ev, self.run)
+        if ev["type"] not in ("you", "manager", "job_done"):
+            return
+        who = self.team_names()
+        if ev["type"] == "you":
+            self.meetings.remember(mid, "The user", ev.get("text", ""))
+        elif ev["type"] == "manager":
+            self.meetings.remember(mid, who.get("manager", "Atlas") + " (manager)", ev.get("text", ""))
+        elif ev.get("ok"):
+            report = str(ev.get("report", ""))
+            m = re.search(r"^[\s>*_#-]*summary\s*[:\-]\**\s*(.+)$", report, re.I | re.M)
+            self.meetings.remember(mid, who.get(ev.get("agent"), ev.get("agent") or "A teammate"),
+                                   (m.group(1) if m else report)[:1200])
+
+    def team_names(self) -> dict:
+        team = self.team()
+        names = {e["name"]: f'{e["nickname"]} ({e["name"]})' for e in team.get("employees", [])}
+        names["manager"] = team.get("manager", {}).get("nickname", "Atlas")
+        return names
+
+    def _room(self, m: dict) -> dict:
+        return {"id": m["id"], "session_id": m.get("session_id"), "log_dir": m.get("log_dir"),
+                "notes": str(self.meetings.notes_path(m["id"]))}
+
+    def _open_meeting(self, mid: str | None = None) -> dict:
+        m = self.meetings.get(mid) if mid else self.meetings.current(self.settings.get("project", ""))
+        if not m:
+            raise ValueError("There's no meeting open. Start one first.")
+        if m.get("project") != self.settings.get("project"):
+            raise ValueError("This meeting belongs to another project. Switch to that project to continue it.")
+        if self.manager.busy:
+            raise ValueError("The team is busy. Wait for them to finish, or press Stop.")
+        return m
+
+    def meeting_start(self, body: dict) -> dict:
+        project = self.settings.get("project", "")
+        if not project:
+            raise ValueError("Choose a project first.")
+        if self.manager.busy:
+            raise ValueError("The team is busy. Wait for them to finish, or press Stop.")
+        people = [str(p) for p in body.get("people") or []]
+        m = self.meetings.start(project, str(body.get("topic", "")), str(body.get("goal", "")), people)
+        self.manager.send(self.meetings.start_prompt(m), shown=m["topic"] + (f"\n\nGoal: {m['goal']}" if m["goal"] else ""),
+                          room=self._room(m))
+        return self.meeting_state()
+
+    def meeting_say(self, body: dict) -> dict:
+        text = str(body.get("text", "")).strip()
+        if not text:
+            raise ValueError("Say something first.")
+        m = self._open_meeting()
+        if m.get("status") != "open":
+            raise ValueError("This meeting is concluded. Reopen it to keep talking.")
+        self.manager.send(self.meetings.say_prompt(m, text), shown=text, room=self._room(m))
+        return self.meeting_state()
+
+    def meeting_conclude(self, body: dict) -> dict:
+        m = self._open_meeting()
+        if m.get("status") != "open":
+            raise ValueError("This meeting is already concluded.")
+        text = str(body.get("text", "")).strip()
+        self.meetings.set_status(m["id"], "concluding")
+        try:
+            self.manager.send(self.meetings.conclude_prompt(m, text), shown=text or "Let's conclude the meeting.",
+                              room=self._room(m))
+        except Exception:
+            self.meetings.set_status(m["id"], "open")
+            raise
+        return self.meeting_state()
+
+    def meeting_state(self) -> dict:
+        return {"meeting": self.meetings.current(self.settings.get("project", "")),
+                "meetings": self.meetings.listing(self.settings.get("project", ""))}
 
     def chat_list(self) -> dict:
         return {"list": self.chats.listing(), "current": self.chats.current(self.settings.get("project", "")) or ""}
@@ -659,6 +741,30 @@ class App:
             return {"team": self.team()}
         if path == "/api/project/new":
             return self.new_project(body)
+        if path == "/api/meeting/start":
+            return self.meeting_start(body)
+        if path == "/api/meeting/say":
+            return self.meeting_say(body)
+        if path == "/api/meeting/conclude":
+            return self.meeting_conclude(body)
+        if path == "/api/meetings":
+            return self.meeting_state()
+        if path == "/api/meeting/open":     # show a meeting (none: back to the list of meetings)
+            mid = str(body.get("id") or "") or None
+            if mid and not self.meetings.get(mid):
+                raise ValueError("Unknown meeting.")
+            self.meetings.set_current(mid)
+            return self.meeting_state()
+        if path == "/api/meeting/reopen":
+            m = self._open_meeting(str(body.get("id", "")))
+            self.meetings.set_status(m["id"], "open")
+            self.meetings.set_current(m["id"])
+            return self.meeting_state()
+        if path == "/api/meeting/delete":
+            if self.manager.busy and self.meetings.current_id == body.get("id"):
+                raise ValueError("The team is busy in this meeting. Wait, or press Stop.")
+            self.meetings.delete(str(body.get("id", "")))
+            return self.meeting_state()
         if path == "/api/action":
             return self.action(body)
         if path == "/api/attach":

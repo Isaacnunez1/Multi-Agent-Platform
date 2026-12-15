@@ -82,15 +82,15 @@ class JobBoard:
         self.ids = itertools.count(1)
         self.lock = threading.Lock()
 
-    def start(self, agent: str, kind: str, text: str) -> str:
+    def start(self, agent: str, kind: str, text: str, brief: str | None = None) -> str:
         worker = self.team.workers[agent]
         with self.lock:
             job_id = f"job-{next(self.ids)}"
         fn = worker.run if kind == "delegate" else worker.answer
         say = self.team.console.say
         console = self.team.console
-        say("Lead", f"-> {worker.label} [{job_id}]: {' '.join(text.split())[:300]}", kind)
-        console.record(kind="job_start", job=job_id, agent=agent, label=worker.label, mode=kind, brief=text)
+        say("Lead", f"-> {worker.label} [{job_id}]: {' '.join((brief or text).split())[:300]}", kind)
+        console.record(kind="job_start", job=job_id, agent=agent, label=worker.label, mode=kind, brief=brief or text)
         started = time.time()
 
         def work() -> str:
@@ -123,8 +123,31 @@ class JobBoard:
             return f"{head}\nFailed: {type(e).__name__}: {e}"
 
 
+MEMORY = """THIS IS A TEAM MEETING. Here is the meeting's memory: everything said in it so far, by the
+user, the manager and your teammates (you are {me}). Use it: build on what was said, keep your
+earlier positions unless you've changed your mind (then say so), and don't repeat points already made.
+--- meeting memory ---
+{notes}
+--- end of memory ---
+
+"""
+
+
+def with_memory(notes: Path | None, me: str, text: str) -> str:
+    """In a meeting, every teammate is handed the meeting's memory along with the question."""
+    if not notes:
+        return text
+    try:
+        kept = notes.read_text(encoding="utf-8")
+    except OSError:
+        return text
+    if len(kept) > 24000:     # the start (topic, goal) and the most recent discussion
+        kept = kept[:2000] + "\n…\n" + kept[-22000:]
+    return MEMORY.format(me=me, notes=kept.strip()) + text
+
+
 def build(workspace: Path, team_file: Path, log_dir: Path | None = None,
-          bench: list[str] | None = None) -> tuple[MCPServer, JobBoard]:
+          bench: list[str] | None = None, notes: Path | None = None) -> tuple[MCPServer, JobBoard]:
     conf = cfg.load(team_file, bench or [])
     log_dir = log_dir or HERE / "runs" / time.strftime("%Y%m%d-%H%M%S")
     team = Team(conf, workspace, log_dir, stream=sys.stderr)
@@ -170,7 +193,7 @@ def build(workspace: Path, team_file: Path, log_dir: Path | None = None,
         problem = check([agent])
         if problem:
             return problem
-        job_id = board.start(agent, "delegate", task)
+        job_id = board.start(agent, "delegate", with_memory(notes, agent, task), task)
         return f"Started {job_id} for {agent}. Collect it with results([\"{job_id}\"])."
 
     @server.tool()
@@ -181,7 +204,7 @@ def build(workspace: Path, team_file: Path, log_dir: Path | None = None,
         problem = check(agents)
         if problem:
             return problem
-        ids = [board.start(a, "consult", question) for a in dict.fromkeys(agents)]
+        ids = [board.start(a, "consult", with_memory(notes, a, question), question) for a in dict.fromkeys(agents)]
         return f"Asked {', '.join(agents)}: jobs {ids}. Collect the answers with results({ids})."
 
     @server.tool()
@@ -205,9 +228,10 @@ def main() -> None:
     parser.add_argument("--team", default=str(HERE / "team.toml"))
     parser.add_argument("--log-dir", help="Where to write log.jsonl (default: runs/<time> next to this file)")
     parser.add_argument("--bench", action="append", default=[], help="An employee on a break (repeatable)")
+    parser.add_argument("--meeting-notes", help="In a team meeting: the meeting's memory, given to every teammate")
     args = parser.parse_args()
     server, _ = build(Path(args.workspace).resolve(), Path(args.team), Path(args.log_dir) if args.log_dir else None,
-                      args.bench)
+                      args.bench, Path(args.meeting_notes) if args.meeting_notes else None)
     server.run("stdio")
 
 

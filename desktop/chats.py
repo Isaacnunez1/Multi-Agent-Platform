@@ -70,7 +70,7 @@ class Chats:
         if not project:
             return
         said = [{"type": e["type"], "text": e.get("text", ""), "t": e["t"]}
-                for e in manager.feed.since(manager.chat_start) if e["type"] in KEEP]
+                for e in manager.feed.since(manager.chat_start) if e["type"] in KEEP and not e.get("meeting")]
         if not (said or manager.session_id):
             return
         with self.lock:

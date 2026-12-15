@@ -256,7 +256,7 @@
   .seat .bub.think { width: auto; white-space: nowrap; color: var(--muted); font-style: italic; }
   .seat .bub .d { animation: dots 1.2s infinite; } .seat .bub .d:nth-child(2) { animation-delay: .2s } .seat .bub .d:nth-child(3) { animation-delay: .4s }
   .seat.boss .avatar.l { width: 84px; height: 84px; }
-  .seat.boss .bub { border-color: var(--gold); }
+  .seat.boss .bub { border-color: var(--gold); width: 180px; }
   .resolution { margin: 10px auto 0; max-width: 680px; border: 1px solid var(--gold); border-radius: 14px; padding: 18px 22px; background: linear-gradient(180deg, rgba(200,180,138,.10), rgba(200,180,138,.03)); animation: popin .6s ease; box-shadow: 0 16px 50px rgba(0,0,0,.45); }
   .resolution .eb { font-size: 11px; letter-spacing: .14em; text-transform: uppercase; color: var(--gold); }
   .resolution h3 { margin: 6px 0 4px; font: 400 22px var(--serif); color: var(--bright); line-height: 1.3; }
@@ -275,6 +275,57 @@
   .meetcard .t1 { font: 400 16px var(--serif); color: var(--bright); } .meetcard .t2 { font-size: 12px; color: var(--muted); }
   .meetcard button { margin-left: auto; }
   .row .resolution { margin: 0; max-width: none; }
+  .meeting { padding: 0 !important; overflow: hidden !important; min-width: 0; }
+  .center > .view { min-width: 0; }
+  .mlobby { max-width: 720px; margin: 0 auto; padding: 40px 26px; overflow: auto; height: 100%; box-sizing: border-box; }
+  .mlobby .eb { font-size: 11px; letter-spacing: .14em; text-transform: uppercase; color: var(--muted); }
+  .mlobby h2 { font: 400 34px/1.15 var(--serif); color: var(--bright); margin: 6px 0 10px; }
+  .mlobby p { color: var(--soft); margin: 0 0 18px; max-width: 600px; }
+  .mlist { display: flex; flex-direction: column; gap: 8px; }
+  .mrow { display: flex; align-items: center; gap: 12px; border: 1px solid var(--line); border-radius: 10px; padding: 10px 14px; cursor: pointer; background: rgba(255,255,255,.015); }
+  .mrow:hover { border-color: var(--line-strong); }
+  .mrow .w { min-width: 0; flex: 1; } .mrow b { display: block; font: 500 16px var(--serif); color: var(--bright); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .mrow span { font-size: 12px; color: var(--muted); display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .mrow .st { font-style: normal; border: 1px solid var(--line-strong); border-radius: 20px; padding: 0 7px; margin-right: 4px; color: var(--soft); }
+  .mrow .st.open { border-color: var(--amber); color: var(--amber); }
+  .mroom2 { display: grid; grid-template-rows: auto 1fr; grid-template-columns: minmax(0, 1fr); height: 100%; min-height: 0; }
+  .mbar { display: flex; align-items: center; gap: 14px; padding: 12px 20px; border-bottom: 1px solid var(--line); }
+  .mbar .t { flex: 1; min-width: 0; text-align: center; }
+  .mbar .eb { font-size: 11px; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); display: inline-flex; align-items: center; gap: 7px; }
+  .mbar .eb .live { width: 8px; height: 8px; border-radius: 50%; background: var(--amber); animation: livepulse 1.2s infinite; }
+  .mbar h2 { margin: 2px 0 0; font: italic 400 22px var(--serif); color: var(--gold-light); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .mbar .goal { font-size: 12px; color: var(--soft); }
+  .mbar .acts { min-width: 150px; display: flex; justify-content: flex-end; }
+  .mgrid { display: grid; grid-template-columns: minmax(0, 1fr) 300px; min-height: 0; }
+  .mleft { overflow: auto; padding: 14px 20px 24px; background: radial-gradient(ellipse at 50% 45%, rgba(200,180,138,.09), transparent 60%); }
+  .mtalk { border-left: 1px solid var(--line); background: rgba(8,8,10,.55); display: grid; grid-template-rows: auto 1fr; min-height: 0; }
+  .mtalk .oh { padding: 12px 14px 8px; font: italic 400 16px var(--serif); color: var(--gold-light); border-bottom: 1px solid var(--line-soft); display: flex; }
+  .mtalk .oh small { margin-left: auto; font: 400 11px var(--sans); color: var(--muted); }
+  .mtalk .ol { overflow: auto; padding: 10px 12px 16px; display: flex; flex-direction: column; gap: 9px; }
+  .mtalk .li { display: flex; gap: 8px; align-items: flex-start; font-size: 12.5px; line-height: 1.45; }
+  .mtalk .li .avatar.s { width: 26px; height: 26px; flex: none; }
+  .mtalk .li .tx { min-width: 0; color: var(--soft); }
+  .mtalk .li .tx b { color: var(--bright); font-weight: 600; margin-right: 3px; }
+  .mtalk .li.you { justify-content: flex-end; }
+  .mtalk .li.you .tx { background: rgba(200,180,138,.12); border: 1px solid var(--line-strong); border-radius: 10px 10px 2px 10px; padding: 6px 9px; color: var(--bright); max-width: 85%; white-space: pre-wrap; }
+  .mtalk .li.boss .tx { background: #121214; border: 1px solid var(--line); border-radius: 2px 10px 10px 10px; padding: 6px 9px; }
+  .mtalk .li.boss .tx p { margin: 0 0 5px; } .mtalk .li.boss .tx ul { margin: 0 0 5px; padding-left: 16px; }
+  .mtalk .li.act .tx { font-style: italic; color: var(--muted); }
+  .mtalk .li.ok .tx b { color: var(--sage); } .mtalk .li.bad .tx b { color: var(--rose); }
+  .mtalk .li details.full summary { cursor: pointer; color: var(--muted); font-size: 11px; margin-top: 3px; }
+  .mtalk .typing { color: var(--muted); font-size: 12px; font-style: italic; animation: twinkle 1.6s infinite; }
+  .askcard { display: flex; gap: 10px; align-items: flex-start; max-width: 620px; margin: 4px auto 0; border: 1px solid var(--amber); border-radius: 12px; padding: 10px 14px; background: rgba(217,183,126,.08); font-size: 14px; color: var(--bright); animation: popin .5s ease; }
+  .askcard b { display: block; font: 500 11px var(--sans); letter-spacing: .1em; text-transform: uppercase; color: var(--amber); margin-bottom: 2px; }
+  .askcard span { display: block; font-size: 12px; color: var(--muted); margin-top: 4px; }
+  .mnl { display: block; font-size: 12px; color: var(--muted); margin: 14px 0 5px; letter-spacing: .04em; } .mnl span { color: var(--faint); }
+  #mnTopic, #mnGoal { width: 100%; box-sizing: border-box; }
+  #mnTopic { font: 400 14px/1.5 var(--sans); padding: 9px 12px; border: 1px solid var(--line); border-radius: 3px; background: rgba(0,0,0,.35); color: var(--text); outline: none; resize: vertical; }
+  #mnTopic:focus { border-color: var(--line-strong); }
+  .mnpeople { display: flex; flex-wrap: wrap; gap: 6px; }
+  .pchip { display: inline-flex; align-items: center; gap: 6px; border-radius: 20px; padding: 3px 11px 3px 3px; font-size: 13px; text-transform: none; letter-spacing: 0; }
+  .pchip .avatar.s { width: 24px; height: 24px; } .pchip small { color: var(--muted); font-size: 11px; }
+  .pchip.on { border-color: var(--gold); background: rgba(200,180,138,.16); color: var(--gold-light); }
+  @media (max-width: 1000px) { .mgrid { grid-template-columns: 1fr; } .mtalk { display: none; } }
   #meetTab .live { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--amber); margin-left: 6px; animation: livepulse 1.2s infinite; vertical-align: middle; }
   /* the live preview */
   .pview { display: grid; grid-template-rows: auto 1fr; min-height: 0; padding: 12px 22px 6px; gap: 10px; }
@@ -594,7 +645,7 @@
   </aside>
 
   <section class="center">
-    <div class="ctabs" id="ctabs"><button data-view="chat" class="on">Chat</button><button data-view="office">Office</button><button data-view="meeting" id="meetTab" hidden>Meeting</button><button data-view="preview">Preview</button></div>
+    <div class="ctabs" id="ctabs"><button data-view="chat" class="on">Chat</button><button data-view="office">Office</button><button data-view="meeting" id="meetTab">Meetings</button><button data-view="preview">Preview</button></div>
     <div class="chat view" id="chat"></div>
     <div class="office view" id="office" hidden><div class="ofloor" id="ofloor"></div>
       <aside class="olive"><div class="oh">Conversation <small id="oliveState"></small></div><div class="ol" id="olive"><div class="empty">Ask something below and watch the team work on it here.</div></div></aside></div>
@@ -696,6 +747,21 @@
 </div>
 
 <!-- Hire more AIs -->
+<div class="modal-bg" id="meetNew">
+  <div class="modal">
+    <div class="eyebrow" style="margin-left:0">Team meeting</div>
+    <h1>Bring a <em class="g">problem</em> to the table.</h1>
+    <p>The team discusses this one problem with you, in rounds, around the table. You can add thoughts and give instructions as it goes. It stays open until you click <b>Conclude meeting</b>. Nothing in your project gets changed unless you ask.</p>
+    <label class="mnl">The problem</label>
+    <textarea id="mnTopic" rows="3" placeholder="Like: checkout feels slow on phones. Why, and what should we do about it?"></textarea>
+    <label class="mnl">A good outcome would be <span>(optional)</span></label>
+    <input type="text" id="mnGoal" placeholder="Like: one fix we can ship this week">
+    <label class="mnl">Who's in the room <span>(pick two to five, or leave it to Atlas)</span></label>
+    <div class="mnpeople" id="mnPeople"></div>
+    <div class="foot"><button id="mnCancel">Cancel</button><button class="primary" id="mnGo">Start the meeting</button></div>
+  </div>
+</div>
+
 <div class="modal-bg" id="hire">
   <div class="modal wide">
     <div class="eyebrow" style="margin-left:0">Hire</div>
@@ -862,7 +928,7 @@ function renderTeam() {
   nova = { name: "manager", nickname: nb.nickname || "Nova", title: nb.title || "Acting manager", personality: nb.personality || "", look: nb.look || {}, backup: true };
   boss = t.leader === "codex" ? nova : atlas;
   $("bossLabel").textContent = `${boss.nickname}'s focus`;
-  $("input").placeholder = `Tell ${boss.nickname} what you'd like done…`;
+  $("input").dataset.base = `Tell ${boss.nickname} what you'd like done…`; composerHint();
   people = Object.fromEntries((t.employees || []).map(e => [e.name, e]));
   $("boss").innerHTML = `<div class="member boss" data-profile="manager">${avatar(boss, busy && !running().length ? "working" : "idle", "m", busy ? "busy" : "free")}
     <div class="info"><div class="name">${esc(boss.nickname)}</div><div class="sub">${esc(boss.title)} · ${boss.backup ? "ChatGPT" : "Claude"}</div>
@@ -1009,6 +1075,7 @@ function welcome() {
 }
 function scrollDown(force) { const c = $("chat"); if (force || c.scrollHeight - c.scrollTop - c.clientHeight < 160) c.scrollTop = c.scrollHeight; }
 function add(html, force) {
+  if (muteChat) { const d = document.createElement("div"); d.innerHTML = html; return d.firstElementChild; }
   const chat = $("chat"); const w = chat.querySelector(".welcome"); if (w) w.remove();
   const d = document.createElement("div"); d.innerHTML = html;
   const el = d.firstElementChild; chat.insertBefore(el, $("thinkingRow")); scrollDown(force); return el;
@@ -1032,7 +1099,13 @@ function renderThinking() {
   } else if (!show && el) el.remove();
 }
 
+let muteChat = false;   // a meeting's events go to the meeting room, not the chat
 function handle(ev) {
+  muteChat = !!ev.meeting;
+  try { handleOne(ev); } finally { muteChat = false; }
+  if (ev.meeting) meetEvent(ev);
+}
+function handleOne(ev) {
   switch (ev.type) {
     case "you": {
       if (!ev.restored) setTimeout(loadChats, 700);
@@ -1051,22 +1124,10 @@ function handle(ev) {
       const who = ev.backup ? nova : atlas;
       if (!ev.restored && booted) speak(ev.text);
       const res = parseResolution(ev.text);
-      if (res && meeting && !meeting.result) {
-        meeting.result = res; meeting.boss = { state: "said", line: res.decision, changed: Date.now() };
-        meeting.minutes.push({ who: who.nickname, text: "Resolution: " + res.decision, round: Math.max(1, meeting.round) });
-        if (booted && !ev.restored && view !== "meeting") setTimeout(() => setView("meeting"), 300);
-        renderMeeting();
-      } else if (meeting && meeting.live) { meeting.boss = { state: "said", line: brief(ev.text, 160), changed: Date.now() }; renderMeeting(); }
       if (!ev.restored) bossSay = { text: brief(ev.text, 110), until: Date.now() + 9000 };
       liveAdd(`${avatar(who, "idle", "s")}<div class="tx body">${res ? `<b>Resolution:</b> ${esc(res.decision)}` : md(ev.text)}</div>`, "boss");
       add(`<div class="row">${avatar(who, "idle", "s")}<div class="content"><div class="who">${esc(who.nickname)}${res ? "<small>meeting result</small>" : ""}</div>
         ${res ? resolutionHtml(res) : `<div class="bubble body">${md(ev.text)}</div>`}</div></div>`); break; }
-    case "meeting_start":
-      meeting = { topic: ev.topic || "", round: 0, seats: {}, minutes: [], result: null, live: true, boss: { state: "said", line: "Thanks for coming, everyone. Let's hear what you think.", changed: Date.now() } };
-      add(`<div class="meetcard"><div><div class="t1">Team meeting: ${esc(ev.topic || "what to do next")}</div><div class="t2">Watch everyone discuss it around the table, live.</div></div><button class="primary" data-go-view="meeting">Open the meeting room</button></div>`);
-      liveAdd(`<div class="tx">Team meeting started: <b>${esc(ev.topic || "")}</b></div>`, "act");
-      if (booted && !ev.restored) setView("meeting"); else meetingTab();
-      break;
     case "tool": {
       const a = ev.args || {};
       if (ev.name === "delegate") {
@@ -1079,13 +1140,6 @@ function handle(ev) {
         const names = (a.agents || []).map(n => person(n).nickname).join(", ");
         liveAdd(`<div class="tx"><b>${esc(boss.nickname)} asks ${esc(names)}</b> ${esc(brief(a.question, 120))}</div>`, "act");
         for (const n of a.agents || []) fly(deskEl("manager"), deskEl(person(n).name), "Question for " + person(n).nickname);
-        if (meeting && meeting.live && !meeting.result) {
-          meeting.round++;
-          for (const n of a.agents || []) { const st = seatOf(n); st.state = "waiting"; }
-          meeting.boss = { state: "said", line: brief(a.question, 160), changed: Date.now() };
-          meeting.minutes.push({ who: boss.nickname, text: brief(a.question, 200), round: meeting.round });
-          renderMeeting();
-        }
         add(`<div class="assign"><div class="card"><div style="min-width:0"><b>${esc(boss.nickname)} asks ${esc(names)}</b>
           ${clampBlock(`<div>${esc(a.question)}</div>`, (a.question || "").length > 220)}</div></div></div>`);
       } else if (["Read", "Glob", "Grep"].includes(ev.name)) {
@@ -1097,7 +1151,6 @@ function handle(ev) {
     case "job_start": {
       jobs.set(ev.job, { ...ev, state: "running" });
       const p = person(ev.agent);
-      if (meeting && meeting.live && !meeting.result && ev.mode === "consult") { const st = seatOf(ev.agent); st.state = "thinking"; renderMeeting(); }
       add(`<div class="row employee working" id="job-${esc(ev.job)}">${avatar(p, "working", "s")}<div class="content">
         <div class="who">${esc(p.nickname)}<small>${esc(p.title)}</small></div>
         <div class="bubble">${ev.mode === "consult" ? "Thinking about it" : "Working on it"}… <span data-live-job="${esc(ev.job)}">0s</span></div></div></div>`);
@@ -1109,11 +1162,6 @@ function handle(ev) {
       const p = person(ev.agent), short = brief(ev.report), more = (ev.report || "").trim().length > short.length + 30;
       liveAdd(`${avatar(p, ev.ok ? "happy" : "worried", "s")}<div class="tx"><b>${esc(p.nickname)}</b> ${esc(ev.ok ? brief(ev.report, 160) || "Done." : "Ran into a problem.")}</div>`, ev.ok ? "ok" : "bad");
       if (!ev.restored) fly(deskEl(p.name), deskEl("manager"), ev.ok ? (j.mode === "consult" ? "Answer from " : "Report from ") + p.nickname : p.nickname + " needs help", "back");
-      if (meeting && meeting.live && !meeting.result && j.mode === "consult") {
-        const st = seatOf(ev.agent); Object.assign(st, { state: ev.ok ? "said" : "waiting", line: ev.ok ? brief(ev.report, 190) : "Couldn't answer this time.", changed: Date.now() });
-        meeting.minutes.push({ who: p.nickname, text: ev.ok ? brief(ev.report, 220) : "Couldn't answer.", round: Math.max(1, meeting.round) });
-        renderMeeting();
-      }
       const html = `<div class="row employee" id="job-${esc(ev.job)}">${avatar(p, ev.ok ? "happy" : "worried", "s")}<div class="content">
         <div class="who">${esc(p.nickname)}<small>${ev.ok ? (j.mode === "consult" ? "answered" : "done") : "ran into a problem"}${ev.seconds != null ? " · took " + fmt(ev.seconds) : ""}</small></div>
         <div class="bubble">${esc(short || "Done.")}${more ? `<details class="full"><summary>See the full report</summary><div class="body">${md(ev.report)}</div></details>` : ""}</div></div></div>`;
@@ -1155,16 +1203,10 @@ function handle(ev) {
         const el = $("job-" + j.job); if (el) el.querySelector(".bubble").textContent = "Stopped before finishing."; }
       if (document.hidden) document.title = "✓ Done · QoreBit";
       deskNotify(ev);
-      if (meeting && meeting.live) {
-        meeting.live = false;
-        if (!meeting.result) { const last = [...document.querySelectorAll("#chat .row:not(.you):not(.employee) .bubble.body")].pop();
-          if (last) meeting.result = { decision: brief(last.textContent, 240), why: "", steps: [], votes: [] }; }
-        renderMeeting();
-      }
       loadChats();
       loadStats();
       refreshPanels(); break;
-    case "new_chat": jobs.clear(); meeting = null; bossSay = null; liveClear(); renderMeeting(); welcome(); refreshPanels(); break;
+    case "new_chat": jobs.clear(); bossSay = null; liveClear(); welcome(); refreshPanels(); break;
   }
 }
 function refreshPanels() { renderTeam(); renderStage(); renderThinking(); renderPlans(); if (view === "office") renderOffice(); }
@@ -1178,6 +1220,13 @@ function setView(v) {
   if (v === "office") { renderOffice(); const ol = $("olive"); ol.scrollTop = ol.scrollHeight; }
   if (v === "meeting") renderMeeting();
   if (v === "preview") loadPreview(true);
+  composerHint();
+}
+function composerHint() {
+  const inp = $("input"); if (!inp) return;
+  inp.placeholder = view !== "meeting" ? (inp.dataset.base || inp.placeholder)
+    : !meeting ? "What problem should the team meet about?"
+    : meeting.data.status === "open" ? "Speak in the meeting: add a thought, answer, or give an instruction…" : "This meeting is concluded. Reopen it to keep talking.";
 }
 
 // -- the office: desks update in place, so everyone keeps moving --------------------------
@@ -1228,7 +1277,7 @@ function renderOffice() {
   }
   const n = running().length;
   $("wallText").textContent = n ? `${n} at work` : busy ? `${boss.nickname} is thinking` : "A quiet moment in the office";
-  $("meetBanner").innerHTML = meeting && meeting.live ? `<div class="meetbanner" data-go-view="meeting"><span class="live"></span>A team meeting is going on: <b>${esc(meeting.topic)}</b><span style="margin-left:auto;color:var(--gold-light)">Join →</span></div>` : "";
+  $("meetBanner").innerHTML = meeting && meetBusy ? `<div class="meetbanner" data-go-view="meeting"><span class="live"></span>A team meeting is going on: <b>${esc(meeting.data.topic)}</b><span style="margin-left:auto;color:var(--gold-light)">Join →</span></div>` : "";
   updateDesk(deskEl("manager"), boss, "manager", true);
   for (const e of team) { const el = deskEl(e.name); if (el) updateDesk(el, e, e.name, false); }
   $("oliveState").innerHTML = busy ? `<span style="color:var(--amber)">● live</span>` : "";
@@ -1257,8 +1306,10 @@ function liveAdd(html, cls) {
 }
 function liveClear() { const ol = $("olive"); if (ol) ol.innerHTML = `<div class="empty">Ask something below and watch the team work on it here.</div>`; }
 
-// -- the meeting room ------------------------------------------------------------------------
-let meeting = null;   // {topic, round, seats: {name: {state, line, changed}}, minutes, result, live, last}
+// -- team meetings: a room of their own, next to the chat ------------------------------------
+let meeting = null;    // the meeting on screen: {data, seats, round, boss, result, ask, talk, seen}
+let meetings = [];     // this project's meetings, newest first
+let meetBusy = false;  // a meeting's turn is running
 function clean(s) { return String(s || "").replace(/\*\*|__|`/g, "").replace(/^[\s>*_-]+/, "").trim(); }
 function parseResolution(text) {
   const t = String(text || "");
@@ -1273,6 +1324,13 @@ function parseResolution(text) {
     return { name, say, yes: /agree|yes|support|for it|in favou?r/i.test(say) && !/disagree|concern|against|not sure|unsure/i.test(say) }; }).filter(Boolean);
   return { decision: clean(m[1]), why: clean(why), steps, votes };
 }
+function parseWhere(text) {
+  const t = String(text || "");
+  const where = clean((t.match(/^[\s>*_#-]*where we are\**\s*:\**\s*(.+)$/im) || [])[1] || "");
+  let ask = clean((t.match(/^[\s>*_#-]*open question(?: for you)?\**\s*:\**\s*(.+)$/im) || [])[1] || "");
+  if (/^(none|no|n\/a)\.?$/i.test(ask)) ask = "";
+  return { where, ask };
+}
 function resolutionHtml(r, topic) {
   return `<div class="resolution"><div class="eb">Resolution${topic ? ` · ${esc(topic)}` : ""}</div>
     <h3>${esc(r.decision)}</h3>${r.why ? `<div class="why">${esc(r.why)}</div>` : ""}
@@ -1285,40 +1343,132 @@ function seatOf(name) {
   if (!meeting.seats[key]) meeting.seats[key] = { state: "waiting", line: "", changed: 0 };
   return meeting.seats[key];
 }
+function meetLoad(m, list) {
+  if (list) meetings = list;
+  if (!m) meeting = null;
+  else if (meeting && meeting.data.id === m.id && meetBusy) Object.assign(meeting.data, { status: m.status, resolution: m.resolution });
+  else {
+    meeting = { data: m, seats: {}, round: 0, boss: null, result: null, ask: "", talk: [], seen: new Set() };
+    for (const p of m.people || []) seatOf(p);
+    for (const ev of m.messages || []) { if (ev.fid != null) meeting.seen.add(ev.run + ":" + ev.fid); meetApply(ev, true); }
+    for (const k in meeting.seats) if (meeting.seats[k].state === "thinking") meeting.seats[k].state = meetBusy ? "thinking" : "waiting";
+  }
+  renderMeeting(); composerHint();
+}
+function meetApply(ev, replay) {
+  const now = replay ? 0 : Date.now();
+  switch (ev.type) {
+    case "you": meeting.talk.push({ k: "you", text: ev.text }); meeting.ask = ""; break;
+    case "manager": {
+      const res = parseResolution(ev.text);
+      if (res) { meeting.result = res; meeting.ask = ""; meeting.boss = { state: "said", line: res.decision, changed: now }; }
+      else { const w = parseWhere(ev.text); meeting.ask = w.ask; meeting.boss = { state: "said", line: w.where || brief(ev.text, 170), changed: now }; }
+      meeting.talk.push({ k: "boss", text: ev.text, res, backup: ev.backup }); break;
+    }
+    case "tool": if (ev.name === "consult" || ev.name === "delegate") {
+      const a = ev.args || {}, who = ev.name === "consult" ? (a.agents || []) : [a.agent];
+      if (ev.name === "consult") meeting.round++;
+      for (const n of who) if (n) seatOf(n).state = "waiting";
+      meeting.boss = { state: "said", line: brief(a.question || a.task, 170), changed: now };
+      meeting.talk.push({ k: "ask", text: a.question || a.task, agents: who, work: ev.name === "delegate" });
+    } break;
+    case "job_start": seatOf(ev.agent).state = "thinking"; break;
+    case "job_done": {
+      Object.assign(seatOf(ev.agent), { state: ev.ok ? "said" : "waiting", line: ev.ok ? brief(ev.report, 190) : "Couldn't answer this time.", changed: now });
+      meeting.talk.push({ k: "emp", agent: ev.agent, ok: ev.ok, report: ev.report }); break;
+    }
+    case "error": meeting.talk.push({ k: "err", text: ev.text }); break;
+  }
+}
+function meetEvent(ev) {
+  if (ev.type === "you") meetBusy = true;
+  if (ev.type === "turn_done") {
+    meetBusy = false;
+    if (meeting) for (const k in meeting.seats) if (meeting.seats[k].state === "thinking") meeting.seats[k].state = "waiting";
+    setTimeout(() => api("/api/meetings", {}).then(r => meetLoad(r.meeting, r.meetings)).catch(() => {}), 300);
+  }
+  if (!meeting || meeting.data.id !== ev.meeting) return renderMeeting();
+  const key = state.run + ":" + ev.id;
+  if (meeting.seen.has(key)) return renderMeeting();   // already in the saved meeting
+  meeting.seen.add(key);
+  meetApply(ev); renderMeeting();
+}
 function meetingTab() {
   const t = $("meetTab"); if (!t) return;
-  t.hidden = !meeting; t.innerHTML = "Meeting" + (meeting && meeting.live ? `<span class="live"></span>` : "");
-  if (!meeting && view === "meeting") setView("chat");
+  t.hidden = false; t.innerHTML = "Meetings" + (meetBusy ? `<span class="live"></span>` : "");
+}
+function meetTalkHtml() {
+  const rows = meeting.talk.map(x => {
+    if (x.k === "you") return `<div class="li you"><div class="tx">${esc(x.text)}</div></div>`;
+    if (x.k === "boss") { const who = x.backup ? nova : atlas;
+      return `<div class="li boss">${avatar(who, "idle", "s")}<div class="tx body">${x.res ? `<b>Resolution:</b> ${esc(x.res.decision)}` : md(x.text)}</div></div>`; }
+    if (x.k === "ask") return `<div class="li act"><div class="tx"><b>${esc(boss.nickname)} ${x.work ? "gives " + esc(x.agents.map(n => person(n).nickname).join(", ")) + " a job" : "asks " + esc(x.agents.map(n => person(n).nickname).join(", "))}</b> ${esc(brief(x.text, 200))}</div></div>`;
+    if (x.k === "emp") { const p = person(x.agent), short = brief(x.report, 300), more = (x.report || "").trim().length > short.length + 30;
+      return `<div class="li ${x.ok ? "ok" : "bad"}">${avatar(p, x.ok ? "happy" : "worried", "s")}<div class="tx"><b>${esc(p.nickname)}</b> ${esc(x.ok ? short : "Couldn't answer this time.")}${more ? `<details class="full"><summary>Read all</summary><div class="body">${md(x.report)}</div></details>` : ""}</div></div>`; }
+    if (x.k === "err") return `<div class="li bad"><div class="tx"><b>Something went wrong.</b> ${esc(brief(x.text, 200))}</div></div>`;
+    return "";
+  }).join("");
+  return rows + (meetBusy ? `<div class="typing">The team is talking…</div>` : "");
 }
 function renderMeeting() {
   meetingTab();
   const box = $("meeting"); if (!box || view !== "meeting") return;
-  if (!meeting) { box.innerHTML = ""; return; }
-  const names = Object.keys(meeting.seats), n = names.length, now = Date.now();
+  if (!meeting) {
+    box.innerHTML = `<div class="mlobby"><div class="eb">Team meetings</div><h2>Bring a <em class="g">problem</em> to the table.</h2>
+      <p>Pick one problem and who's in the room, then talk it through with the team. Add thoughts and give instructions as it goes; it stays open until you conclude it. Everything said becomes the meeting's memory: every teammate gets it when they speak in that meeting, so you can come back to it any time.</p>
+      <button class="primary" data-meet-new>Start a meeting</button>
+      ${meetings.length ? `<div class="eyebrow" style="margin:26px 0 8px">This project's meetings</div><div class="mlist">${meetings.map(m => `<div class="mrow" data-meet-open="${esc(m.id)}">
+        <div class="w"><b>${esc(m.topic)}</b><span>${m.status === "open" ? `<i class="st open">Open</i>` : `<i class="st">Concluded</i>`} ${esc(ago(m.t))}${m.resolution ? " · " + esc(m.resolution) : ""}</span></div>
+        <button class="ghost" data-meet-delete="${esc(m.id)}" title="Delete this meeting">Delete</button></div>`).join("")}</div>` : ""}</div>`;
+    return;
+  }
+  const d = meeting.data, names = Object.keys(meeting.seats), n = names.length, now = Date.now();
   const seat = (p, i, total, isBoss, s) => {
     const ang = (-90 + 360 * i / total) * Math.PI / 180, x = 50 + 41 * Math.cos(ang), y = 50 + 37 * Math.sin(ang);
     const side = isBoss ? "side-l" : Math.sin(ang) < -.35 ? "up" : Math.sin(ang) > .35 ? "down" : Math.cos(ang) < 0 ? "side-l" : "side-r";
-    const speaking = s && s.state === "said" && now - s.changed < 9000;
-    const st = s ? s.state : "";
+    const speaking = s && s.state === "said" && now - s.changed < 9000, st = s ? s.state : "";
     const bub = s && s.state === "thinking" ? `<div class="bub think">thinking<span class="d">.</span><span class="d">.</span><span class="d">.</span></div>`
       : s && s.line ? `<div class="bub ${now - s.changed < 1500 ? "fresh" : ""}">${esc(s.line)}</div>` : "";
     return `<div class="seat ${side} ${st} ${isBoss ? "boss" : ""} ${speaking ? "speaking" : ""}" style="left:${x}%;top:${y}%" data-profile="${isBoss ? "manager" : esc(p.name)}">
       ${avatar(p, st === "thinking" ? "working" : st === "said" ? "happy" : "idle", "l")}<div class="nm">${esc(p.nickname)}<small>${esc(p.title || "")}</small></div>${bub}</div>`;
   };
-  const was = box.querySelector("details.minutes"), open = was ? was.open : !meeting.result;
-  const center = meeting.result ? "Resolved" : !meeting.round ? `${esc(boss.nickname)} is opening the meeting` : meeting.round === 1 ? "Round 1: everyone's view" : "Round 2: reacting to each other";
-  box.innerHTML = `<div class="mroom">
-    <div class="mhead"><div class="eb">${meeting.live ? `<span class="live"></span>Team meeting, live` : "Team meeting"}</div><h2>${esc(meeting.topic || "What should we do next?")}</h2>
-      <div class="rounds"><span class="${meeting.round === 1 ? "on" : ""}">Round 1 · views</span><span class="${meeting.round >= 2 && !meeting.result ? "on" : ""}">Round 2 · debate</span><span class="${meeting.result ? "on" : ""}">Resolution</span></div></div>
-    ${meeting.result ? resolutionHtml(meeting.result) : ""}
-    <div class="mtable-wrap"><div class="mtable">${names.length ? "" : `<div class="center">${center}</div>`}</div>
-      ${seat(boss, 0, n + 1, true, meeting.boss)}
-      ${names.map((k, i) => seat(person(k), i + 1, n + 1, false, meeting.seats[k])).join("")}</div>
-    ${meeting.minutes.length ? `<details class="minutes" ${open ? "open" : ""}><summary>Minutes (${meeting.minutes.length})</summary>
-      ${meeting.minutes.map(m => `<div class="m"><span class="r">R${m.round}</span><b>${esc(m.who)}</b><span>${esc(m.text)}</span></div>`).join("")}</details>` : ""}
+  const status = d.status === "open" ? (meetBusy ? `<span class="live"></span>In session` : "Open · waiting for you") : d.status === "concluding" ? `<span class="live"></span>Concluding` : "Concluded";
+  const acts = d.status === "open" ? `<button class="primary" data-meet-conclude ${meetBusy ? "disabled title='Wait for the team to finish this round'" : ""}>Conclude meeting</button>`
+    : d.status === "concluded" ? `<button data-meet-reopen="${esc(d.id)}">Reopen meeting</button>` : "";
+  const talk = box.querySelector(".mtalk .ol"), stick = !talk || talk.scrollHeight - talk.scrollTop - talk.clientHeight < 80;
+  box.innerHTML = `<div class="mroom2">
+    <div class="mbar"><button class="ghost" data-meet-back>← All meetings</button>
+      <div class="t"><div class="eb">${status}</div><h2>${esc(d.topic)}</h2>${d.goal ? `<div class="goal">Goal: ${esc(d.goal)}</div>` : ""}</div>
+      <div class="acts">${acts}</div></div>
+    <div class="mgrid"><div class="mleft">
+      ${meeting.result ? resolutionHtml(meeting.result) : ""}
+      ${!meeting.result && meeting.ask && !meetBusy ? `<div class="askcard">${avatar(atlas, "idle", "s")}<div><b>${esc(atlas.nickname)} asks you</b>${esc(meeting.ask)}<span>Answer below, add a thought, or conclude when you're ready.</span></div></div>` : ""}
+      <div class="mtable-wrap"><div class="mtable">${n ? "" : `<div class="center">${esc(atlas.nickname)} is picking who to invite</div>`}</div>
+        ${seat(boss, 0, n + 1, true, meeting.boss)}
+        ${names.map((k, i) => seat(person(k), i + 1, n + 1, false, meeting.seats[k])).join("")}</div>
+    </div>
+    <aside class="mtalk"><div class="oh">The meeting <small>${meeting.round ? "round " + meeting.round : ""}</small></div><div class="ol">${meetTalkHtml()}</div></aside></div>
   </div>`;
+  const ol = box.querySelector(".mtalk .ol"); if (stick) ol.scrollTop = ol.scrollHeight;
 }
-setInterval(() => { if (view === "meeting" && meeting && meeting.live) renderMeeting(); }, 3000);
+setInterval(() => { if (view === "meeting" && meeting && meetBusy) renderMeeting(); }, 3000);
+function openMeetNew(topic) {
+  if (!state.settings.project) return openSetup();
+  if (busy) return toast("The team is busy. Start the meeting when they're done.");
+  $("mnTopic").value = topic || ""; $("mnGoal").value = "";
+  const team = (state.team.employees || []).filter(e => !e.on_break);
+  $("mnPeople").innerHTML = team.map(e => `<button class="pchip" data-pick="${esc(e.name)}" title="${esc(e.title)}">${avatar(e, "idle", "s")}${esc(e.nickname)}<small>${esc(e.title)}</small></button>`).join("");
+  $("meetNew").classList.add("open"); setTimeout(() => $("mnTopic").focus(), 50);
+}
+async function startMeeting() {
+  const topic = $("mnTopic").value.trim();
+  if (!topic) { $("mnTopic").focus(); return toast("Say which problem the meeting is about."); }
+  const people = [...document.querySelectorAll("#mnPeople .pchip.on")].map(b => b.dataset.pick);
+  try {
+    const r = await api("/api/meeting/start", { topic, goal: $("mnGoal").value.trim(), people });
+    $("meetNew").classList.remove("open"); meetBusy = true; meetLoad(r.meeting, r.meetings); setBusy(true); setView("meeting");
+  } catch (e) { toast(e.message); }
+}
 async function loadPreview(fresh) {
   try { pv = (await api("/api/preview", {})).preview; } catch (e) { pv = { kind: "none" }; }
   const body = $("pvBody"), run = $("pvRun");
@@ -1693,7 +1843,7 @@ function ask({ title, text = "", html = "", ok = "OK", cancel = "Cancel", danger
     $("askBody").innerHTML = `<h1 style="font-size:30px">${title}</h1>${text ? `<p>${esc(text)}</p>` : ""}${html}
       ${input !== null ? `<input type="text" class="wide" id="askInput" placeholder="${esc(input)}" value="${esc(value)}">` : ""}
       <div class="foot">${cancel ? `<button id="askNo">${esc(cancel)}</button>` : ""}<button class="${danger ? "danger" : "primary"}" id="askYes">${esc(ok)}</button></div>`;
-    const bg = $("ask"), done = v => { const box = $("askInput"); if (v === true && box) v = box.value.trim() || null; bg.classList.remove("open"); bg.onclick = null; resolve(v); };
+    const bg = $("ask"), done = v => { const box = $("askInput"); if (v === true && box) v = box.value.trim(); bg.classList.remove("open"); bg.onclick = null; resolve(v); };
     bg.classList.add("open");
     if ($("askInput")) { setTimeout(() => $("askInput").focus(), 50); $("askInput").onkeydown = e => { if (e.key === "Enter") done(true); }; }
     $("askYes").onclick = () => done(true);
@@ -1757,7 +1907,8 @@ async function quick(what) {
   if (busy) return toast("The team is busy. Try again when they're done.");
   if (needsSetup()) return openSetup();
   let topic = "";
-  if (what === "meeting") {
+  if (what === "meeting") return openMeetNew($("input").value.trim());
+  if (what === "meeting-old") {
     topic = await ask({ value: $("input").value.trim(), title: "What's the meeting about?", text: `${atlas.nickname} sits a few teammates around the table. You watch them give their views, debate each other, and land on one clear decision with next steps. Nothing in your project gets changed.`, input: "Like: should we add accounts, or keep it simple?", ok: "Start the meeting" });
     if (!topic) return;
     $("input").value = ""; autosize();
@@ -1872,7 +2023,7 @@ function togglePmenu(force) {
   if (open) { renderPmenu(); const r = $("projectChip").getBoundingClientRect(); m.style.left = r.left + "px"; m.style.top = (r.bottom + 8) + "px"; }
   m.classList.toggle("open", open);
 }
-function renderAll() { renderHeader(); refreshPanels(); renderChats(); renderSetup(); renderUpdate(); renderGithubChip(); }
+function renderAll() { meetLoad(state.meeting, state.meetings || []); renderHeader(); refreshPanels(); renderChats(); renderSetup(); renderUpdate(); renderGithubChip(); }
 
 async function refreshApps() { const r = await api("/api/apps/refresh", {}); state.apps = r.apps; state.team = r.team; renderAll(); }
 async function watchSignIn() {  // after "Sign in": re-check every few seconds until it's done
@@ -1901,6 +2052,13 @@ async function send() {
   let text = $("input").value.trim(); if (!text && !pics.length) return;
   if (pics.length) text = (text || "Have a look at this picture.") + "\n\n" + pics.map(p => `[Attached picture: ${p.path} (open it with your Read tool to see it; pass the path on to whoever needs it)]`).join("\n");
   if (needsSetup()) { openSetup(); toast(!state.settings.project ? "First, pick a folder for the team to work in." : "Claude needs to be installed and signed in first."); return; }
+  if (view === "meeting" && !meeting) { openMeetNew(text); $("input").value = ""; autosize(); return; }
+  if (view === "meeting" && meeting && meeting.data.status === "open") {
+    try { const r = await api("/api/meeting/say", { text }); $("input").value = ""; pics = []; renderPics(); autosize(); meetBusy = true; meetLoad(r.meeting, r.meetings); setBusy(true); }
+    catch (e) { toast(e.message); }
+    return;
+  }
+  if (view === "meeting" && meeting) return toast("This meeting is concluded. Reopen it to keep talking, or use the Chat tab.");
   try { await api("/api/chat", { text }); $("input").value = ""; pics = []; renderPics(); autosize(); setBusy(true); } catch (e) { toast(e.message); }
 }
 function autosize() { const t = $("input"); t.style.height = "auto"; t.style.height = Math.min(t.scrollHeight, 200) + "px"; }
@@ -2026,7 +2184,28 @@ $("newChat").onclick = async () => {
 };
 $("howBtn").onclick = openHow;
 $("ctabs").onclick = e => { const b = e.target.closest("[data-view]"); if (b) setView(b.dataset.view); };
-document.addEventListener("click", e => { const b = e.target.closest("[data-go-view]"); if (b) setView(b.dataset.goView); });
+document.addEventListener("click", async e => {
+  const b = e.target.closest("[data-go-view]"); if (b) return setView(b.dataset.goView);
+  const pick = e.target.closest("#mnPeople .pchip"); if (pick) return pick.classList.toggle("on");
+  if (e.target.id === "mnGo") return startMeeting();
+  if (e.target.id === "mnCancel") return $("meetNew").classList.remove("open");
+  if (e.target.closest("[data-meet-new]")) return openMeetNew("");
+  const del = e.target.closest("[data-meet-delete]");
+  if (del) { e.stopPropagation();
+    if (!await ask({ title: "Delete this meeting?", text: "Its minutes, resolution and memory are deleted. The team forgets it.", ok: "Delete", cancel: "Keep it" })) return;
+    try { const r = await api("/api/meeting/delete", { id: del.dataset.meetDelete }); meetLoad(r.meeting, r.meetings); } catch (err) { toast(err.message); } return; }
+  const op = e.target.closest("[data-meet-open]");
+  if (op) { try { const r = await api("/api/meeting/open", { id: op.dataset.meetOpen }); meeting = null; meetLoad(r.meeting, r.meetings); composerHint(); } catch (err) { toast(err.message); } return; }
+  if (e.target.closest("[data-meet-back]")) { try { const r = await api("/api/meeting/open", { id: "" }); meetLoad(r.meeting, r.meetings); composerHint(); } catch (err) { toast(err.message); } return; }
+  const ro = e.target.closest("[data-meet-reopen]");
+  if (ro) { try { const r = await api("/api/meeting/reopen", { id: ro.dataset.meetReopen }); meeting = null; meetLoad(r.meeting, r.meetings); composerHint(); toast("The meeting is open again. Everyone still remembers it."); } catch (err) { toast(err.message); } return; }
+  if (e.target.closest("[data-meet-conclude]")) {
+    const last = await ask({ title: "Conclude the meeting?", text: `${atlas.nickname} wraps it up: one clear decision, why, next steps and how everyone voted. You can reopen it later.`, input: "Anything to add before they decide? (optional)", ok: "Conclude meeting", cancel: "Not yet" });
+    if (last === null || last === false) return;
+    try { const r = await api("/api/meeting/conclude", { text: typeof last === "string" ? last : "" }); meetBusy = true; meetLoad(r.meeting, r.meetings); setBusy(true); } catch (err) { toast(err.message); }
+    return;
+  }
+});
 $("pvRefresh").onclick = () => loadPreview(true);
 $("pvOpen").onclick = () => { if (!pv || !pv.url) return toast("Nothing to open yet."); window.open(pv.kind === "static" ? location.origin + pv.url : pv.url, "_blank"); };
 $("pvRun").onclick = async () => {

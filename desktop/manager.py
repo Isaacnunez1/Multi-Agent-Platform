@@ -46,10 +46,11 @@ class Feed:
         self.items: list[dict] = []
         self.lock = threading.Lock()
         self.listeners = []   # called with each new event
+        self.extra: dict = {}  # added to every event (during a meeting's turn: which meeting)
 
     def add(self, type_: str, **fields) -> dict:
         with self.lock:
-            ev = {"id": len(self.items), "type": type_, "t": time.time(), **fields}
+            ev = {"id": len(self.items), "type": type_, "t": time.time(), **self.extra, **fields}
             self.items.append(ev)
         for listen in self.listeners:
             try:
@@ -110,6 +111,8 @@ class Manager:
         self.prompt_extras = []  # functions adding situation-specific rules (plan balance, say)  # called with your message when a turn starts
         self.reset_hint = None   # returns when Claude's plan resets (epoch seconds), if known
         self.save_settings = lambda: None
+        self.room: dict | None = None   # the meeting this turn belongs to: {id, session_id, log_dir, notes}
+        self.after_room = None          # called with the room when a meeting's turn ends
         threading.Thread(target=self._tail_jobs, daemon=True).start()
 
     # -- public ------------------------------------------------------------------
@@ -117,7 +120,9 @@ class Manager:
     def busy(self) -> bool:
         return bool(self.thread and self.thread.is_alive())
 
-    def send(self, text: str) -> None:
+    def send(self, text: str, shown: str | None = None, room: dict | None = None) -> None:
+        """Starts a turn. `shown` is what the window shows as your message (when the text sent to the
+        manager wraps it); `room` makes it a meeting's turn, on the meeting's own conversation."""
         project = self.settings.get("project")
         if not project or not Path(project).is_dir():
             raise ValueError("Choose a project folder first.")
@@ -125,7 +130,9 @@ class Manager:
             if self.busy:
                 raise ValueError("The manager is still working. Wait, or press Stop.")
             self.stopping = False
-            self.feed.add("you", text=text)
+            self.room = room
+            self.feed.extra = {"meeting": room["id"]} if room else {}
+            self.feed.add("you", text=shown if shown is not None else text)
             self.thread = threading.Thread(target=self._turn, args=(text, Path(project)), daemon=True)
             self.thread.start()
 
@@ -177,8 +184,9 @@ class Manager:
             self.log_dir = self.runs_dir / time.strftime("%Y%m%d-%H%M%S")
             self.log_dir.mkdir(parents=True, exist_ok=True)
         benched = [*self.settings.get("bench", []), *self.settings.get("fired", []), *extra_bench, *self.plan_bench()]
+        notes = ["--meeting-notes", str(self.room["notes"])] if self.room and self.room.get("notes") else []
         return [str(ROOT / "mcp_server.py"), "--workspace", str(project), "--team", str(self.team_file),
-                "--log-dir", str(self.log_dir), *[a for name in dict.fromkeys(benched) for a in ("--bench", name)]]
+                "--log-dir", str(self.log_dir), *[a for name in dict.fromkeys(benched) for a in ("--bench", name)], *notes]
 
     def codex_command(self, codex: str, project: Path) -> list[str]:
         """GPT as the stand-in manager: same team tools, read-only, no shell of its own."""
@@ -199,7 +207,9 @@ class Manager:
         """Codex starts fresh each turn: give it the manager's brief and the chat so far."""
         me = personas().get("manager_backup", {})
         boss = personas().get("manager", {}).get("nickname", "Atlas")
-        said = [e for e in self.feed.since(self.chat_start) if e["type"] in ("you", "manager")][-13:-1]
+        here = (self.room or {}).get("id")
+        said = [e for e in self.feed.since(0 if here else self.chat_start)
+                if e["type"] in ("you", "manager") and e.get("meeting") == here][-13:-1]
         history = "\n".join(f"{'USER' if e['type'] == 'you' else 'MANAGER'}: {e.get('text', '')[:1500]}" for e in said)
         brief = APPEND.format(name=me.get("nickname", "the acting manager"),
                               personality=me.get("personality", "Calm, quick and organised."))
@@ -210,6 +220,25 @@ class Manager:
 
     # -- one turn ------------------------------------------------------------------
     def _turn(self, text: str, project: Path) -> None:
+        room = self.room
+        if not room:
+            return self._one_turn(text, project)
+        chat = (self.session_id, self.log_dir)    # the meeting has a conversation of its own
+        self.session_id = room.get("session_id")
+        self.log_dir = Path(room["log_dir"]) if room.get("log_dir") else None
+        try:
+            self._one_turn(text, project)
+        finally:
+            room["session_id"], room["log_dir"] = self.session_id, str(self.log_dir) if self.log_dir else None
+            self.session_id, self.log_dir = chat
+            self.room, self.feed.extra = None, {}
+            if self.after_room:
+                try:
+                    self.after_room(room)
+                except Exception:
+                    pass
+
+    def _one_turn(self, text: str, project: Path) -> None:
         started = time.time()
         refresh_path()
         if self.before_turn:

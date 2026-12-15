@@ -258,7 +258,7 @@ def test_templates_actions_and_attachments(tmp_path):
     assert ".qorebit/" in (tmp_path / "p" / ".git" / "info" / "exclude").read_text()
     with pytest.raises(ValueError):
         starters.save_attachment(str(tmp_path / "p"), "data:text/html;base64,PGI+")
-    assert "{topic}" in starters.ACTIONS["meeting"] and "{repo}" in starters.ACTIONS["explore"]
+    assert "{repo}" in starters.ACTIONS["explore"]
 
 
 def test_explore_understands_github_links(monkeypatch):
@@ -572,12 +572,65 @@ def test_update_closes_the_old_window(tmp_path):
 
 
 def test_meeting_room_and_live_office():
-    """Meetings get their own room (seats, live bubbles, a resolution card), and the office
-    shows the conversation beside the desks."""
-    from desktop import starters
-    prompt = starters.ACTIONS["meeting"]
-    for part in ("Round 1", "Round 2", "Resolution:", "Next steps:", "Votes:"):
-        assert part in prompt
+    """The meeting room and the office's live conversation are in the window."""
     page = (Path(__file__).resolve().parents[1] / "desktop" / "ui" / "index.html").read_text(encoding="utf-8")
-    for part in ('id="meeting"', 'case "meeting_start"', "function parseResolution", 'id="olive"', "function fly(", "function liveAdd("):
+    for part in ('id="meeting"', "function parseResolution", 'id="olive"', "function fly(", "function liveAdd(",
+                 "data-meet-conclude", "/api/meeting/say", 'id="meetNew"'):
         assert part in page
+
+
+def test_meetings_are_rooms_of_their_own(tmp_path):
+    """A meeting has its own conversation and memory, stays open until concluded, and never
+    spills into the chat."""
+    import time as _t
+    from desktop.server import App
+    from mcp_server import with_memory
+    home, proj = tmp_path / "home", tmp_path / "proj"
+    proj.mkdir()
+    app = App(home)
+    app.settings["project"] = str(proj)
+    app.manager.session_id = "chat-session"
+    app.manager.feed.add("you", text="build the footer")
+    seen = []
+
+    def fake_turn(text, project):
+        m = app.manager
+        seen.append({"text": text, "session": m.session_id, "args": m.mcp_args(project)})
+        n = len(seen)
+        m.session_id = m.session_id or "meeting-session"
+        m.feed.add("tool", name="consult", args={"agents": ["Haiku Scout"], "question": "Q?"})
+        m.feed.add("job_done", job=f"j{n}", agent="Haiku Scout", ok=True, report=f"Summary: Pip's view number {n}.")
+        m.feed.add("manager", text=("Resolution: Ship it.\nWhy: Fast.\nNext steps:\n- Do it\nVotes: Pip: agrees"
+                                    if "concluding" in text else "Where we are: thinking.\nOpen question for you: none"))
+        m.feed.add("turn_done", ok=True)
+
+    app.manager._one_turn = fake_turn
+    wait = lambda: [_t.sleep(.05) for _ in range(100) if app.manager.busy]
+    r = app.post("/api/meeting/start", {"topic": "Checkout is slow", "goal": "one fix", "people": ["Haiku Scout"]})
+    wait()
+    mid = r["meeting"]["id"]
+    assert "Checkout is slow" in seen[0]["text"] and "never end the meeting yourself" in seen[0]["text"]
+    assert seen[0]["session"] is None                                  # a conversation of its own
+    notes = app.meetings.notes_path(mid)
+    assert seen[0]["args"][-2:] == ["--meeting-notes", str(notes)]     # the team gets the meeting's memory
+    assert app.manager.session_id == "chat-session"                   # the chat is untouched
+    app.post("/api/meeting/say", {"text": "What about caching?"})
+    wait()
+    assert seen[1]["session"] == "meeting-session" and "What about caching?" in seen[1]["text"]
+    m = app.meetings.get(mid)
+    assert m["status"] == "open" and m["session_id"] == "meeting-session"
+    memory = notes.read_text(encoding="utf-8")
+    assert "The user: What about caching?" in memory and "Pip's view number 2" in memory and "(manager)" in memory
+    # meeting talk stays out of the chat
+    app.chats.stash(str(proj), app.manager)
+    chat = app.chats.chats[app.chats.current(str(proj))]
+    assert [x["text"] for x in chat["messages"]] == ["build the footer"]
+    # it stays open until concluded
+    app.post("/api/meeting/conclude", {"text": ""})
+    wait()
+    m = app.meetings.get(mid)
+    assert m["status"] == "concluded" and m["resolution"] == "Ship it."
+    assert [x["type"] for x in m["messages"]].count("you") == 3
+    # teammates in the meeting are handed the memory, outside it they aren't
+    assert "Pip's view number" in with_memory(notes, "Haiku Scout", "Your view?") and with_memory(None, "x", "hi") == "hi"
+    assert app.post("/api/meetings", {})["meetings"][0]["resolution"] == "Ship it."
