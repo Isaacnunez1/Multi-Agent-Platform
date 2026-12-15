@@ -151,6 +151,7 @@ def roster_lines(seats: list[Seat]) -> list[str]:
     for s in seats:
         plan = f"; uses {s.plan}" if s.plan else ""
         called = f' "{s.nickname}"' if s.nickname else ""
+        called += f", position: {s.title}" if s.title else ""
         if s.cli:
             access = "read-only" if s.read_only else "can edit files"
             lines.append(f"{s.name}{called} (cost {s.cost}{plan}; {s.cli[0]} app; {access}): {s.about}")

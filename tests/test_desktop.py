@@ -121,8 +121,8 @@ def test_failure_is_explained(app):
 
 def test_selftest_runs():
     import subprocess
-    env = dict(os.environ, MIXTEAM_HOME=str(Path(os.environ.get("TMPDIR", "/tmp")) / "mixteam-selftest"))
-    out = subprocess.run([sys.executable, str(ROOT / "MixTeam.pyw"), "--selftest"], capture_output=True,
+    env = dict(os.environ, QOREBIT_HOME=str(Path(os.environ.get("TMPDIR", "/tmp")) / "qorebit-selftest"))
+    out = subprocess.run([sys.executable, str(ROOT / "QoreBit.pyw"), "--selftest"], capture_output=True,
                          text=True, timeout=120, env=env)
     assert out.returncode == 0 and "SELFTEST OK" in out.stdout, out.stdout + out.stderr
 

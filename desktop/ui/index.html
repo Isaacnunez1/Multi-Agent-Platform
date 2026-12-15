@@ -2,32 +2,50 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>MixTeam</title>
+<title>QoreBit</title>
 <link rel="icon" href="/icon.svg">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <script src="/faces.js"></script>
 <style>
+  @font-face { font-family: "Cormorant Garamond"; font-weight: 400; src: url(/assets/CormorantGaramond-400.woff2) format("woff2"); }
+  @font-face { font-family: "Cormorant Garamond"; font-weight: 400; font-style: italic; src: url(/assets/CormorantGaramond-400-Italic.woff2) format("woff2"); }
+  @font-face { font-family: "Cormorant Garamond"; font-weight: 500; src: url(/assets/CormorantGaramond-500.woff2) format("woff2"); }
+  @font-face { font-family: "Cormorant Garamond"; font-weight: 500; font-style: italic; src: url(/assets/CormorantGaramond-500-Italic.woff2) format("woff2"); }
+  @font-face { font-family: "Inter"; font-weight: 300; src: url(/assets/Inter-300.woff2) format("woff2"); }
+  @font-face { font-family: "Inter"; font-weight: 400; src: url(/assets/Inter-400.woff2) format("woff2"); }
+  @font-face { font-family: "Inter"; font-weight: 500; src: url(/assets/Inter-500.woff2) format("woff2"); }
+  @font-face { font-family: "Inter"; font-weight: 600; src: url(/assets/Inter-600.woff2) format("woff2"); }
   :root {
-    --bg: #f7f5f2; --panel: #fff; --line: #ebe6df; --text: #2a2433; --muted: #7a7385;
-    --accent: #5b4bdb; --accent-soft: #efecff; --ok: #1f9d63; --ok-soft: #e4f6ec; --warn: #b7791f; --bad: #d64545; --bad-soft: #fdeceb;
-    --claude: #c2532f; --claude-soft: #fdebe3; --gpt: #12805c; --gpt-soft: #e2f5ee; --other-soft: #f2f0ec;
-    --radius: 14px; --shadow: 0 1px 2px rgba(40, 30, 60, .05), 0 4px 14px rgba(40, 30, 60, .05);
+    --ink: #070708; --panel: rgba(10, 10, 12, .66); --solid: #0e0e10; --raise: rgba(255, 255, 255, .025);
+    --gold: #c8b48a; --gold-light: #e6d6b3; --amber: #d9b77e; --sage: #b9c4b0; --rose: #c98b7f;
+    --bright: #f3ede1; --text: #ece6da; --soft: #a39e93; --body: #9a958a; --muted: #8c877d; --faint: #5e5a53;
+    --line: rgba(200, 180, 138, .14); --line-soft: rgba(200, 180, 138, .10); --line-strong: rgba(200, 180, 138, .35);
+    --wash: rgba(200, 180, 138, .08); --serif: "Cormorant Garamond", Georgia, serif; --sans: "Inter", "Segoe UI", system-ui, sans-serif;
   }
   * { box-sizing: border-box; }
   html, body { height: 100%; margin: 0; }
-  body { font: 14.5px/1.5 "Segoe UI", system-ui, -apple-system, sans-serif; color: var(--text); background: var(--bg);
-         display: grid; grid-template-rows: auto 1fr; }
-  button { font: inherit; cursor: pointer; border-radius: 10px; border: 1px solid var(--line); background: #fff; padding: 7px 14px; color: var(--text); }
-  button:hover { border-color: #d6cfc4; background: #fdfcfa; }
-  button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
-  button.primary:hover { background: #4a3bc7; }
-  button.danger { background: var(--bad); border-color: var(--bad); color: #fff; }
-  button.ghost { border-color: transparent; background: transparent; color: var(--muted); }
-  button.ghost:hover { background: var(--other-soft); color: var(--text); }
-  button.update { background: var(--ok); border-color: var(--ok); color: #fff; display: none; }
-  button:disabled { opacity: .5; cursor: default; }
-  select, input[type=text] { font: inherit; padding: 7px 11px; border: 1px solid var(--line); border-radius: 10px; background: #fff; color: var(--text); }
-  a { color: var(--accent); cursor: pointer; }
+  body { font: 300 13.5px/1.6 var(--sans); color: var(--text); background: var(--ink); display: grid; grid-template-rows: auto 1fr; }
+  body::before { content: ""; position: fixed; inset: 0; background: url(/assets/marble.jpg) center / cover; opacity: .55; z-index: -2; }
+  body::after { content: ""; position: fixed; inset: 0; background: radial-gradient(ellipse at 50% 0%, rgba(7,7,8,.25), rgba(7,7,8,.85) 70%); z-index: -1; }
+  b, strong { font-weight: 500; color: var(--bright); }
+  ::selection { background: rgba(200, 180, 138, .3); }
+  ::-webkit-scrollbar { width: 10px; height: 10px; } ::-webkit-scrollbar-thumb { background: rgba(200, 180, 138, .16); border-radius: 10px; border: 3px solid transparent; background-clip: padding-box; }
+
+  button { font: 500 10.5px/1 var(--sans); letter-spacing: .16em; text-transform: uppercase; cursor: pointer; border-radius: 3px;
+           border: 1px solid var(--line-strong); background: transparent; padding: 10px 16px; color: var(--gold-light); transition: .15s; }
+  button:hover { border-color: var(--gold); background: var(--wash); color: var(--bright); }
+  button.primary { background: var(--gold); border-color: var(--gold); color: #0b0b0c; }
+  button.primary:hover { background: var(--gold-light); }
+  button.danger { border-color: var(--rose); color: #f0c9c0; }
+  button.ghost { border-color: transparent; color: var(--soft); }
+  button.ghost:hover { color: var(--bright); background: var(--wash); }
+  button.update { background: var(--sage); border-color: var(--sage); color: #0b0b0c; display: none; }
+  button:disabled { opacity: .45; cursor: default; }
+  select, input[type=text] { font: 400 13px var(--sans); padding: 9px 12px; border: 1px solid var(--line); border-radius: 3px; background: rgba(0,0,0,.35); color: var(--text); outline: none; }
+  select:focus, input[type=text]:focus { border-color: var(--line-strong); }
+  option { background: var(--solid); }
+  a { color: var(--gold-light); cursor: pointer; text-decoration: underline; text-decoration-color: var(--line-strong); text-underline-offset: 3px; }
+  em.g { font-family: var(--serif); font-style: italic; color: var(--gold-light); font-weight: 400; }
 
   /* faces */
   .face { display: block; width: 100%; height: 100%; border-radius: 50%; overflow: visible; }
@@ -41,167 +59,226 @@
   @keyframes blink { 0%, 93%, 100% { transform: scaleY(1) } 95% { transform: scaleY(.08) } }
   @keyframes look { 0%, 100% { transform: translate(0, 1.5px) } 30% { transform: translate(-2.5px, 2px) } 65% { transform: translate(2.5px, 2px) } }
   @keyframes bob { 0%, 100% { transform: translateY(0) } 50% { transform: translateY(-1.6px) } }
-  @keyframes glow { 0%, 100% { fill: #9db4ff } 50% { fill: #c3d2ff } }
+  @keyframes glow { 0%, 100% { fill: #e6d6b3 } 50% { fill: #fff6e0 } }
   @keyframes hum { 0%, 100% { transform: scale(1) } 50% { transform: scale(1.35, .7) } }
   @keyframes hop { 0%, 100% { transform: translateY(0) } 40% { transform: translateY(-5px) } }
   @keyframes twinkle { 0%, 100% { opacity: 1 } 50% { opacity: .3 } }
   .avatar { flex: none; border-radius: 50%; position: relative; }
-  .avatar.s { width: 34px; height: 34px; } .avatar.m { width: 46px; height: 46px; } .avatar.l { width: 112px; height: 112px; } .avatar.xl { width: 150px; height: 150px; }
-  .avatar .dot { position: absolute; right: 0; bottom: 1px; width: 11px; height: 11px; border-radius: 50%; border: 2px solid #fff; background: #c9c3bb; }
-  .avatar .dot.busy { background: var(--accent); animation: pulse 1.4s infinite; }
-  .avatar .dot.free { background: var(--ok); }
-  @keyframes pulse { 0%, 100% { box-shadow: 0 0 0 0 rgba(91, 75, 219, .5) } 50% { box-shadow: 0 0 0 5px rgba(91, 75, 219, 0) } }
+  .avatar.s { width: 34px; height: 34px; } .avatar.m { width: 44px; height: 44px; } .avatar.l { width: 104px; height: 104px; } .avatar.xl { width: 140px; height: 140px; }
+  .avatar .dot { position: absolute; right: 0; bottom: 1px; width: 10px; height: 10px; border-radius: 50%; border: 2px solid var(--ink); background: var(--faint); }
+  .avatar .dot.busy { background: var(--amber); animation: pulse 1.4s infinite; }
+  .avatar .dot.free { background: var(--sage); }
+  @keyframes pulse { 0%, 100% { box-shadow: 0 0 0 0 rgba(217, 183, 126, .5) } 50% { box-shadow: 0 0 0 5px rgba(217, 183, 126, 0) } }
 
-  header { display: flex; align-items: center; gap: 10px; padding: 10px 18px; background: var(--panel); border-bottom: 1px solid var(--line); }
-  .brand { display: flex; align-items: center; gap: 9px; font-weight: 700; font-size: 17px; margin-right: 6px; }
-  .brand img { width: 28px; height: 28px; }
-  .chip { display: flex; align-items: center; gap: 8px; padding: 6px 12px; border: 1px solid var(--line); border-radius: 999px; background: #fff; max-width: 380px; }
-  .chip .label { color: var(--muted); }
-  .chip .value { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .chip select { border: none; padding: 0 2px; font-weight: 600; background: transparent; }
+  /* header */
+  header { display: flex; align-items: center; gap: 10px; padding: 12px 22px; background: rgba(5, 5, 6, .72); border-bottom: 1px solid var(--line); backdrop-filter: blur(8px); }
+  .brand { display: flex; align-items: center; gap: 12px; margin-right: 14px; }
+  .brand img { width: 30px; height: 30px; }
+  .brand .word { font: 500 19px/1 var(--serif); letter-spacing: .34em; color: var(--bright); }
+  .brand .sig { font: italic 400 14px/1 var(--serif); color: var(--gold); letter-spacing: .02em; margin-top: 4px; display: block; }
+  .chip { display: flex; align-items: center; gap: 8px; padding: 8px 13px; border: 1px solid var(--line); border-radius: 3px; background: rgba(0,0,0,.25); max-width: 340px;
+          font: 400 12.5px var(--sans); letter-spacing: 0; text-transform: none; color: var(--text); }
+  .chip:hover { border-color: var(--line-strong); background: var(--wash); }
+  .chip .label { color: var(--muted); font-size: 10px; letter-spacing: .18em; text-transform: uppercase; }
+  .chip .value { font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--bright); }
+  .chip select { border: none; padding: 0 2px; font-weight: 500; background: transparent; }
+  .chip .state { width: 7px; height: 7px; border-radius: 50%; background: var(--faint); flex: none; }
+  .chip .state.ok { background: var(--sage); } .chip .state.warn { background: var(--amber); }
   header .spacer { flex: 1; }
 
-  main { display: grid; grid-template-columns: 290px 1fr 320px; min-height: 0; }
-  .side { background: var(--panel); min-height: 0; overflow: auto; padding: 16px 14px; }
+  main { display: grid; grid-template-columns: 286px 1fr 316px; min-height: 0; }
+  .side { background: var(--panel); min-height: 0; overflow: auto; padding: 20px 16px; backdrop-filter: blur(6px); }
   .side.left { border-right: 1px solid var(--line); }
   .side.right { border-left: 1px solid var(--line); }
-  h2 { font-size: 12px; text-transform: uppercase; letter-spacing: .07em; color: var(--muted); margin: 2px 4px 10px; font-weight: 700; }
+  .eyebrow { font: 500 10px/1 var(--sans); text-transform: uppercase; letter-spacing: .24em; color: var(--gold); margin: 4px 6px 14px; display: flex; align-items: center; gap: 10px; }
+  .eyebrow::after { content: ""; flex: 1; height: 1px; background: var(--line); }
+  .eyebrow button { padding: 4px 8px; font-size: 9.5px; border-color: transparent; color: var(--muted); }
 
-  .member { display: flex; gap: 11px; align-items: center; padding: 8px; border-radius: 12px; cursor: pointer; }
-  .member:hover { background: var(--other-soft); }
+  .member { display: flex; gap: 12px; align-items: center; padding: 8px; border-radius: 4px; cursor: pointer; border: 1px solid transparent; }
+  .member:hover { background: var(--raise); border-color: var(--line-soft); }
   .member .info { min-width: 0; flex: 1; }
-  .member .name { font-weight: 650; }
-  .member .sub { color: var(--muted); font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .member .status { font-size: 12px; color: var(--accent); font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .member.break { opacity: .45; }
-  .member.boss { background: var(--claude-soft); margin-bottom: 14px; }
-  .member.boss:hover { background: #fbe1d5; }
-  .more { margin-top: 14px; color: var(--muted); font-size: 12.5px; padding: 0 6px; }
-  .more summary { cursor: pointer; }
-  .more li { margin: 4px 0; }
+  .member .name { font: 500 17px/1.15 var(--serif); color: var(--bright); }
+  .member .sub { color: var(--muted); font-size: 11.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .member .status { font-size: 11.5px; color: var(--amber); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .member.break { opacity: .42; }
+  .member.boss { border-color: var(--line); background: var(--wash); margin-bottom: 16px; }
+  .hire-cta { margin: 16px 4px 0; width: calc(100% - 8px); }
+  .hire-note { color: var(--muted); font-size: 11.5px; text-align: center; margin: 8px 6px 0; }
 
   .center { display: grid; grid-template-rows: 1fr auto; min-height: 0; }
-  .chat { overflow: auto; padding: 22px 28px 10px; scroll-behavior: smooth; }
-  .row { display: flex; gap: 11px; max-width: 780px; margin: 0 auto 16px; align-items: flex-start; }
+  .chat { overflow: auto; padding: 26px 30px 10px; scroll-behavior: smooth; }
+  .row { display: flex; gap: 12px; max-width: 780px; margin: 0 auto 18px; align-items: flex-start; }
   .row .content { min-width: 0; flex: 1; }
-  .row .who { font-size: 13px; font-weight: 650; margin-bottom: 3px; }
-  .row .who small { color: var(--muted); font-weight: 400; margin-left: 6px; }
-  .bubble { background: var(--panel); border: 1px solid var(--line); border-radius: 4px 16px 16px 16px; padding: 10px 14px; box-shadow: var(--shadow); }
+  .row .who { font: 500 16px/1.2 var(--serif); color: var(--bright); margin-bottom: 4px; }
+  .row .who small { font: 300 11.5px var(--sans); color: var(--muted); margin-left: 8px; }
+  .bubble { background: rgba(14, 14, 16, .78); border: 1px solid var(--line); border-radius: 4px; padding: 12px 16px; color: var(--text); }
   .row.you { justify-content: flex-end; }
-  .row.you .bubble { background: var(--accent); color: #fff; border: none; border-radius: 16px 16px 4px 16px; max-width: 78%; white-space: pre-wrap; }
-  .row.employee.working .bubble { color: var(--muted); font-style: italic; background: #fcfbf9; }
-  .assign { max-width: 780px; margin: -6px auto 14px; padding-left: 45px; }
-  .assign .card { display: flex; gap: 9px; align-items: flex-start; background: #fcfbf9; border: 1px dashed #ddd5ca; border-radius: 12px; padding: 8px 12px; font-size: 13.5px; }
-  .assign .card b { white-space: nowrap; }
+  .row.you .bubble { background: rgba(200, 180, 138, .12); border-color: var(--line-strong); color: var(--bright); max-width: 78%; white-space: pre-wrap; }
+  .row.employee.working .bubble { color: var(--soft); font-style: italic; }
+  .assign { max-width: 780px; margin: -8px auto 16px; padding-left: 46px; }
+  .assign .card { display: flex; gap: 10px; align-items: flex-start; background: rgba(0,0,0,.25); border: 1px dashed var(--line); border-radius: 4px; padding: 9px 13px; font-size: 13px; color: var(--soft); }
+  .assign .card b { white-space: nowrap; font: 500 15px var(--serif); }
   .clamp { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
   .bubble .clamp { -webkit-line-clamp: 9; }
   .clamp.open { display: block; }
-  .toggle { font-size: 12.5px; margin-top: 4px; display: inline-block; }
-  .peek { max-width: 780px; margin: -8px auto 12px; padding-left: 45px; color: var(--muted); font-size: 12.5px; }
+  .toggle { font-size: 12px; margin-top: 4px; display: inline-block; }
+  .peek { max-width: 780px; margin: -10px auto 14px; padding-left: 46px; color: var(--muted); font-size: 12px; }
   .body p { margin: 0 0 8px; } .body p:last-child { margin-bottom: 0; }
-  .body pre { background: #1f1b2e; color: #ece8ff; padding: 10px 12px; border-radius: 10px; overflow: auto; font-size: 12.5px; }
-  .body code { font-family: Consolas, "Cascadia Mono", monospace; font-size: 12.5px; background: var(--other-soft); padding: 1px 5px; border-radius: 5px; }
-  .body pre code { background: none; padding: 0; color: inherit; }
+  .body pre { background: rgba(0,0,0,.5); border: 1px solid var(--line-soft); color: var(--gold-light); padding: 10px 12px; border-radius: 3px; overflow: auto; font-size: 12px; }
+  .body code { font-family: Consolas, "Cascadia Mono", monospace; font-size: 12px; background: rgba(200,180,138,.1); color: var(--gold-light); padding: 1px 5px; border-radius: 3px; }
+  .body pre code { background: none; padding: 0; }
   .body ul, .body ol { margin: 4px 0 8px; padding-left: 22px; }
-  .body h4 { margin: 10px 0 6px; font-size: 14.5px; }
-  .oops { max-width: 780px; margin: 0 auto 16px; display: flex; gap: 11px; }
-  .oops .bubble { background: var(--bad-soft); border-color: #f4c7c3; color: #7d2420; white-space: pre-wrap; font-size: 13.5px; }
-  .notice { max-width: 780px; margin: 0 auto 14px; color: var(--muted); font-size: 12.5px; text-align: center; }
+  .body h4 { margin: 12px 0 6px; font: 500 18px var(--serif); color: var(--bright); }
+  .oops { max-width: 780px; margin: 0 auto 18px; display: flex; gap: 12px; }
+  .oops .bubble { border-color: rgba(201, 139, 127, .45); background: rgba(60, 22, 18, .45); color: #f0d4cc; white-space: pre-wrap; font-size: 13px; }
+  .notice { max-width: 780px; margin: 0 auto 16px; color: var(--muted); font-size: 12px; text-align: center; }
+  .event { max-width: 780px; margin: 0 auto 18px; display: flex; gap: 14px; align-items: center; border: 1px solid var(--line-strong); background: var(--wash); border-radius: 4px; padding: 12px 16px; }
+  .event .t1 { font: 500 18px/1.2 var(--serif); color: var(--bright); }
+  .event .t2 { color: var(--soft); font-size: 12.5px; }
 
-  .welcome { max-width: 600px; margin: 4vh auto 0; text-align: center; }
-  .welcome .avatar { margin: 0 auto 6px; }
-  .welcome h1 { font-size: 23px; margin: 10px 0 6px; }
-  .welcome p { color: var(--muted); margin: 0 0 18px; }
-  .welcome .crew { display: flex; justify-content: center; margin: 0 0 22px; }
-  .welcome .crew .avatar { margin: 0 -5px; border: 3px solid var(--bg); }
-  .examples { display: grid; gap: 9px; text-align: left; }
-  .examples button { text-align: left; padding: 12px 16px; background: var(--panel); border-radius: 12px; box-shadow: var(--shadow); }
-  .examples button span { color: var(--muted); display: block; font-size: 12.5px; }
+  .welcome { max-width: 620px; margin: 5vh auto 0; text-align: center; }
+  .welcome .avatar { margin: 0 auto 8px; }
+  .welcome h1 { font: 400 40px/1.1 var(--serif); margin: 14px 0 10px; color: var(--bright); }
+  .welcome p { color: var(--body); margin: 0 auto 22px; max-width: 500px; }
+  .welcome .crew { display: flex; justify-content: center; margin: 0 0 26px; }
+  .welcome .crew .avatar { margin: 0 -5px; border: 2px solid var(--ink); }
+  .examples { display: grid; gap: 8px; text-align: left; }
+  .examples button { text-align: left; padding: 14px 18px; background: rgba(14, 14, 16, .7); border-color: var(--line); display: flex; gap: 16px; align-items: baseline;
+                     font: 400 18px/1.3 var(--serif); letter-spacing: 0; text-transform: none; color: var(--bright); }
+  .examples button:hover { border-color: var(--line-strong); }
+  .examples .rn { font: italic 400 15px var(--serif); color: var(--gold); width: 22px; flex: none; }
+  .examples button span.d { color: var(--muted); display: block; font: 300 12.5px var(--sans); margin-top: 2px; }
 
-  .composer { padding: 10px 28px 18px; }
-  .composer .box { max-width: 780px; margin: 0 auto; display: flex; gap: 8px; align-items: flex-end; background: #fff; border: 1px solid var(--line); border-radius: 18px; padding: 8px 8px 8px 14px; box-shadow: var(--shadow); }
-  .composer .box:focus-within { border-color: #c9c0f5; }
-  .composer textarea { flex: 1; border: none; outline: none; resize: none; font: inherit; min-height: 26px; max-height: 200px; padding: 4px 0; background: transparent; }
-  .composer button { border-radius: 12px; }
-  .composer .hint { max-width: 780px; margin: 6px auto 0; font-size: 12px; color: var(--muted); text-align: center; }
+  .composer { padding: 10px 30px 20px; }
+  .composer .box { max-width: 780px; margin: 0 auto; display: flex; gap: 8px; align-items: flex-end; background: rgba(10, 10, 12, .85); border: 1px solid var(--line-strong); border-radius: 4px; padding: 9px 9px 9px 16px; }
+  .composer .box:focus-within { border-color: var(--gold); }
+  .composer textarea { flex: 1; border: none; outline: none; resize: none; font: 300 14px/1.55 var(--sans); color: var(--bright); min-height: 26px; max-height: 200px; padding: 6px 0; background: transparent; }
+  .composer textarea::placeholder { color: var(--faint); }
+  .composer .hint { max-width: 780px; margin: 7px auto 0; font-size: 11.5px; color: var(--faint); text-align: center; }
 
-  .stage { text-align: center; padding: 10px 6px 18px; border-bottom: 1px solid var(--line); margin-bottom: 14px; }
-  .stage .avatar { margin: 4px auto 10px; }
-  .stage .name { font-weight: 700; font-size: 16px; }
-  .stage .line { color: var(--muted); font-size: 13px; min-height: 20px; }
-  .stage .timer { font-variant-numeric: tabular-nums; color: var(--accent); font-weight: 650; font-size: 13px; }
-  .stage .task { font-size: 12.5px; color: var(--muted); background: var(--other-soft); border-radius: 10px; padding: 7px 10px; margin-top: 10px; text-align: left; }
+  .stage { text-align: center; padding: 6px 6px 20px; border-bottom: 1px solid var(--line); margin-bottom: 18px; }
+  .stage .avatar { margin: 4px auto 12px; }
+  .stage .name { font: 500 24px/1.1 var(--serif); color: var(--bright); }
+  .stage .line { color: var(--soft); font-size: 12.5px; min-height: 20px; margin-top: 2px; }
+  .stage .timer { font-variant-numeric: tabular-nums; color: var(--amber); font-size: 12px; letter-spacing: .1em; }
+  .stage .task { font-size: 12px; color: var(--muted); background: rgba(0,0,0,.3); border: 1px solid var(--line-soft); border-radius: 3px; padding: 8px 10px; margin-top: 12px; text-align: left; }
   .others { display: flex; flex-wrap: wrap; gap: 12px; justify-content: center; margin-top: 12px; }
-  .others .mini { text-align: center; width: 78px; font-size: 12px; cursor: pointer; }
+  .others .mini { text-align: center; width: 78px; font-size: 11.5px; cursor: pointer; }
   .others .mini .avatar { margin: 0 auto 4px; }
-  .log-item { display: flex; gap: 9px; align-items: center; padding: 6px 4px; font-size: 13px; border-radius: 10px; cursor: pointer; }
-  .log-item:hover { background: var(--other-soft); }
-  .log-item .t { color: var(--muted); font-size: 12px; margin-left: auto; white-space: nowrap; }
-  .empty { color: var(--muted); font-size: 13px; padding: 0 4px; }
+  .log-item { display: flex; gap: 10px; align-items: center; padding: 6px 4px; font-size: 12.5px; border-radius: 3px; cursor: pointer; }
+  .log-item:hover { background: var(--raise); }
+  .log-item .t { color: var(--faint); font-size: 11px; margin-left: auto; white-space: nowrap; }
+  .empty { color: var(--muted); font-size: 12.5px; padding: 0 6px; }
 
-  .modal-bg { position: fixed; inset: 0; background: rgba(30, 22, 45, .42); display: none; align-items: center; justify-content: center; z-index: 10; }
+  /* plan usage */
+  .plans { margin-bottom: 22px; }
+  .plan { border: 1px solid var(--line-soft); background: rgba(0,0,0,.22); border-radius: 4px; padding: 11px 12px; margin-bottom: 8px; }
+  .plan .ph { display: flex; align-items: baseline; gap: 8px; margin-bottom: 6px; }
+  .plan .pn { font: 500 17px var(--serif); color: var(--bright); }
+  .plan .pt { font-size: 10px; letter-spacing: .16em; text-transform: uppercase; color: var(--muted); margin-left: auto; }
+  .meter { margin-top: 7px; }
+  .meter .ml { display: flex; justify-content: space-between; font-size: 11.5px; color: var(--soft); }
+  .meter .ml b { font-weight: 500; }
+  .meter .bar { height: 5px; border-radius: 9px; background: rgba(255,255,255,.06); margin: 5px 0 3px; overflow: hidden; }
+  .meter .bar div { height: 100%; border-radius: 9px; background: linear-gradient(90deg, var(--gold), var(--gold-light)); transition: width .4s; }
+  .meter .bar div.high { background: linear-gradient(90deg, var(--amber), #e8a35e); }
+  .meter .bar div.full { background: linear-gradient(90deg, var(--rose), #e08b7a); }
+  .meter .reset { font-size: 10.5px; color: var(--faint); }
+  .plan .none { color: var(--muted); font-size: 12px; }
+
+  /* modals */
+  .modal-bg { position: fixed; inset: 0; background: rgba(3, 3, 4, .72); display: none; align-items: center; justify-content: center; z-index: 10; backdrop-filter: blur(3px); }
   .modal-bg.open { display: flex; }
-  .modal { background: var(--panel); border-radius: 18px; width: min(620px, 94vw); max-height: 90vh; overflow: auto; padding: 24px 26px; box-shadow: 0 24px 70px rgba(0,0,0,.25); }
-  .modal h1 { font-size: 20px; margin: 0 0 4px; }
-  .modal > p { color: var(--muted); margin: 0 0 16px; }
-  .step { border: 1px solid var(--line); border-radius: 14px; padding: 13px 15px; margin-bottom: 10px; }
-  .step .head { display: flex; align-items: center; gap: 11px; }
-  .step .num { width: 26px; height: 26px; border-radius: 50%; background: var(--accent-soft); color: var(--accent); font-weight: 700; display: grid; place-items: center; font-size: 13px; flex: none; }
-  .step.ok .num { background: var(--ok-soft); color: var(--ok); }
-  .step .title { font-weight: 650; flex: 1; }
-  .step .desc { color: var(--muted); font-size: 13px; margin: 4px 0 0 37px; }
-  .step .actions { display: flex; gap: 7px; margin: 10px 0 0 37px; flex-wrap: wrap; align-items: center; }
-  .step details { margin: 8px 0 0 37px; font-size: 12.5px; color: var(--muted); }
-  .step pre { max-height: 160px; overflow: auto; background: #1f1b2e; color: #ece8ff; padding: 8px; border-radius: 8px; font-size: 12px; white-space: pre-wrap; }
-  .tag { font-size: 12.5px; font-weight: 650; }
-  .tag.ok { color: var(--ok); } .tag.bad { color: var(--bad); } .tag.warn { color: var(--warn); }
-  .inrow { display: flex; gap: 7px; } .inrow input { flex: 1; }
-  .recent { margin: 8px 0 0 37px; display: flex; flex-direction: column; gap: 4px; }
-  .recent button { text-align: left; font-size: 12.5px; padding: 5px 9px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .modal .foot { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; align-items: center; }
-  .version { margin-right: auto; font-size: 12.5px; color: var(--muted); }
-  .profile { text-align: center; }
-  .profile .avatar { margin: 0 auto 10px; }
-  .profile h1 { margin: 0; } .profile .title { color: var(--muted); margin-bottom: 14px; }
-  .profile .quote { font-size: 15px; background: var(--other-soft); border-radius: 14px; padding: 12px 16px; margin: 0 0 14px; }
-  .facts { text-align: left; display: grid; grid-template-columns: auto 1fr; gap: 6px 14px; font-size: 13.5px; margin: 0 auto; max-width: 480px; }
-  .facts dt { color: var(--muted); } .facts dd { margin: 0; }
-  .pill { font-size: 12px; padding: 2px 9px; border-radius: 999px; background: var(--other-soft); color: var(--muted); white-space: nowrap; }
-  .pill.claude { background: var(--claude-soft); color: var(--claude); }
-  .pill.gpt { background: var(--gpt-soft); color: var(--gpt); }
-  .switch { display: inline-flex; align-items: center; gap: 10px; margin-top: 16px; cursor: pointer; user-select: none; font-weight: 600; }
-  .switch input { display: none; }
-  .switch .track { width: 42px; height: 24px; border-radius: 99px; background: #d7d1c8; position: relative; transition: .2s; }
-  .switch .track::after { content: ""; position: absolute; left: 3px; top: 3px; width: 18px; height: 18px; border-radius: 50%; background: #fff; transition: .2s; }
-  .switch input:checked + .track { background: var(--ok); }
-  .switch input:checked + .track::after { left: 21px; }
+  .modal { background: #0c0c0e; border: 1px solid var(--line); border-radius: 4px; width: min(660px, 94vw); max-height: 90vh; overflow: auto; padding: 30px 32px; box-shadow: 0 30px 90px rgba(0,0,0,.6); }
+  .modal.wide { width: min(860px, 95vw); }
+  .modal h1 { font: 400 34px/1.1 var(--serif); margin: 6px 0 8px; color: var(--bright); }
+  .modal > p { color: var(--body); margin: 0 0 20px; }
+  .step { border: 1px solid var(--line); border-radius: 4px; padding: 15px 16px; margin-bottom: 10px; background: rgba(255,255,255,.012); }
+  .step .head { display: flex; align-items: center; gap: 13px; }
+  .step .num { width: 28px; flex: none; font: italic 400 20px/1 var(--serif); color: var(--gold); text-align: center; }
+  .step.ok .num { color: var(--sage); font-style: normal; font-size: 17px; }
+  .step .title { font: 500 19px/1.2 var(--serif); color: var(--bright); flex: 1; }
+  .step .title span { font: 300 12px var(--sans); color: var(--muted); }
+  .step .desc { color: var(--body); font-size: 12.5px; margin: 5px 0 0 41px; }
+  .step .actions { display: flex; gap: 8px; margin: 12px 0 0 41px; flex-wrap: wrap; align-items: center; }
+  .step details { margin: 9px 0 0 41px; font-size: 12px; color: var(--muted); }
+  .step pre { max-height: 160px; overflow: auto; background: rgba(0,0,0,.5); color: var(--soft); padding: 8px; border-radius: 3px; font-size: 11.5px; white-space: pre-wrap; }
+  .step.locked { opacity: .45; }
+  .tag { font-size: 10px; letter-spacing: .16em; text-transform: uppercase; font-weight: 500; white-space: nowrap; }
+  .tag.ok { color: var(--sage); } .tag.bad { color: var(--rose); } .tag.warn { color: var(--amber); }
+  .inrow { display: flex; gap: 8px; } .inrow input { flex: 1; }
+  .recent { margin: 8px 0 0 41px; display: flex; flex-direction: column; gap: 4px; }
+  .recent button { text-align: left; font: 400 12px var(--sans); letter-spacing: 0; text-transform: none; padding: 7px 10px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; border-color: var(--line-soft); color: var(--soft); }
+  .modal .foot { display: flex; justify-content: flex-end; gap: 8px; margin-top: 20px; align-items: center; }
+  .version { margin-right: auto; font-size: 12px; color: var(--muted); }
+  details.more summary { cursor: pointer; color: var(--soft); font-size: 12px; }
+  .explain { display: flex; gap: 14px; align-items: flex-start; background: var(--wash); border: 1px solid var(--line); border-radius: 4px; padding: 13px 16px; margin: 0 0 18px; color: var(--soft); font-size: 12.5px; }
+  .explain .big { font: italic 400 30px/1 var(--serif); color: var(--gold); }
 
-  .updating { position: fixed; inset: 0; background: rgba(247, 245, 242, .97); display: none; align-items: center; justify-content: center; z-index: 30; flex-direction: column; gap: 12px; text-align: center; }
+  /* hire */
+  .hires { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 12px; }
+  .hire { border: 1px solid var(--line); border-radius: 4px; padding: 16px; display: flex; flex-direction: column; gap: 9px; background: rgba(255,255,255,.012); }
+  .hire.on { border-color: rgba(185, 196, 176, .45); }
+  .hire .co { font-size: 10px; letter-spacing: .2em; text-transform: uppercase; color: var(--muted); }
+  .hire .nm { font: 500 26px/1 var(--serif); color: var(--bright); display: flex; align-items: center; gap: 10px; }
+  .hire .nm .tag { margin-left: auto; }
+  .hire .ab { color: var(--body); font-size: 12.5px; }
+  .hire .crew { display: flex; flex-wrap: wrap; gap: 8px; }
+  .hire .crew .p { display: flex; gap: 7px; align-items: center; font-size: 11.5px; color: var(--soft); }
+  .hire .crew .p b { font: 500 14px var(--serif); display: block; }
+  .hire .meta { display: flex; gap: 6px; flex-wrap: wrap; }
+  .pill { font-size: 10px; letter-spacing: .12em; text-transform: uppercase; padding: 4px 8px; border-radius: 3px; border: 1px solid var(--line); color: var(--soft); }
+  .pill.free { border-color: rgba(185, 196, 176, .4); color: var(--sage); }
+  .hire .steps { display: grid; gap: 6px; margin-top: auto; padding-top: 6px; }
+  .hire .s { display: flex; align-items: center; gap: 10px; font-size: 12.5px; color: var(--soft); }
+  .hire .s .n { font: italic 400 16px var(--serif); color: var(--gold); width: 18px; }
+  .hire .s.done .n { color: var(--sage); font-style: normal; }
+  .hire .s.done { color: var(--muted); }
+  .hire .s button { margin-left: auto; padding: 7px 11px; white-space: nowrap; flex: none; }
+
+  .profile { text-align: center; }
+  .profile .avatar { margin: 0 auto 12px; }
+  .profile h1 { margin: 0; } .profile .title { color: var(--gold); font: italic 400 18px var(--serif); margin-bottom: 16px; }
+  .profile .quote { font: italic 400 19px/1.4 var(--serif); color: var(--text); border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); padding: 14px 10px; margin: 0 0 16px; }
+  .facts { text-align: left; display: grid; grid-template-columns: auto 1fr; gap: 8px 16px; font-size: 13px; margin: 0 auto; max-width: 480px; }
+  .facts dt { color: var(--muted); font-size: 10px; letter-spacing: .18em; text-transform: uppercase; padding-top: 3px; } .facts dd { margin: 0; }
+  .switch { display: inline-flex; align-items: center; gap: 10px; margin-top: 18px; cursor: pointer; user-select: none; font-size: 12.5px; color: var(--text); }
+  .switch input { display: none; }
+  .switch .track { width: 38px; height: 21px; border-radius: 99px; background: rgba(255,255,255,.1); position: relative; transition: .2s; flex: none; border: 1px solid var(--line); }
+  .switch .track::after { content: ""; position: absolute; left: 2px; top: 2px; width: 15px; height: 15px; border-radius: 50%; background: var(--soft); transition: .2s; }
+  .switch input:checked + .track { background: rgba(200, 180, 138, .35); border-color: var(--gold); }
+  .switch input:checked + .track::after { left: 19px; background: var(--gold-light); }
+
+  .updating { position: fixed; inset: 0; background: rgba(7, 7, 8, .97); display: none; align-items: center; justify-content: center; z-index: 30; flex-direction: column; gap: 14px; text-align: center; }
   .updating.open { display: flex; }
-  .updating .bar { width: 320px; height: 8px; border-radius: 99px; background: var(--line); overflow: hidden; }
-  .updating .bar div { height: 100%; width: 0; background: var(--accent); transition: width .3s; }
-  .toast { position: fixed; bottom: 22px; left: 50%; transform: translateX(-50%); background: #2a2433; color: #fff; padding: 10px 18px; border-radius: 12px; font-size: 13.5px; z-index: 40; display: none; max-width: 80vw; box-shadow: 0 8px 30px rgba(0,0,0,.2); }
-  @media (max-width: 1150px) { main { grid-template-columns: 250px 1fr 270px; } }
+  .updating h1 { font: 400 32px var(--serif); margin: 0; color: var(--bright); }
+  .updating .bar { width: 320px; height: 3px; background: var(--line); overflow: hidden; }
+  .updating .bar div { height: 100%; width: 0; background: var(--gold); transition: width .3s; }
+  .toast { position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%); background: #121214; border: 1px solid var(--line-strong); color: var(--bright); padding: 11px 18px; border-radius: 4px; font-size: 13px; z-index: 40; display: none; max-width: 80vw; box-shadow: 0 10px 40px rgba(0,0,0,.5); }
+  @media (max-width: 1150px) { main { grid-template-columns: 250px 1fr 270px; } .brand .word { letter-spacing: .22em; } }
 </style>
 </head>
 <body>
 <header>
-  <div class="brand"><img src="/icon.svg" alt="">MixTeam</div>
-  <button class="chip" id="projectChip" title="Change the project folder"><span class="label">Working on</span><span class="value" id="projectName">Choose a folder</span></button>
-  <div class="chip" title="How hard Claude thinks before handing out work. Deeper thinking uses more of your Claude plan.">
-    <span class="label" id="bossLabel">Claude's focus</span><select id="effort"></select></div>
+  <div class="brand"><img src="/icon.svg" alt=""><div><span class="word">QOREBIT</span><span class="sig">By Noctera</span></div></div>
+  <button class="chip" id="projectChip" title="Change the project folder"><span class="label">Project</span><span class="value" id="projectName">Choose a folder</span></button>
+  <button class="chip" id="githubChip" title="Keep a safe copy of this project on GitHub"><span class="state" id="ghDot"></span><span class="value" id="ghText">Save to GitHub</span></button>
+  <div class="chip" title="How hard your manager thinks before handing out work. Deeper thinking uses more of your Claude plan.">
+    <span class="label" id="bossLabel">Focus</span><select id="effort"></select></div>
   <div class="spacer"></div>
-  <button class="update" id="updateBtn" title="Install the newest MixTeam. Your settings and team stay."></button>
+  <button class="update" id="updateBtn" title="Install the newest QoreBit. Your settings and team stay."></button>
   <button class="ghost" id="newChat" title="Start a fresh conversation">New chat</button>
+  <button class="ghost" id="hireBtn" title="Add more AIs to your team">Hire</button>
   <button class="ghost" id="setupBtn" title="Apps, sign-in, project folder and updates">Settings</button>
 </header>
 
 <main>
   <aside class="side left">
-    <h2>Your team</h2>
+    <div class="eyebrow">Your team</div>
     <div id="boss"></div>
     <div id="members"><div class="empty">Saying hello to everyone…</div></div>
-    <details class="more" id="missingBox" style="display:none"><summary id="missingTitle"></summary><ul id="missing"></ul></details>
+    <button class="hire-cta" id="hireCta">+ Hire another AI</button>
+    <div class="hire-note" id="hireNote"></div>
   </aside>
 
   <section class="center">
@@ -211,14 +288,16 @@
         <textarea id="input" rows="1" placeholder="Tell Claude what you'd like done…"></textarea>
         <button class="primary" id="send">Send</button>
       </div>
-      <div class="hint" id="hint">Press Enter to send, Shift+Enter for a new line</div>
+      <div class="hint" id="hint">Press Enter to send · Shift+Enter for a new line</div>
     </div>
   </section>
 
   <aside class="side right">
-    <h2>Right now</h2>
+    <div class="eyebrow">Right now</div>
     <div id="stage"></div>
-    <h2 style="margin-top:6px">Finished</h2>
+    <div class="eyebrow">Plan usage <button id="usageRefresh" title="Check again">Refresh</button></div>
+    <div class="plans" id="plans"></div>
+    <div class="eyebrow">Finished</div>
     <div id="done"><div class="empty">Finished jobs show up here.</div></div>
   </aside>
 </main>
@@ -226,21 +305,25 @@
 <!-- Settings / first-run setup -->
 <div class="modal-bg" id="setup">
   <div class="modal">
-    <h1 id="setupTitle">Let's get your team ready</h1>
-    <p>MixTeam runs on the AI plans you already pay for, through each AI's own app. No extra credits.</p>
+    <div class="eyebrow" style="margin-left:0">Settings</div>
+    <h1 id="setupTitle">Let's get your team <em class="g">ready</em>.</h1>
+    <p>QoreBit runs on the AI plans you already have, through each AI's own app. No extra credits, no keys to copy.</p>
     <div id="appSteps"></div>
     <div class="step" id="projectStep">
-      <div class="head"><div class="num">3</div><div class="title">Pick a project folder</div><span class="tag" id="projectTag"></span></div>
-      <div class="desc">The folder your team works in. A test folder is a good place to start.</div>
+      <div class="head"><div class="num">iii</div><div class="title">Pick a project folder</div><span class="tag" id="projectTag"></span></div>
+      <div class="desc">The folder your team works in. A new, empty folder is a good place to start.</div>
       <div class="actions inrow" style="display:flex">
         <input type="text" id="projectInput" placeholder="C:\code\my-project">
-        <button id="browse">Browse…</button>
+        <button id="browse">Browse</button>
         <button class="primary" id="useProject">Use this folder</button>
       </div>
       <div class="recent" id="recent"></div>
     </div>
-    <details class="more" style="margin:12px 2px 0"><summary>More settings</summary>
-      <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap">
+    <div class="step" style="cursor:pointer" id="setupHire">
+      <div class="head"><div class="num">+</div><div class="title">Want more AIs? <span>Gemini, Grok, Muse</span></div><button id="openHireFromSetup">Hire</button></div>
+    </div>
+    <details class="more" style="margin:14px 2px 0"><summary>More settings</summary>
+      <div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap">
         <button id="editTeam">Edit the team file</button>
         <button id="openLogs">Open past conversations</button>
       </div>
@@ -253,14 +336,38 @@
   </div>
 </div>
 
+<!-- Hire more AIs -->
+<div class="modal-bg" id="hire">
+  <div class="modal wide">
+    <div class="eyebrow" style="margin-left:0">Hire</div>
+    <h1>Grow your <em class="g">team</em>.</h1>
+    <p>Each AI joins with its own people. Your manager gives each newcomer the position they're best at.
+       Nobody already on your team is replaced: everyone new just adds to the mix.</p>
+    <div class="hires" id="hires"></div>
+    <div class="foot"><button id="hireCheck">Check again</button><button class="primary" id="closeHire">Done</button></div>
+  </div>
+</div>
+
+<!-- GitHub -->
+<div class="modal-bg" id="gh">
+  <div class="modal">
+    <div class="eyebrow" style="margin-left:0">GitHub</div>
+    <h1>Keep your project <em class="g">safe</em>.</h1>
+    <div class="explain"><span class="big">i</span><div>GitHub keeps a copy of your project online, with every version saved, so you can always go back,
+      pick up on another computer, or share it later. It's free, and your project stays <b>private</b> unless you choose otherwise.</div></div>
+    <div id="ghSteps"><div class="empty">Checking…</div></div>
+    <div class="foot"><button class="primary" id="closeGh">Done</button></div>
+  </div>
+</div>
+
 <!-- An employee's profile -->
 <div class="modal-bg" id="profileBg"><div class="modal profile" id="profile"></div></div>
 
 <div class="updating" id="updating">
   <img src="/icon.svg" width="58" alt="">
-  <h1 style="margin:0;font-size:20px">Updating MixTeam…</h1>
+  <h1>Updating <em class="g">QoreBit</em>…</h1>
   <div class="bar"><div id="updBar"></div></div>
-  <div style="color:var(--muted)" id="updText">Downloading the new version.</div>
+  <div style="color:var(--soft)" id="updText">Downloading the new version.</div>
 </div>
 <div class="toast" id="toast"></div>
 
@@ -268,7 +375,9 @@
 const TOKEN = location.hash.slice(1);
 const $ = (id) => document.getElementById(id);
 const FOCUS = { low: "Quick", medium: "Balanced", high: "Thorough", xhigh: "Deep", max: "Deepest" };
+const ROMAN = ["i", "ii", "iii", "iv", "v", "vi", "vii", "viii"];
 let state = null, since = 0, busy = false, people = {}, boss = { nickname: "Claude", title: "Your manager", look: {} };
+let gh = null, ghBusyWas = "";
 const jobs = new Map();          // job id -> {job, agent, brief, mode, t, state, report, seconds}
 const signingIn = {};
 const LINES = {
@@ -285,9 +394,14 @@ async function api(path, body) {
   if (!r.ok) throw new Error(data.error || `Something went wrong (${r.status})`);
   return data;
 }
-function toast(text) { const t = $("toast"); t.textContent = text; t.style.display = "block"; clearTimeout(toast.h); toast.h = setTimeout(() => t.style.display = "none", 5000); }
+function toast(text) { const t = $("toast"); t.textContent = text; t.style.display = "block"; clearTimeout(toast.h); toast.h = setTimeout(() => t.style.display = "none", 6000); }
 function esc(s) { return String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c])); }
 function fmt(s) { s = Math.max(0, Math.round(s)); return s < 60 ? `${s}s` : `${Math.floor(s / 60)}m ${String(s % 60).padStart(2, "0")}s`; }
+function until(ts) {
+  if (!ts) return ""; let m = Math.round((ts * 1000 - Date.now()) / 60000); if (m <= 0) return "resets any minute";
+  if (m < 60) return `resets in ${m} min`; const h = Math.floor(m / 60); if (h < 24) return `resets in ${h}h ${m % 60}m`;
+  return "resets " + new Date(ts * 1000).toLocaleDateString(undefined, { weekday: "long", hour: "numeric", minute: "2-digit" });
+}
 function md(src) {  // small, safe markdown: everything is escaped first
   return String(src).split(/```/).map((part, i) => {
     if (i % 2) return `<pre><code>${esc(part.replace(/^[\w+-]*\n/, ""))}</code></pre>`;
@@ -309,7 +423,7 @@ function md(src) {  // small, safe markdown: everything is escaped first
 // -- people ---------------------------------------------------------------------
 function person(id) {  // by id ("Haiku Scout"), name ("Pip") or both ('Haiku Scout "Pip"')
   id = String(id || "");
-  const base = id.split('"')[0].split("(")[0].trim(), nick = id.replace(/^[^"]*"|".*$/g, "").trim().toLowerCase();
+  const base = id.split('"')[0].split("(")[0].split(",")[0].trim(), nick = id.replace(/^[^"]*"|".*$/g, "").trim().toLowerCase();
   return people[id] || people[base] || Object.values(people).find(e => e.nickname.toLowerCase() === (nick || id.toLowerCase()))
     || { name: id, nickname: id, title: "", look: {} };
 }
@@ -318,13 +432,13 @@ function avatar(p, mood, size, dot) {
 }
 function running() { return [...jobs.values()].filter(j => j.state === "running"); }
 function jobOf(id) { return running().find(j => j.agent === id); }
-function planClass(plan) { plan = (plan || "").toLowerCase(); return plan.includes("claude") ? "claude" : plan.includes("chatgpt") ? "gpt" : ""; }
 function costWords(c) { return c <= 1 ? "Very light on your plan" : c <= 2 ? "Light on your plan" : c <= 3 ? "Moderate" : c <= 6 ? "Uses a fair bit of your plan" : "Heavy: saved for the hardest jobs"; }
+function appInfo(name) { return (state.apps || {})[name] || { title: name, app: name }; }
 function brainOf(e) {
-  const app = e.app === "codex" ? "ChatGPT's Codex app" : e.app === "claude" ? "Claude Code" : `the ${e.app} app`;
+  const a = appInfo(e.app);
   const model = { "Haiku Scout": "Claude Haiku", "Haiku Clerk": "Claude Haiku", "Sonnet": "Claude Sonnet", "Opus": "Claude Opus" }[e.name]
-    || (e.name.startsWith("GPT") ? `GPT Astra, ${e.name.replace("GPT ", "").toLowerCase()} thinking` : e.name);
-  return `${model}, in ${app}`;
+    || (e.name.startsWith("GPT") ? `GPT Astra, ${e.name.replace("GPT ", "").toLowerCase()} thinking` : a.title || e.name);
+  return `${model}, in ${a.app || e.app}`;
 }
 
 function renderTeam() {
@@ -343,13 +457,11 @@ function renderTeam() {
     const status = e.on_break ? "On a break" : j ? (j.mode === "consult" ? "Thinking about a question" : "Working…") : "";
     return `<div class="member ${e.on_break ? "break" : ""}" data-profile="${esc(e.name)}">
       ${avatar(e, j ? "working" : "idle", "m", e.on_break ? "" : j ? "busy" : "free")}
-      <div class="info"><div class="name">${esc(e.nickname)}</div><div class="sub">${esc(e.title)} · ${esc((e.plan || "").replace(" plan", ""))}</div>
+      <div class="info"><div class="name">${esc(e.nickname)}</div><div class="sub">${esc(e.title)} · ${esc(appInfo(e.app).title || e.app)}</div>
       ${status ? `<div class="status" style="${e.on_break ? "color:var(--muted)" : ""}">${status}</div>` : ""}</div></div>`;
-  }).join("") : `<div class="empty">Nobody's here yet. Open Settings to install Claude Code or Codex, and your team will show up.</div>`;
-  const missing = t.skipped.filter(s => !s.includes("on a break"));
-  $("missingBox").style.display = missing.length ? "" : "none";
-  $("missingTitle").textContent = `${missing.length} more could join (their apps aren't installed)`;
-  $("missing").innerHTML = missing.map(s => `<li>${esc(s.split(" (")[0])}</li>`).join("");
+  }).join("") : `<div class="empty">Nobody's here yet. Open Settings to set up Claude, and your team will show up.</div>`;
+  const waiting = Object.values(state.apps || {}).filter(a => !a.installed).length;
+  $("hireNote").textContent = waiting ? `${waiting} more AI${waiting > 1 ? "s" : ""} can join your team` : "Everyone's on board";
 }
 
 function openProfile(id) {
@@ -360,12 +472,13 @@ function openProfile(id) {
     <h1>${esc(p.nickname)}</h1><div class="title">${esc(p.title)}${e ? "" : " · runs the team"}</div>
     ${p.personality ? `<div class="quote">“${esc(p.personality)}”</div>` : ""}
     <dl class="facts">
-      ${e ? `<dt>Good at</dt><dd>${esc(e.about)}</dd>
+      ${e ? `<dt>Position</dt><dd>${esc(e.title)}</dd>
+      <dt>Good at</dt><dd>${esc(e.about)}</dd>
       <dt>Brain</dt><dd>${esc(brainOf(e))}</dd>
-      <dt>Plan</dt><dd><span class="pill ${planClass(e.plan)}">${esc(e.plan)}</span></dd>
+      <dt>Plan</dt><dd>${esc(e.plan)}</dd>
       <dt>Cost</dt><dd>${costWords(e.cost)}</dd>
       ${e.read_only ? `<dt>Access</dt><dd>Reads and reports; never changes your files</dd>` : ""}`
-      : `<dt>Brain</dt><dd>Claude Opus 5.5, in Claude Code</dd><dt>Job</dt><dd>Plans the work, picks the teammate who can do each part best for the least of your plan, and checks the results.</dd>`}
+      : `<dt>Brain</dt><dd>Claude Opus 5.5, in Claude Code</dd><dt>Job</dt><dd>Plans the work, gives each part to the teammate whose position fits it best, for the least of your plan, and checks the results.</dd>`}
     </dl>
     ${e ? `<label class="switch"><input type="checkbox" id="onTeam" ${e.on_break ? "" : "checked"}><span class="track"></span><span id="onTeamText">${e.on_break ? "On a break" : "On the team"}</span></label>` : ""}
     <div class="foot"><button class="primary" id="closeProfile">Close</button></div>`;
@@ -380,7 +493,7 @@ function openProfile(id) {
   };
 }
 
-// -- right panel: who's working right now ------------------------------------------
+// -- right panel: who's working right now, and plan usage ---------------------------
 function statusLine(j, p) {
   const set = j.mode === "consult" ? LINES.consult : p.read_only ? LINES.reading : LINES.working;
   return `${p.nickname} ${set[Math.floor((Date.now() / 1000 - j.t) / 7) % set.length]}…`;
@@ -408,6 +521,29 @@ function renderStage() {
       <div style="min-width:0"><b>${esc(p.nickname)}</b> <span style="color:var(--muted)">${j.state === "failed" ? "ran into a problem" : j.state === "stopped" ? "was stopped" : j.mode === "consult" ? "answered a question" : "finished a job"}</span></div>
       <span class="t">${j.seconds != null ? fmt(j.seconds) : ""}</span></div>`; }).join("") : `<div class="empty">Finished jobs show up here.</div>`;
 }
+const USAGE_WHY = {
+  not_installed: "Not set up yet.", signed_out: "Sign in to see how much you've used.",
+  no_plan: "Shows once you're signed in with a paid plan.", no_answer: "Couldn't check just now. It'll try again shortly.",
+  error: "Couldn't check just now. It'll try again shortly.",
+};
+function renderPlans() {
+  const u = state.usage || {};
+  const plans = [["claude", "Claude"], ["codex", "ChatGPT"]];
+  $("plans").innerHTML = plans.map(([key, title]) => {
+    const d = u[key];
+    if (key === "codex" && !(state.apps.codex || {}).installed) return "";
+    let inner;
+    if (!d) inner = `<div class="none">Checking…</div>`;
+    else if (!d.ok) inner = `<div class="none">${esc(USAGE_WHY[d.why] || USAGE_WHY.error)}</div>`;
+    else inner = d.windows.map(w => {
+      const pct = Math.max(0, Math.min(100, w.used));
+      const cls = pct >= 90 ? "full" : pct >= 70 ? "high" : "";
+      return `<div class="meter"><div class="ml"><span>${esc(w.label)}</span><b>${Math.round(pct)}% used</b></div>
+        <div class="bar"><div class="${cls}" style="width:${pct}%"></div></div><div class="reset">${esc(until(w.resets))}</div></div>`;
+    }).join("");
+    return `<div class="plan"><div class="ph"><span class="pn">${title}</span><span class="pt">${esc(d && d.plan ? d.plan : "")}</span></div>${inner}</div>`;
+  }).join("");
+}
 setInterval(() => {  // keep timers and status lines moving
   const now = running(); if (!now.length) return;
   const p = person(now[0].agent);
@@ -415,18 +551,19 @@ setInterval(() => {  // keep timers and status lines moving
   if ($("stageLine")) $("stageLine").textContent = statusLine(now[0], p);
   document.querySelectorAll("[data-live-job]").forEach(el => { const j = jobs.get(el.dataset.liveJob); if (j && j.state === "running") el.textContent = fmt(Date.now() / 1000 - j.t); });
 }, 1000);
+setInterval(() => api("/api/usage", {}).catch(() => {}), 5 * 60000);   // refresh plan usage every 5 minutes
 
 // -- the chat -------------------------------------------------------------------
 function welcome() {
-  const crew = Object.values(people).filter(e => !e.on_break).slice(0, 8);
+  const crew = Object.values(people).filter(e => !e.on_break).slice(0, 9);
   $("chat").innerHTML = `<div class="welcome">${avatar(boss, "happy", "l")}
-    <h1>Hi! I'm ${esc(boss.nickname)}, your manager.</h1>
-    <p>Tell me what you'd like done. I'll split it up and hand each part to whoever on the team can do it best, for the least of your plan.</p>
+    <h1>Hello. I'm ${esc(boss.nickname)}, <em class="g">your manager</em>.</h1>
+    <p>Tell me what you'd like done. I'll split it up and hand each part to whoever on the team does it best, for the least of your plan.</p>
     ${crew.length ? `<div class="crew">${crew.map(e => avatar(e, "idle", "m")).join("")}</div>` : ""}
     <div class="examples">
-      <button data-example="Look through this project and give me a short, plain-English summary of how it's organised and anything that looks broken.">Tell me about this project<span>A quick tour, and anything that looks broken</span></button>
-      <button data-example="Make a small Python script that prints today's date, with a test. Delegate to the team.">Build something small<span>A good first try: a little script with a test</span></button>
-      <button data-example="Find and fix the bugs in this project, add a test for each fix, and have someone review the changes.">Find and fix bugs<span>With tests, and a second pair of eyes</span></button>
+      <button data-example="Look through this project and give me a short, plain-English summary of how it's organised and anything that looks broken."><span class="rn">i.</span><span>Tell me about this project<span class="d">A quick tour, and anything that looks broken</span></span></button>
+      <button data-example="Make a small Python script that prints today's date, with a test. Delegate to the team."><span class="rn">ii.</span><span>Build something small<span class="d">A good first try: a little script with a test</span></span></button>
+      <button data-example="Find and fix the bugs in this project, add a test for each fix, and have someone review the changes."><span class="rn">iii.</span><span>Find and fix bugs<span class="d">With tests, and a second pair of eyes</span></span></button>
     </div></div>`;
 }
 function scrollDown(force) { const c = $("chat"); if (force || c.scrollHeight - c.scrollTop - c.clientHeight < 160) c.scrollTop = c.scrollHeight; }
@@ -441,7 +578,7 @@ function renderThinking() {
   const show = busy && !running().length;
   if (show && !el) {
     el = document.createElement("div"); el.id = "thinkingRow"; el.className = "row";
-    el.innerHTML = `${avatar(boss, "working", "s")}<div class="content"><div class="who">${esc(boss.nickname)}</div><div class="bubble" style="color:var(--muted);font-style:italic">Thinking…</div></div>`;
+    el.innerHTML = `${avatar(boss, "working", "s")}<div class="content"><div class="who">${esc(boss.nickname)}</div><div class="bubble" style="color:var(--soft);font-style:italic">Thinking…</div></div>`;
     $("chat").appendChild(el); scrollDown();
   } else if (!show && el) el.remove();
 }
@@ -489,44 +626,54 @@ function handle(ev) {
         if (av) av.innerHTML = face(p.look, ev.ok ? "idle" : "worried"); }, 5000);
       refreshPanels(); break;
     }
+    case "hired":
+      add(`<div class="event">${avatar(ev, "happy", "m")}<div><div class="t1">${esc(ev.by || boss.nickname)} hired ${esc(ev.nickname)} as ${esc(ev.title)}</div>
+        <div class="t2">${esc(ev.about)} Everyone else keeps their spot.</div></div></div>`); break;
+    case "saved":
+      add(`<div class="notice">${esc(ev.text)}${ev.url ? ` · <a data-open-url="${esc(ev.url)}">Open on GitHub</a>` : ""}</div>`);
+      refreshGithub(); break;
     case "notice": add(`<div class="notice">${esc(ev.text)}</div>`); break;
     case "error": add(`<div class="oops">${avatar(boss, "worried", "s")}<div class="bubble"><b>Something went wrong.</b>\n${esc(ev.text)}</div></div>`); break;
     case "turn_done":
       for (const j of jobs.values()) if (j.state === "running") { j.state = "stopped";
         const el = $("job-" + j.job); if (el) el.querySelector(".bubble").textContent = "Stopped before finishing."; }
-      if (document.hidden) document.title = "✓ Done · MixTeam";
+      if (document.hidden) document.title = "✓ Done · QoreBit";
       refreshPanels(); break;
     case "new_chat": jobs.clear(); welcome(); refreshPanels(); break;
   }
 }
-function refreshPanels() { renderTeam(); renderStage(); renderThinking(); }
-document.addEventListener("visibilitychange", () => { if (!document.hidden) document.title = "MixTeam"; });
+function refreshPanels() { renderTeam(); renderStage(); renderThinking(); renderPlans(); }
+document.addEventListener("visibilitychange", () => { if (!document.hidden) document.title = "QoreBit"; });
 
 function setBusy(b) {
   busy = b;
   const send = $("send");
   send.textContent = b ? "Stop" : "Send";
   send.className = b ? "danger" : "primary";
-  $("hint").textContent = b ? `${boss.nickname} and the team are working. You can watch, or press Stop.` : "Press Enter to send, Shift+Enter for a new line";
+  $("hint").textContent = b ? `${boss.nickname} and the team are working. You can watch, or press Stop.` : "Press Enter to send · Shift+Enter for a new line";
   refreshPanels();
 }
 
 // -- settings / setup -----------------------------------------------------------
-function appReady(a) { return a && a.installed && a.signed_in; }
+function appReady(a) { return a && a.installed && a.signed_in !== false; }
+function appSteps(a, installs) {  // the install → sign in buttons for one AI app
+  const job = installs[a.name] || {};
+  let tag, actions = "";
+  if (job.state === "running") tag = `<span class="tag warn">Installing… a minute or two</span>`;
+  else if (!a.installed) { tag = `<span class="tag ${a.required ? "bad" : "warn"}">Not installed</span>`; actions = `<button class="primary" data-install="${a.name}">Install</button>`; }
+  else if (a.signed_in === false) {
+    tag = signingIn[a.name] ? `<span class="tag warn">Waiting for you to sign in…</span>` : `<span class="tag warn">Not signed in</span>`;
+    actions = `<button class="primary" data-signin="${a.name}">Sign in</button>`;
+  } else { tag = `<span class="tag ok">Ready</span>`; actions = `<button class="ghost" data-signin="${a.name}">${a.signed_in === null ? "Sign in" : "Use a different account"}</button>`; }
+  return { job, tag, actions };
+}
 function renderSetup() {
   const installs = state.installs || {};
-  $("setupTitle").textContent = needsSetup() ? "Let's get your team ready" : "Settings";
-  $("appSteps").innerHTML = Object.values(state.apps).map((a, i) => {
-    const job = installs[a.name] || {};
-    let tag, actions = "";
-    if (job.state === "running") tag = `<span class="tag warn">Installing… this can take a minute</span>`;
-    else if (!a.installed) { tag = `<span class="tag ${a.required ? "bad" : "warn"}">Not installed</span>`; actions = `<button class="primary" data-install="${a.name}">Install</button>`; }
-    else if (!a.signed_in) {
-      tag = signingIn[a.name] ? `<span class="tag warn">Waiting for you to sign in…</span>` : `<span class="tag warn">Not signed in</span>`;
-      actions = `<button class="primary" data-signin="${a.name}">Sign in</button>`;
-    } else { tag = `<span class="tag ok">Ready</span>`; actions = `<button class="ghost" data-signin="${a.name}">Use a different account</button>`; }
+  $("setupTitle").innerHTML = needsSetup() ? `Let's get your team <em class="g">ready</em>.` : `Your <em class="g">settings</em>.`;
+  $("appSteps").innerHTML = ["claude", "codex"].map(n => state.apps[n]).filter(Boolean).map((a, i) => {
+    const { job, tag, actions } = appSteps(a, installs);
     return `<div class="step ${appReady(a) ? "ok" : ""}">
-      <div class="head"><div class="num">${appReady(a) ? "✓" : i + 1}</div><div class="title">${esc(a.title)} <span style="font-weight:400;color:var(--muted)">· your ${esc(a.plan)}${a.required ? "" : " · optional"}</span></div>${tag}</div>
+      <div class="head"><div class="num">${appReady(a) ? "✓" : ROMAN[i]}</div><div class="title">${esc(a.title)} <span>· your ${esc(a.plan)}${a.required ? "" : " · optional"}</span></div>${tag}</div>
       <div class="desc">${esc(a.about)}</div>
       ${actions ? `<div class="actions">${actions}</div>` : ""}
       ${job.log ? `<details ${job.state === "failed" ? "open" : ""}><summary>${job.state === "failed" ? "The install didn't finish. Details" : "Details"}</summary><pre>${esc(job.log)}</pre></details>` : ""}
@@ -534,14 +681,97 @@ function renderSetup() {
   }).join("");
   const p = state.settings.project;
   $("projectStep").classList.toggle("ok", !!p);
-  $("projectStep").querySelector(".num").textContent = p ? "✓" : "3";
+  $("projectStep").querySelector(".num").textContent = p ? "✓" : "iii";
   $("projectTag").innerHTML = p ? `<span class="tag ok">Ready</span>` : "";
   if (document.activeElement !== $("projectInput") && !$("projectInput").value) $("projectInput").value = p || "";
   $("browse").style.display = state.windows ? "" : "none";
   $("recent").innerHTML = (state.settings.recent || []).filter(r => r !== p).slice(0, 5).map(r => `<button data-recent="${esc(r)}">${esc(r)}</button>`).join("");
+  renderHire();
+}
+function renderHire() {
+  const installs = state.installs || {}, byApp = (state.team || {}).by_app || {};
+  $("hires").innerHTML = Object.values(state.apps).map(a => {
+    const { job, actions } = appSteps(a, installs);
+    const crew = (byApp[a.name] || []).map(p => `<div class="p">${avatar(p, appReady(a) ? "idle" : "idle", "s")}<div><b>${esc(p.nickname)}</b>${esc(p.title)}</div></div>`).join("");
+    const installed = a.installed, signed = a.signed_in !== false && installed;
+    const s1 = `<div class="s ${installed ? "done" : ""}"><span class="n">${installed ? "✓" : "i"}</span>Get the app${!installed && job.state !== "running" ? `<button class="primary" data-install="${a.name}">Install</button>` : job.state === "running" ? `<span class="tag warn" style="margin-left:auto">Installing…</span>` : ""}</div>`;
+    const s2 = `<div class="s ${signed ? "done" : ""}"><span class="n">${signed ? "✓" : "ii"}</span>${signingIn[a.name] && !signed ? "Waiting for you to sign in…" : `Sign in with your ${esc(a.plan)}`}${installed && !signed ? `<button class="primary" data-signin="${a.name}">Sign in</button>` : installed && a.signed_in === null ? `<button data-signin="${a.name}">Sign in</button>` : ""}</div>`;
+    const s3 = `<div class="s ${appReady(a) ? "done" : ""}"><span class="n">${appReady(a) ? "✓" : "iii"}</span>${appReady(a) ? "On your team" : "Joins your team"}</div>`;
+    return `<div class="hire ${appReady(a) ? "on" : ""}">
+      <div class="co">${esc(a.company)}</div>
+      <div class="nm">${esc(a.title)}${appReady(a) ? `<span class="tag ok">Hired</span>` : ""}</div>
+      <div class="meta"><span class="pill ${/^free to/i.test(a.price) ? "free" : ""}">${esc(a.price)}</span>${a.required ? `<span class="pill">Needed</span>` : ""}</div>
+      <div class="ab">${esc(a.about)}</div>
+      ${crew ? `<div class="crew">${crew}</div>` : ""}
+      <div class="steps">${s1}${s2}${s3}</div>
+      ${job.log && job.state === "failed" ? `<details open style="font-size:12px;color:var(--muted)"><summary>The install didn't finish</summary><pre style="white-space:pre-wrap;max-height:140px;overflow:auto">${esc(job.log)}</pre></details>` : ""}
+    </div>`;
+  }).join("");
 }
 function needsSetup() { return !appReady(state.apps.claude) || !state.settings.project; }
 function openSetup() { renderSetup(); $("setup").classList.add("open"); }
+function openHire() { renderHire(); $("hire").classList.add("open"); refreshApps().catch(() => {}); }
+
+// -- GitHub ---------------------------------------------------------------------
+function renderGithubChip() {
+  const p = gh && gh.project;
+  let dot = "", text = "Save to GitHub";
+  if (p && p.url) {
+    if (gh.job && gh.job.state === "running") { dot = "warn"; text = "Saving…"; }
+    else if (p.changes || p.ahead) { dot = "warn"; text = `${p.changes || p.ahead} unsaved change${(p.changes || p.ahead) > 1 ? "s" : ""}`; }
+    else { dot = "ok"; text = "Saved to GitHub"; }
+  }
+  $("ghDot").className = "state " + dot; $("ghText").textContent = text;
+}
+function renderGithub() {
+  renderGithubChip();
+  if (!gh) return;
+  const job = gh.job || {}, p = gh.project, project = state.settings.project;
+  const tools = gh.git && gh.gh, signed = gh.signed_in, connected = !!(p && p.url);
+  const working = job.state === "running";
+  const step = (n, ok, locked, title, desc, actions, extra = "") => `<div class="step ${ok ? "ok" : ""} ${locked ? "locked" : ""}">
+    <div class="head"><div class="num">${ok ? "✓" : n}</div><div class="title">${title}</div>${ok ? `<span class="tag ok">Done</span>` : ""}</div>
+    ${desc ? `<div class="desc">${desc}</div>` : ""}${actions && !locked ? `<div class="actions">${actions}</div>` : ""}${extra}</div>`;
+  let html = "";
+  html += step("i", tools, false, "Get the GitHub tools", tools ? "" : "Two small free apps from GitHub (Git and the GitHub app). QoreBit installs them for you.",
+    tools ? "" : working && job.what === "install" ? `<span class="tag warn">Installing… this can take a few minutes</span>` : `<button class="primary" data-gh="install">Install</button>`);
+  html += step("ii", signed, !tools, signed ? `Signed in to GitHub <span>as ${esc(gh.user)}</span>` : "Sign in to GitHub",
+    signed ? "" : `Opens GitHub in your browser. No GitHub account yet? You can make a free one there. QoreBit never sees your password.`,
+    signed ? "" : `<button class="primary" data-gh="signin">Sign in</button>`);
+  if (!project) html += step("iii", false, true, "Choose a project first", "Pick a project folder in Settings, then come back here.", "");
+  else if (!connected) {
+    html += step("iii", false, !(tools && signed), `Give <em class="g">${esc(p ? p.folder : "this project")}</em> a home on GitHub`,
+      "Creates a private place for it on your GitHub and saves everything there.",
+      working && job.what === "connect" ? `<span class="tag warn">Creating and saving…</span>` :
+      `<input type="text" id="ghName" value="${esc(p ? p.suggested : "")}" style="width:220px" title="Its name on GitHub">
+       <label class="switch" style="margin:0"><input type="checkbox" id="ghPrivate" checked><span class="track"></span><span>Private</span></label>
+       <button class="primary" data-gh="connect">Create &amp; save</button>`);
+  } else {
+    html += step("iii", true, false, `<em class="g">${esc(p.folder)}</em> is on GitHub`,
+      `${p.changes ? `<b>${p.changes} change${p.changes > 1 ? "s" : ""}</b> not saved yet.` : "Everything is saved."}${p.last_saved ? ` Last saved ${esc(p.last_saved)}.` : ""}`,
+      `${working ? `<span class="tag warn">Saving…</span>` : `<button class="primary" data-gh="save">Save now</button>`}<button data-open-url="${esc(p.url)}">Open on GitHub</button>`,
+      `<div class="actions"><label class="switch" style="margin:0"><input type="checkbox" id="ghAuto" ${state.settings.autosave !== false ? "checked" : ""}><span class="track"></span>
+        <span>Save automatically after each finished task</span></label></div>`);
+  }
+  if (job.state === "failed") html += `<div class="oops" style="margin-top:10px"><div class="bubble">${esc(job.message || "Something went wrong.")}</div></div>`;
+  $("ghSteps").innerHTML = html;
+  if ($("ghAuto")) $("ghAuto").onchange = async (e) => { const r = await api("/api/settings", { autosave: e.target.checked }); state.settings = r.settings;
+    toast(e.target.checked ? "QoreBit will save to GitHub after each finished task." : "Auto-save is off. Press Save now whenever you like."); };
+}
+async function refreshGithub() {
+  try { gh = (await api("/api/github/status", {})).github; renderGithub(); } catch (e) { /* ignore */ }
+}
+async function watchGithub(what) {  // poll while a GitHub step runs or until sign-in is done
+  for (let i = 0; i < 200; i++) {
+    await new Promise(r => setTimeout(r, 3000));
+    await refreshGithub();
+    if (!gh) continue;
+    if (what === "signin" ? gh.signed_in : gh.job.state !== "running") break;
+  }
+  if (what === "signin" && gh && gh.signed_in) toast(`You're signed in to GitHub as ${gh.user}.`);
+  if (what !== "signin" && gh && gh.job.state === "done") toast(gh.job.message || "Done.");
+}
+function openGithub() { $("gh").classList.add("open"); refreshGithub(); }
 
 function renderHeader() {
   const p = state.settings.project;
@@ -553,18 +783,18 @@ function renderUpdate() {
   const u = state.update || {}, b = $("updateBtn");
   const updating = ["downloading", "installing"].includes(u.state);
   b.style.display = u.available && !updating ? "inline-block" : "none";
-  b.textContent = `✨ Update to ${u.latest}`;
-  $("version").innerHTML = u.current ? `MixTeam ${esc(u.current)} · ${u.available ? `<b>${esc(u.latest)} is ready</b>` : "up to date"} · <a id="checkUpdates">Check for updates</a>` : "MixTeam (running from source)";
+  b.textContent = `Update to ${u.latest}`;
+  $("version").innerHTML = u.current ? `QoreBit ${esc(u.current)} · ${u.available ? `<b>${esc(u.latest)} is ready</b>` : "up to date"} · <a id="checkUpdates">Check for updates</a>` : "QoreBit (running from source)";
   $("updating").classList.toggle("open", updating);
   if (updating) {
     $("updBar").style.width = (u.progress || 0) + "%";
-    $("updText").textContent = u.state === "downloading" ? `Downloading the new version… ${u.progress || 0}%` : "Installing. MixTeam will close and open again by itself in a few seconds.";
+    $("updText").textContent = u.state === "downloading" ? `Downloading the new version… ${u.progress || 0}%` : "Installing. QoreBit will close and open again by itself in a few seconds.";
   }
   if (u.state === "error" && u.error && renderUpdate.shown !== u.error) { renderUpdate.shown = u.error; toast(u.error); }
 }
-function renderAll() { renderHeader(); refreshPanels(); renderSetup(); renderUpdate(); }
+function renderAll() { renderHeader(); refreshPanels(); renderSetup(); renderUpdate(); renderGithubChip(); }
 
-async function refreshApps() { await api("/api/apps/refresh", {}); state = await api("/api/state"); renderAll(); }
+async function refreshApps() { const r = await api("/api/apps/refresh", {}); state.apps = r.apps; state.team = r.team; renderAll(); }
 async function watchSignIn() {  // after "Sign in": re-check every few seconds until it's done
   if (watchSignIn.on) return; watchSignIn.on = true;
   try {
@@ -572,25 +802,29 @@ async function watchSignIn() {  // after "Sign in": re-check every few seconds u
       await new Promise(r => setTimeout(r, 4000));
       try { await refreshApps(); } catch (e) { continue; }
       for (const [name, t] of Object.entries(signingIn)) {
-        if (appReady(state.apps[name])) { delete signingIn[name]; toast(`You're signed in to ${state.apps[name].title}.`); }
+        if (state.apps[name] && state.apps[name].signed_in === true) { delete signingIn[name]; toast(`You're signed in to ${state.apps[name].title}.`); api("/api/usage", { force: true }).catch(() => {}); }
         else if (Date.now() - t > 300000) delete signingIn[name];
       }
       renderSetup();
     }
   } finally { watchSignIn.on = false; }
 }
-window.addEventListener("focus", () => { if (state && $("setup").classList.contains("open") && !watchSignIn.on) refreshApps().catch(() => {}); });
+window.addEventListener("focus", () => {
+  if (!state) return;
+  if (($("setup").classList.contains("open") || $("hire").classList.contains("open")) && !watchSignIn.on) refreshApps().catch(() => {});
+  if ($("gh").classList.contains("open")) refreshGithub();
+});
 
 // -- actions --------------------------------------------------------------------
 async function send() {
   if (busy) { await api("/api/stop", {}); return; }
   const text = $("input").value.trim(); if (!text) return;
-  if (needsSetup()) { openSetup(); toast(!state.settings.project ? "First, pick a folder for the team to work in." : "Claude Code needs to be installed and signed in first."); return; }
+  if (needsSetup()) { openSetup(); toast(!state.settings.project ? "First, pick a folder for the team to work in." : "Claude needs to be installed and signed in first."); return; }
   try { await api("/api/chat", { text }); $("input").value = ""; autosize(); setBusy(true); } catch (e) { toast(e.message); }
 }
 function autosize() { const t = $("input"); t.style.height = "auto"; t.style.height = Math.min(t.scrollHeight, 200) + "px"; }
 async function useProject(path) {
-  try { await api("/api/project", { path }); state = await api("/api/state"); $("projectInput").value = state.settings.project; renderAll();
+  try { await api("/api/project", { path }); state = await api("/api/state"); $("projectInput").value = state.settings.project; renderAll(); refreshGithub();
         toast(`Your team is now working in ${state.settings.project.split(/[\\/]/).filter(Boolean).pop()}.`); }
   catch (e) { toast(e.message); }
 }
@@ -600,10 +834,11 @@ document.addEventListener("click", async (e) => {
   if (e.target.id === "checkUpdates") {
     e.target.textContent = "Checking…";
     try { const r = await api("/api/update/check", {}); state.update = r.update; renderUpdate();
-          toast(r.update.error || (r.update.available ? `MixTeam ${r.update.latest} is ready to install.` : "You have the newest MixTeam.")); }
+          toast(r.update.error || (r.update.available ? `QoreBit ${r.update.latest} is ready to install.` : "You have the newest QoreBit.")); }
     catch (err) { toast(err.message); }
     return;
   }
+  const url = e.target.closest("[data-open-url]"); if (url) { api("/api/github/open", { url: url.dataset.openUrl }).catch(err => toast(err.message)); return; }
   const prof = e.target.closest("[data-profile]"); if (prof) return openProfile(prof.dataset.profile);
   const go = e.target.closest("[data-goto]"); if (go) { const el = $("job-" + go.dataset.goto); if (el) el.scrollIntoView({ behavior: "smooth", block: "center" }); return; }
   if (e.target.classList.contains("modal-bg")) { e.target.classList.remove("open"); return; }
@@ -613,6 +848,14 @@ document.addEventListener("click", async (e) => {
     else if (b.dataset.signin) { const r = await api("/api/apps/signin", { app: b.dataset.signin }); toast(r.message); signingIn[b.dataset.signin] = Date.now(); renderSetup(); watchSignIn(); }
     else if (b.dataset.recent) useProject(b.dataset.recent);
     else if (b.dataset.example) { $("input").value = b.dataset.example; autosize(); $("input").focus(); }
+    else if (b.dataset.gh) {
+      const what = b.dataset.gh;
+      if (what === "install") { await api("/api/github/install", {}); }
+      else if (what === "signin") { const r = await api("/api/github/signin", {}); toast(r.message); }
+      else if (what === "connect") { await api("/api/github/connect", { name: $("ghName").value, private: $("ghPrivate").checked }); }
+      else if (what === "save") { await api("/api/github/save", { message: "Saved from QoreBit" }); }
+      await refreshGithub(); watchGithub(what);
+    }
   } catch (err) { toast(err.message); }
 });
 $("send").onclick = send;
@@ -620,8 +863,15 @@ $("input").addEventListener("keydown", e => { if (e.key === "Enter" && !e.shiftK
 $("input").addEventListener("input", autosize);
 $("setupBtn").onclick = openSetup;
 $("projectChip").onclick = openSetup;
+$("githubChip").onclick = openGithub;
+$("hireBtn").onclick = openHire; $("hireCta").onclick = openHire; $("openHireFromSetup").onclick = () => { $("setup").classList.remove("open"); openHire(); };
+$("closeHire").onclick = () => $("hire").classList.remove("open");
+$("hireCheck").onclick = async () => { $("hireCheck").disabled = true; try { await refreshApps(); } finally { $("hireCheck").disabled = false; } };
+$("closeGh").onclick = () => $("gh").classList.remove("open");
 $("closeSetup").onclick = () => $("setup").classList.remove("open");
 $("recheck").onclick = async () => { $("recheck").disabled = true; try { await refreshApps(); } finally { $("recheck").disabled = false; } };
+$("usageRefresh").onclick = async () => { $("usageRefresh").textContent = "Checking…"; await api("/api/usage", { force: true }).catch(() => {});
+  setTimeout(() => $("usageRefresh").textContent = "Refresh", 4000); };
 $("useProject").onclick = () => useProject($("projectInput").value);
 $("projectInput").addEventListener("keydown", e => { if (e.key === "Enter") useProject($("projectInput").value); });
 $("browse").onclick = async () => { const r = await api("/api/browse", {}); if (r.path) { $("projectInput").value = r.path; useProject(r.path); } };
@@ -633,7 +883,7 @@ $("openLogs").onclick = async () => { const r = await api("/api/open", { what: "
 $("updateBtn").onclick = async () => {
   const u = state.update;
   const warn = busy ? "\n\nThe team is still working: updating stops them." : "";
-  if (!confirm(`Update MixTeam to ${u.latest}?\n\nMixTeam closes, installs the update and opens again. Your settings, team and project stay.${warn}`)) return;
+  if (!confirm(`Update QoreBit to ${u.latest}?\n\nQoreBit closes, installs the update and opens again. Your settings, team and project stay.${warn}`)) return;
   try { const r = await api("/api/update/install", {}); state.update = r.update; renderUpdate(); } catch (e) { toast(e.message); }
 };
 document.addEventListener("keydown", e => { if (e.key === "Escape") document.querySelectorAll(".modal-bg.open").forEach(m => m.classList.remove("open")); });
@@ -644,21 +894,24 @@ async function poll() {
     for (const ev of r.events) { since = ev.id + 1; handle(ev); }
     if (r.busy !== busy) setBusy(r.busy);
     if (JSON.stringify(r.update) !== JSON.stringify(state.update)) { state.update = r.update; renderUpdate(); }
+    if (r.usage && JSON.stringify(r.usage) !== JSON.stringify(state.usage)) { state.usage = r.usage; renderPlans(); }
+    if (r.github_job && gh && r.github_job.state !== ghBusyWas) { ghBusyWas = r.github_job.state; gh.job = r.github_job; renderGithubChip(); }
     if (JSON.stringify(r.installs) !== JSON.stringify(state.installs)) {
       const finished = Object.keys(r.installs).some(k => r.installs[k].state !== "running" && (state.installs[k] || {}).state === "running");
       state.installs = r.installs; renderSetup();
       if (finished) refreshApps();
     }
-  } catch (e) { /* MixTeam may be restarting; try again */ }
+  } catch (e) { /* QoreBit may be restarting; try again */ }
   setTimeout(poll, 700);
 }
 setInterval(() => api("/api/ping", {}).catch(() => {}), 20000);
 
 (async () => {
   try { state = await api("/api/state"); }
-  catch (e) { $("chat").innerHTML = `<div class="oops"><div class="bubble">MixTeam couldn't start properly (${esc(e.message)}). Close this window and open MixTeam again.</div></div>`; return; }
+  catch (e) { $("chat").innerHTML = `<div class="oops"><div class="bubble">QoreBit couldn't start properly (${esc(e.message)}). Close this window and open QoreBit again.</div></div>`; return; }
   renderAll(); welcome(); setBusy(state.busy);
   if (needsSetup()) openSetup();
+  refreshGithub();
   poll();
 })();
 </script>

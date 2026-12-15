@@ -1,7 +1,7 @@
-"""MixTeam: start the app. Opens a window where you talk to the manager and watch the team.
+"""QoreBit by Noctera: start the app. Opens a window where you talk to the manager and watch the team.
 
-    pythonw MixTeam.pyw            normal start (the installer's shortcut does this)
-    python MixTeam.pyw --selftest  check the install works, then exit
+    pythonw QoreBit.pyw            normal start (the installer's shortcut does this)
+    python QoreBit.pyw --selftest  check the install works, then exit
 """
 
 import argparse
@@ -24,7 +24,7 @@ from desktop.paths import WINDOWS, data_dir, python_console, refresh_path  # noq
 def message_box(text: str) -> None:
     if WINDOWS:
         import ctypes
-        ctypes.windll.user32.MessageBoxW(None, text, "MixTeam", 0x10)
+        ctypes.windll.user32.MessageBoxW(None, text, "QoreBit", 0x10)
     else:
         print(text, file=sys.stderr)
 
@@ -39,7 +39,7 @@ def find_edge() -> str | None:
 
 
 def already_running(lock: Path) -> str | None:
-    """If MixTeam is open already, returns its address so we just show another window."""
+    """If QoreBit is open already, returns its address so we just show another window."""
     try:
         info = json.loads(lock.read_text(encoding="utf-8"))
         token = info["url"].split("#", 1)[1]
@@ -65,7 +65,7 @@ def open_window(url: str, home: Path) -> subprocess.Popen | None:
 
 def selftest() -> int:
     from desktop.server import App, serve_in_background
-    home = Path(os.environ.get("MIXTEAM_HOME") or data_dir())
+    home = Path(os.environ.get("QOREBIT_HOME") or os.environ.get("MIXTEAM_HOME") or data_dir())
     app = App(home)
     _, url = serve_in_background(app)
     token = url.split("#", 1)[1]
@@ -149,5 +149,5 @@ if __name__ == "__main__":
     except BaseException:
         crash = data_dir() / "crash.log"
         crash.write_text(traceback.format_exc(), encoding="utf-8")
-        message_box(f"MixTeam stopped because of an error. Details were saved to:\n{crash}")
+        message_box(f"QoreBit stopped because of an error. Details were saved to:\n{crash}")
         raise

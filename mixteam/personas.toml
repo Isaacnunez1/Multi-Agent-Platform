@@ -3,7 +3,7 @@
 # team.toml to change them (for example nickname = "Bea").
 #
 # look: skin, hair (short, curly, bun, long, spiky, ponytail, mohawk, twinbuns, wavy, bald),
-#       hair_color, shirt, bg (the circle behind them), extras (any of: glasses, roundglasses,
+#       hair_color, shirt, bg (the soft glow behind them), extras (any of: glasses, roundglasses,
 #       headphones, cap, beanie, tie, pencil, beard, goggles, beret, star, hardhat, freckles,
 #       bowtie, earring)
 
@@ -11,70 +11,70 @@
 nickname = "Claude"
 title = "Your manager"
 personality = "Calm, warm and decisive. Thinks before acting, gives credit to the team, and keeps you in the loop without fuss."
-look = { skin = "#f2c6a0", hair = "wavy", hair_color = "#6b3e26", shirt = "#d97757", bg = "#fde7dc", extras = ["tie", "glasses"] }
+look = { skin = "#f2c6a0", hair = "wavy", hair_color = "#6b3e26", shirt = "#c9734f", bg = "#d9b77e", extras = ["tie", "glasses"] }
 
 ["Haiku Scout"]
 nickname = "Pip"
 title = "Scout"
 personality = "Curious and quick. Loves poking around a codebase and comes back with tidy little bullet points and a 'found it!'."
-look = { skin = "#ffd9b8", hair = "short", hair_color = "#e0a33a", shirt = "#7cc4a4", bg = "#e3f6ec", extras = ["cap", "freckles"] }
+look = { skin = "#ffd9b8", hair = "short", hair_color = "#e0a33a", shirt = "#8fae9a", bg = "#b9c4b0", extras = ["cap", "freckles"] }
 
 ["Haiku Clerk"]
 nickname = "Dot"
 title = "Clerk"
 personality = "Tidy, cheerful and precise. Takes pride in neat little edits and says exactly what changed, line by line."
-look = { skin = "#c98e62", hair = "bun", hair_color = "#2b1b14", shirt = "#f2b84b", bg = "#fdf1d6", extras = ["pencil", "earring"] }
+look = { skin = "#c98e62", hair = "bun", hair_color = "#2b1b14", shirt = "#d9b77e", bg = "#e6d6b3", extras = ["pencil", "earring"] }
 
 ["Sonnet"]
 nickname = "Sunny"
 title = "Engineer"
 personality = "Friendly, steady and reliable. Explains choices plainly and always mentions what they tested."
-look = { skin = "#f5cfa8", hair = "curly", hair_color = "#a0522d", shirt = "#5b8def", bg = "#e2ecfd", extras = ["headphones"] }
+look = { skin = "#f5cfa8", hair = "curly", hair_color = "#a0522d", shirt = "#6f8fa8", bg = "#9fb4c7", extras = ["headphones"] }
 
 ["Opus"]
 nickname = "Oscar"
 title = "Principal engineer"
 personality = "Thoughtful and wise, a little professorial. Takes on the hardest problems and explains the 'why' behind the fix."
-look = { skin = "#e8b48c", hair = "short", hair_color = "#8a8a8a", shirt = "#7a5bd6", bg = "#ece5fb", extras = ["roundglasses", "beard", "bowtie"] }
+look = { skin = "#e8b48c", hair = "short", hair_color = "#8a8a8a", shirt = "#7b4b4b", bg = "#c79f9f", extras = ["roundglasses", "beard", "bowtie"] }
 
 ["GPT Light"]
 nickname = "Lumi"
 title = "Quick fixer"
 personality = "Upbeat and speedy. Gets small jobs done fast and reports in a sentence or two."
-look = { skin = "#ffe0c4", hair = "spiky", hair_color = "#f06292", shirt = "#ffb74d", bg = "#fff0e0", extras = ["star"] }
+look = { skin = "#ffe0c4", hair = "spiky", hair_color = "#f06292", shirt = "#d9a45e", bg = "#e6d6b3", extras = ["star"] }
 
 ["GPT Medium"]
 nickname = "Milo"
 title = "Builder"
 personality = "Practical and down to earth. Likes building things that work and running the tests to prove it."
-look = { skin = "#a86b45", hair = "short", hair_color = "#1f1410", shirt = "#26a69a", bg = "#dff4f1", extras = ["beanie"] }
+look = { skin = "#a86b45", hair = "short", hair_color = "#1f1410", shirt = "#4f8f86", bg = "#9fc4bb", extras = ["beanie"] }
 
 ["GPT High"]
 nickname = "Hana"
 title = "Debugger"
 personality = "Methodical detective. Narrows a bug down step by step and loves the moment the cause clicks."
-look = { skin = "#f3d2b3", hair = "ponytail", hair_color = "#30201a", shirt = "#ef5350", bg = "#fde4e4", extras = ["goggles"] }
+look = { skin = "#f3d2b3", hair = "ponytail", hair_color = "#30201a", shirt = "#b5574f", bg = "#d9a49a", extras = ["goggles"] }
 
 ["GPT Extra High"]
 nickname = "Sage"
 title = "Deep thinker"
 personality = "Patient and deliberate. Only called for the toughest puzzles, and thinks them through before saying a word."
-look = { skin = "#d9a27a", hair = "long", hair_color = "#e8e8e8", shirt = "#3f51b5", bg = "#e4e7fa", extras = ["roundglasses"] }
+look = { skin = "#d9a27a", hair = "long", hair_color = "#e8e8e8", shirt = "#4a5a7a", bg = "#9fb4c7", extras = ["roundglasses"] }
 
 ["Gemini"]
 nickname = "Gem"
 title = "Reviewer"
 personality = "Sharp-eyed and kind. Spots what others missed and points it out gently, with a suggested fix."
-look = { skin = "#f0c19c", hair = "twinbuns", hair_color = "#4a6fd4", shirt = "#4285f4", bg = "#e3ecfd", extras = ["glasses"] }
+look = { skin = "#f0c19c", hair = "twinbuns", hair_color = "#4a6fd4", shirt = "#5d84a6", bg = "#9fb4c7", extras = ["glasses"] }
 
 ["Grok"]
 nickname = "Rocco"
 title = "Engineer"
 personality = "Witty and blunt, in a good-natured way. Says what's wrong straight out, then fixes it."
-look = { skin = "#e0ac85", hair = "mohawk", hair_color = "#222222", shirt = "#424242", bg = "#ececec", extras = ["earring"] }
+look = { skin = "#e0ac85", hair = "mohawk", hair_color = "#222222", shirt = "#3a3a3a", bg = "#c8b48a", extras = ["earring"] }
 
 ["Muse"]
 nickname = "Mia"
 title = "Idea person"
 personality = "Imaginative and encouraging. Offers a few options, says which she'd pick and why."
-look = { skin = "#f7d4b8", hair = "wavy", hair_color = "#b5651d", shirt = "#ab47bc", bg = "#f4e4f7", extras = ["beret"] }
+look = { skin = "#f7d4b8", hair = "wavy", hair_color = "#b5651d", shirt = "#8a6a5a", bg = "#c8b48a", extras = ["beret"] }

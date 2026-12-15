@@ -1,20 +1,40 @@
 """The AI apps the team runs on: is each installed and signed in, and installing / signing in."""
 
 import json
+import os
 import shutil
 import subprocess
 import threading
+
+from pathlib import Path
 
 from .paths import WINDOWS, refresh_path
 
 NO_WINDOW = 0x08000000 if WINDOWS else 0          # CREATE_NO_WINDOW
 NEW_CONSOLE = 0x00000010 if WINDOWS else 0        # CREATE_NEW_CONSOLE
 
+# Every AI the team can hire. "who" are the employees each one brings (see team.toml).
 APPS = {
-    "claude": {"title": "Claude Code", "plan": "Claude plan (Pro or Max)", "required": True,
-               "about": "Runs the manager (Opus) and the Claude employees (Haiku, Sonnet, Opus)."},
-    "codex": {"title": "Codex", "plan": "ChatGPT plan (Plus or Pro)", "required": False,
-              "about": "Runs the GPT employees (Light to Extra High thinking)."},
+    "claude": {"title": "Claude", "app": "Claude Code", "company": "Anthropic", "required": True,
+               "plan": "Claude Pro or Max", "price": "Paid plan",
+               "who": "Your manager, plus Pip, Dot, Sunny and Oscar",
+               "about": "Runs your manager and the Claude employees."},
+    "codex": {"title": "ChatGPT", "app": "Codex", "company": "OpenAI", "required": False,
+              "plan": "ChatGPT Plus or Pro", "price": "Paid plan",
+              "who": "Lumi, Milo, Hana and Sage",
+              "about": "Four GPT employees, from quick fixes to deep thinking. They can also run your tests."},
+    "gemini": {"title": "Gemini", "app": "Gemini CLI", "company": "Google", "required": False,
+               "plan": "Google account", "price": "Free to start",
+               "who": "Gem, a careful reviewer",
+               "about": "A second pair of eyes from a different AI family. Reviews work and spots what others missed."},
+    "grok": {"title": "Grok", "app": "Grok Build", "company": "xAI", "required": False,
+             "plan": "Grok or X account", "price": "Free or paid",
+             "who": "Rocco, an engineer",
+             "about": "Another engineer from a different AI family, for features and fixes."},
+    "muse": {"title": "Muse", "app": "Muse Code", "company": "Meta", "required": False,
+             "plan": "Meta account", "price": "Free or paid",
+             "who": "Mia, the idea person",
+             "about": "Brainstorms approaches and edge cases before the team builds."},
 }
 
 
@@ -51,6 +71,11 @@ def signed_in(name: str, exe: str) -> bool | None:
             return answer
         if name == "codex":
             return run([exe, "login", "status"]).returncode == 0
+        home = Path.home()
+        if name == "gemini":   # Gemini CLI keeps a Google sign-in here
+            return (home / ".gemini" / "oauth_creds.json").exists() or bool(os.environ.get("GEMINI_API_KEY"))
+        if name == "grok":
+            return True if (home / ".grok" / "auth.json").exists() else None
     except Exception:
         return None
     return None
@@ -81,22 +106,34 @@ def all_status() -> dict:
     return {n: results[n] for n in APPS}
 
 
+def npm_steps(package: str) -> list[list[str]]:
+    steps = []
+    if not shutil.which("npm"):
+        if not WINDOWS:
+            raise RuntimeError("Install Node.js first (https://nodejs.org), then try again.")
+        steps.append(["winget", "install", "-e", "--id", "OpenJS.NodeJS.LTS",
+                      "--accept-source-agreements", "--accept-package-agreements"])
+    return steps + [["npm", "install", "-g", package]]
+
+
+def script_steps(ps1: str, sh: str) -> list[list[str]]:
+    if WINDOWS:
+        return [["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", f"irm {ps1} | iex"]]
+    return [["bash", "-c", f"curl -fsSL {sh} | bash"]]
+
+
 def install_steps(name: str) -> list[list[str]]:
     """The commands that install an app, in order (each is one process)."""
     if name == "claude":
-        if WINDOWS:
-            return [["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-Command",
-                     "irm https://claude.ai/install.ps1 | iex"]]
-        return [["bash", "-c", "curl -fsSL https://claude.ai/install.sh | bash"]]
+        return script_steps("https://claude.ai/install.ps1", "https://claude.ai/install.sh")
     if name == "codex":
-        steps = []
-        if not shutil.which("npm"):
-            if not WINDOWS:
-                raise RuntimeError("Install Node.js first (https://nodejs.org), then try again.")
-            steps.append(["winget", "install", "-e", "--id", "OpenJS.NodeJS.LTS",
-                          "--accept-source-agreements", "--accept-package-agreements"])
-        steps.append(["npm", "install", "-g", "@openai/codex"])
-        return steps
+        return npm_steps("@openai/codex")
+    if name == "gemini":
+        return npm_steps("@google/gemini-cli")
+    if name == "grok":
+        return npm_steps("@xai-official/grok")
+    if name == "muse":
+        return script_steps("https://dev.meta.ai/install.ps1", "https://dev.meta.ai/install.sh")
     raise ValueError(f"Unknown app {name!r}")
 
 
@@ -137,7 +174,7 @@ class Installer:
             refresh_path()
             state = "done" if shutil.which(name) else "failed"
             if state == "failed":
-                self._log(name, f"\nInstalled, but {name} is not found yet. Restart MixTeam and check again.\n")
+                self._log(name, f"\nInstalled, but {name} is not found yet. Close QoreBit, open it again, and check again.\n")
         except Exception as e:
             self._log(name, f"\n{e}\n")
             state = "failed"
@@ -149,16 +186,23 @@ class Installer:
             return {k: dict(v) for k, v in self.jobs.items()}
 
 
+# What opens each app's sign-in. Gemini CLI signs in from its own first screen:
+# choose "Sign in with Google" there.
+SIGN_IN = {"claude": ["auth", "login"], "codex": ["login"], "gemini": [], "grok": ["login"], "muse": ["login"]}
+
+
 def sign_in(name: str) -> str:
     """Opens the app's sign-in in its own window (it opens the browser). Returns a message."""
     refresh_path()
     exe = shutil.which(name)
     if not exe:
-        raise RuntimeError(f"{APPS[name]['title']} is not installed yet.")
-    args = [exe, "auth", "login"] if name == "claude" else [exe, "login"]
+        raise RuntimeError(f"{APPS[name]['app']} is not installed yet.")
+    args = SIGN_IN.get(name, ["login"])
+    args = [exe, *args]
+    hint = " In the window that opens, choose \"Sign in with Google\"." if name == "gemini" else ""
     if WINDOWS:
         subprocess.Popen(args, creationflags=NEW_CONSOLE)
-        return "A sign-in window opened. Finish signing in in your browser, then press Check again."
+        return "A sign-in window opened." + hint + " Finish signing in in your browser, then come back here."
     for term in ("x-terminal-emulator", "gnome-terminal", "konsole", "xterm"):
         if shutil.which(term):
             subprocess.Popen([term, "-e", *args])

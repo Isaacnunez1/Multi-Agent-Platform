@@ -69,14 +69,16 @@ function face(look = {}, mood = "idle") {
   if (ex.has("bowtie")) body += `<path d="M50 76 L42 72 L42 80Z M50 76 L58 72 L58 80Z" fill="#e53935"/><circle cx="50" cy="76" r="2" fill="#b71c1c"/>`;
 
   const laptop = mood === "working"
-    ? `<g class="laptop"><rect x="28" y="82" width="44" height="22" rx="3" fill="#cfd6e6"/><rect x="31" y="85" width="38" height="16" rx="2" fill="#9db4ff" class="screen"/><circle cx="50" cy="93" r="2" fill="#fff" opacity=".8"/></g>` : "";
+    ? `<g class="laptop"><rect x="28" y="82" width="44" height="22" rx="3" fill="#2a2721"/><rect x="31" y="85" width="38" height="16" rx="2" fill="#e6d6b3" class="screen"/><circle cx="50" cy="93" r="2" fill="#fff" opacity=".8"/></g>` : "";
   const sparkles = mood === "happy"
     ? `<g class="sparkles" fill="#ffc83d"><path d="M14 22 l2 5 5 2 -5 2 -2 5 -2 -5 -5 -2 5 -2z"/><path d="M84 16 l1.5 3.5 3.5 1.5 -3.5 1.5 -1.5 3.5 -1.5 -3.5 -3.5 -1.5 3.5 -1.5z"/><path d="M86 60 l1.2 3 3 1.2 -3 1.2 -1.2 3 -1.2 -3 -3 -1.2 3 -1.2z"/></g>` : "";
 
   return `<svg class="face ${mood}" viewBox="0 0 100 100" aria-hidden="true">
     <defs><clipPath id="${id}"><circle cx="50" cy="50" r="50"/></clipPath></defs>
     <g clip-path="url(#${id})">
-      <rect width="100" height="100" fill="${bg}"/>
+      <rect width="100" height="100" fill="#141310"/>
+      <circle cx="50" cy="44" r="46" fill="${bg}" opacity=".16"/>
+      <circle cx="50" cy="44" r="30" fill="${bg}" opacity=".10"/>
       <g class="person">
         ${back}${body}
         <rect x="44" y="64" width="12" height="11" fill="${shade(skin, .92)}"/>
@@ -88,5 +90,6 @@ function face(look = {}, mood = "idle") {
       </g>
       ${laptop}
     </g>${sparkles}
+    <circle cx="50" cy="50" r="49.3" fill="none" stroke="#c8b48a" stroke-opacity=".35" stroke-width="1.2"/>
   </svg>`;
 }

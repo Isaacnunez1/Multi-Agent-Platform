@@ -1,7 +1,7 @@
-"""Builds the Windows app folder, build/MixTeam, from this repo. Run on Windows (CI does).
+"""Builds the Windows app folder, build/QoreBit, from this repo. Run on Windows (CI does).
 
-    build/MixTeam/python/   Python's official embeddable package + the app's libraries
-    build/MixTeam/app/      the app (MixTeam.pyw starts it)
+    build/QoreBit/python/   Python's official embeddable package + the app's libraries
+    build/QoreBit/app/      the app (QoreBit.pyw starts it)
 
 Nothing needs installing on the user's PC: the folder carries its own Python.
 """
@@ -17,8 +17,8 @@ import zipfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-OUT = ROOT / "build" / "MixTeam"
-APP_FILES = ["MixTeam.pyw", "mcp_server.py", "run.py", "team.toml", "README.md", "mixteam", "desktop"]
+OUT = ROOT / "build" / "QoreBit"
+APP_FILES = ["QoreBit.pyw", "mcp_server.py", "run.py", "team.toml", "README.md", "mixteam", "desktop"]
 
 
 def main() -> None:
@@ -50,12 +50,12 @@ def main() -> None:
             shutil.copytree(src, app / name, ignore=shutil.ignore_patterns("__pycache__", "*.pyc"))
         else:
             shutil.copy2(src, app / name)
-    shutil.copy2(ROOT / "packaging" / "mixteam.ico", OUT / "mixteam.ico")
+    shutil.copy2(ROOT / "packaging" / "qorebit.ico", OUT / "qorebit.ico")
     # The installed app compares this with the newest release to offer updates.
-    version = os.environ.get("MIXTEAM_VERSION") or sys.exit("Set MIXTEAM_VERSION (e.g. 0.1.4)")
+    version = os.environ.get("QOREBIT_VERSION") or sys.exit("Set QOREBIT_VERSION (e.g. 0.1.6)")
     (app / "VERSION").write_text(version + "\n", encoding="utf-8")
     size = sum(f.stat().st_size for f in OUT.rglob("*") if f.is_file()) / 1e6
-    print(f"Built MixTeam {version} in {OUT} ({size:.0f} MB) with Python {platform.python_version()}")
+    print(f"Built QoreBit {version} in {OUT} ({size:.0f} MB) with Python {platform.python_version()}")
 
 
 if __name__ == "__main__":

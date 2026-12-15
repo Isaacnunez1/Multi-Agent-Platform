@@ -33,10 +33,10 @@ def release(monkeypatch, tmp_path):
     def publish(tag, data=INSTALLER, digest=None):
         files["/setup.exe"] = data
         files["/latest"] = json.dumps({"tag_name": tag, "html_url": base, "body": "notes", "assets": [
-            {"name": f"MixTeam-Setup-{tag[1:]}.exe", "size": len(data), "browser_download_url": base + "/setup.exe",
+            {"name": f"QoreBit-Setup-{tag[1:]}.exe", "size": len(data), "browser_download_url": base + "/setup.exe",
              "digest": "sha256:" + (digest or hashlib.sha256(data).hexdigest())}]}).encode()
 
-    monkeypatch.setenv("MIXTEAM_UPDATE_URL", base + "/latest")
+    monkeypatch.setenv("QOREBIT_UPDATE_URL", base + "/latest")
     (tmp_path / "VERSION").write_text("0.1.4\n")
     monkeypatch.setattr(up, "ROOT", tmp_path)
     yield publish

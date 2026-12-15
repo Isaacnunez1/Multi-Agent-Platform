@@ -23,11 +23,13 @@ TEAM_TOOLS = ["mcp__team__team_members", "mcp__team__delegate", "mcp__team__cons
 # The manager plans and checks; employees do the work. It may read, never edit or run.
 MANAGER_ALLOWED = TEAM_TOOLS + ["Read", "Glob", "Grep"]
 MANAGER_DENIED = ["Edit", "Write", "NotebookEdit", "Bash", "Agent", "Task"]
-APPEND = ("You are {name}, the manager, inside the MixTeam desktop app. Your personality: {personality} "
+APPEND = ("You are {name}, the manager, inside the QoreBit desktop app. Your personality: {personality} "
           "The user cannot approve tool permissions here, and you cannot edit files or run commands "
           "yourself: hand all such work to employees with the team tools, cheapest capable employee "
           "first. Start by calling team_members. Talk to the user like a friendly person, not a "
-          "report: short, warm, plain words, no jargon. Call employees by their names and say who did what.")
+          "report: short, warm, plain words, no jargon. Call employees by their names and say who did what. "
+          "Each employee has a position (their job title) where they excel: give each job to the person "
+          "whose position fits it. When someone new joins, they add to the team and never replace anyone.")
 
 
 class Feed:
@@ -82,6 +84,7 @@ class Manager:
         self.log_dir: Path | None = None
         self.stopping = False
         self.lock = threading.Lock()
+        self.after_turn = None   # called with (your message, ok) when a turn ends
         threading.Thread(target=self._tail_jobs, daemon=True).start()
 
     # -- public ------------------------------------------------------------------
@@ -189,6 +192,11 @@ class Manager:
             hint = explain_failure(detail)
             self.feed.add("error", text=(hint + "\n\n" if hint else "") + (detail or f"Claude Code exited with code {code}."))
         self.feed.add("turn_done", seconds=round(time.time() - started), ok=ok)
+        if self.after_turn:
+            try:
+                self.after_turn(text, ok)
+            except Exception as e:
+                self.feed.add("notice", text=f"After this turn: {e}")
 
     def handle(self, ev: dict, state: dict) -> None:
         kind = ev.get("type")

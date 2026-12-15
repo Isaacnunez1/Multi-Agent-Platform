@@ -15,7 +15,7 @@
 #   plan      which subscription it uses up. The manager spreads work across plans.
 #   read_only told to change nothing.
 # Employees whose app isn't installed are left out, so the Gemini, Grok and Muse seats wait
-# quietly until you install those apps.
+# quietly until you hire them (install their app from QoreBit's Team screen).
 
 [run]
 commands = "ask"   # API-mode only
@@ -102,31 +102,35 @@ cli = ["codex", "exec", "-m", "gpt-6-astra", "-c", "model_reasoning_effort=\"xhi
 stdin = true
 
 # ----------------------------------------------------------------- other AIs (optional)
-# Left out until you install and sign in to their apps. Flags marked (check) are unverified:
-# run `<app> --help` and adjust if one fails.
+# They join when you install their app in QoreBit (Team > Hire). Gemini and Grok install from
+# npm and read the assignment on input. Muse Code's headless flags are unverified (check):
+# run `muse --help` and adjust if Mia's assignments fail.
 
 [[agents]]
 name = "Gemini"
 plan = "Google account"
-cost = 3
+cost = 2
 read_only = true
 about = "Independent reviewer from a different AI family: catches what the others miss. Give it changed files and the intent."
-cli = ["agy", "-p", "{prompt}"]   # Antigravity CLI (check)
+cli = ["gemini", "--skip-trust", "--approval-mode", "plan", "-p", "Carry out the assignment above."]
+stdin = true
 
 [[agents]]
 name = "Grok"
-plan = "SuperGrok / X Premium+"
+plan = "Grok account"
 cost = 3
 about = "Second engineer from a different AI family: features, fixes, tests."
-cli = ["grok", "-p", "{prompt}"]  # Grok Build (check: flag that allows edits in headless mode)
+cli = ["grok", "--permission-mode", "acceptEdits", "-p"]
+stdin = true
 
 [[agents]]
 name = "Muse"
-plan = "Muse Code plan"
+plan = "Meta account"
 cost = 2
 read_only = true
 about = "Second opinion on design, approach and edge cases; good for brainstorming before building."
-cli = ["muse", "-p", "{prompt}"]  # Muse Code (check)
+cli = ["muse", "-p"]   # Muse Code (check)
+stdin = true
 
 
 # ----------------------------------------------------------------- API mode (optional)

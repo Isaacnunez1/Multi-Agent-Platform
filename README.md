@@ -7,26 +7,38 @@ They work together on one project folder on your PC.
 its own official command-line app, signed in with your normal account. Usage counts against
 each plan's limits.
 
-## Get the app (Windows)
+## Get the app: QoreBit, by Noctera (Windows)
 
 1. Open the [Releases page](https://github.com/Isaacnunez1/Multi-Agent-Platform/releases), download
-   **MixTeam-Setup-….exe** and run it. It installs for your user only, with no admin prompt, and
+   **QoreBit-Setup-….exe** and run it. It installs for your user only, with no admin prompt, and
    brings its own Python, so there is nothing else to install first.
    The first time, Windows may say "Windows protected your PC": click **More info**, then
    **Run anyway**. The app isn't signed with a paid certificate, so Windows doesn't know it yet.
-2. MixTeam opens on **Setup**:
-   - **Claude Code** (needed): press **Install**, then **Sign in** and finish in your browser.
-   - **Codex** (optional, for the GPT employees): press **Install**, then **Sign in** and choose
-     "Sign in with ChatGPT". If Node.js is missing, the app installs it first through winget
-     (Windows may ask for permission).
-   - **Project folder**: press **Browse…** and pick the folder the team works in. Start with a
-     test folder.
-3. Type what you want in the chat. The manager (Opus 5.5) hands out the work. The **Work board**
-   on the right shows each assignment as it runs, and each employee's report.
+   (QoreBit used to be called MixTeam. Installing it replaces MixTeam and keeps your settings.)
+2. QoreBit opens on **Settings**:
+   - **Claude** (needed): press **Install**, then **Sign in** and finish in your browser.
+   - **ChatGPT** (optional, for the GPT employees): press **Install**, then **Sign in** and choose
+     "Sign in with ChatGPT". If Node.js is missing, the app installs it first through winget.
+   - **Project folder**: press **Browse** and pick the folder the team works in.
+3. Type what you want in the chat. The manager hands out the work and you watch each
+   employee work on the right.
+
+**Hire more AIs:** press **Hire**. Each AI (Gemini, Grok, Muse) has a card with two buttons:
+**Install**, then **Sign in**. When it's ready it joins the team; the manager announces it in the
+chat with the position it's best at (Reviewer, Engineer, Idea person…). Nobody is replaced.
+
+**Save to GitHub:** press **Save to GitHub** at the top. Three steps: get the GitHub tools
+(one button), sign in to GitHub in your browser, and give the project a private home on GitHub.
+After that, **Save now** saves on demand, and QoreBit saves automatically after each finished
+task (you can turn that off). A `.gitignore` keeps files like `.env` off GitHub.
+
+**Plan usage:** the right side shows how much of your Claude and ChatGPT plans you've used,
+for the next few hours and for the week, and when each resets. It's read from the Claude and
+Codex apps themselves and costs nothing.
 
 **Where your things live:** settings, your own `team.toml` and conversation logs are in
-`%APPDATA%\MixTeam`. **Edit team** opens your `team.toml`; after saving it, press **Check again**
-in Setup. Updating the app (installing a newer Setup) keeps them.
+`%APPDATA%\QoreBit`. **Edit the team file** (in Settings) opens your `team.toml`; after saving
+it, press **Check again**. Updates keep them.
 
 **What the manager can do in the app:** it reads your project and hands out work. It can't edit
 files or run commands itself, and it can't ask you for permission mid-task, so everything is
@@ -160,9 +172,11 @@ python -m pytest tests -q
 - `mixteam/cli.py`: runs a teammate's app.
 - `mixteam/team.py`, `mixteam/models.py`, `mixteam/tools.py`: team logic and API mode.
 - `run.py`: `check`, `link`, and the API-mode commands.
-- `MixTeam.pyw`: starts the desktop app (a window over a local server only it can talk to).
+- `QoreBit.pyw`: starts the desktop app (a window over a local server only it can talk to).
 - `desktop/`: the app: setup checks and installs (`apps.py`), the manager runner (`manager.py`),
-  the local server (`server.py`) and the window (`ui/index.html`).
-- `packaging/`: how the Windows installer is built (`build.py`, `MixTeam.iss`).
+  plan usage (`usage.py`), saving to GitHub (`github.py`), updates (`updater.py`), the local
+  server (`server.py`) and the window (`ui/`, with the Cormorant Garamond and Inter fonts under
+  the SIL Open Font License).
+- `packaging/`: how the Windows installer is built (`build.py`, `QoreBit.iss`).
 - `.github/workflows/windows-app.yml`: builds and tests the installer on Windows for every push
   and publishes it on the Releases page (the newest is always under "Latest").

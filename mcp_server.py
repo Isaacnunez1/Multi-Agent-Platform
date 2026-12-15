@@ -61,7 +61,11 @@ How to hand out work:
   closely, or have a cheaper employee review it and judge their findings.
 Employees have names (shown in quotes in team_members, e.g. Haiku Scout "Pip"). Use the
 employee's id (e.g. Haiku Scout) in delegate and consult, but call them by name when you talk to
-the user ("I asked Pip to look around"). When you report to the user, say who did what."""
+the user ("I asked Pip to look around"). When you report to the user, say who did what.
+Each employee also has a position (their job title, e.g. Reviewer, Debugger, Scout): the kind
+of work they excel at. Prefer the employee whose position fits the job. New hires ADD to the
+team: when someone new appears in team_members, find work that suits their position, and keep
+using everyone else as before. Nobody is ever replaced."""
 
 
 class JobBoard:
@@ -132,10 +136,11 @@ def build(workspace: Path, team_file: Path, log_dir: Path | None = None,
         agent = agent.strip()
         if agent in team.workers:
             return agent
-        base = agent.split('"')[0].split("(")[0].strip()
+        base = agent.split('"')[0].split("(")[0].split(",")[0].strip()
         if base in team.workers:
             return base
-        return nicknames.get(agent.strip('"').lower(), agent)
+        nick = agent.split(",")[0].strip().strip('"').lower()
+        return nicknames.get(nick, nicknames.get(agent.strip('"').lower(), agent))
 
     def check(agents: list[str]) -> str | None:
         unknown = [a for a in agents if a not in team.workers]

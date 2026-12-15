@@ -92,7 +92,7 @@ def test_mcp_server_end_to_end(tmp_path, fake_app):
 
     r = asyncio.run(scenario())
     assert r["tools"] == {"team_members", "delegate", "consult", "results"}
-    assert "Coder (cost 5; fakeai app; can edit files)" in r["members"] and "Unavailable: Missing" in r["members"]
+    assert "Coder, position: Engineer (cost 5; fakeai app; can edit files)" in r["members"] and "Unavailable: Missing" in r["members"]
     assert "Started job-1" in r["started"][0] and "Started job-2" in r["started"][1]
     assert "Unknown teammate" in r["bad"]
     assert "Coder did: piece 1" in r["done"] and "Coder did: piece 2" in r["done"]
@@ -109,7 +109,7 @@ def test_real_team_file_lists_cheapest_first(fake_app, monkeypatch):
     assert costs == sorted(costs) and conf.workers[0].name.startswith("Haiku")
     assert {s.plan for s in conf.workers} >= {"Claude plan", "ChatGPT plan"}
     from mixteam.team import roster_lines
-    assert roster_lines(conf.workers)[0].startswith('Haiku Clerk "Dot" (cost 1; uses Claude plan; claude app')
+    assert roster_lines(conf.workers)[0].startswith('Haiku Clerk "Dot", position: Clerk (cost 1; uses Claude plan; claude app')
     # Everyone has a name, a face and a personality, and benched employees sit out.
     assert all(s.nickname and s.personality and s.look.get("skin") for s in conf.workers)
     benched = cfg.load(ROOT / "team.toml", bench=["Opus"])

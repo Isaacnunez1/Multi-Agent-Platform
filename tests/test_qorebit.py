@@ -1,0 +1,118 @@
+"""QoreBit's newer parts: plan usage, saving to GitHub, hiring, and moving MixTeam's data."""
+
+import json
+import os
+import shutil
+import subprocess
+from pathlib import Path
+
+import pytest
+
+from desktop import github, paths, usage
+from mixteam import config as cfg
+
+
+def test_claude_usage_is_read_from_the_get_usage_answer():
+    data = {"subscription_type": "max_20x", "rate_limits": {
+        "five_hour": {"utilization": 42, "utilization_precise": 41.6, "resets_at": "2026-12-15T18:00:00Z"},
+        "seven_day": {"utilization": 9, "resets_at": "2026-12-20T00:00:00+00:00"},
+        "seven_day_oauth_apps": None}}
+    u = usage.parse_claude(data)
+    assert u["ok"] and u["plan"] == "Max 20X"
+    assert [(w["label"], w["used"]) for w in u["windows"]] == [("Next few hours", 41.6), ("This week", 9.0)]
+    assert u["windows"][0]["resets"] == pytest.approx(1797357600.0)
+    assert usage.parse_claude({"rate_limits": None}) == {"ok": False, "why": "no_plan", "plan": ""}
+
+
+def test_chatgpt_usage_is_read_from_codex_rate_limits():
+    result = {"rateLimits": {"planType": "pro", "primary": {"usedPercent": 73, "windowDurationMins": 300, "resetsAt": 1797357600},
+                             "secondary": {"usedPercent": 20, "windowDurationMins": 10080, "resetsAt": None}}}
+    u = usage.parse_codex(result)
+    assert u["ok"] and u["plan"] == "Pro"
+    assert [(w["label"], w["used"], w["resets"]) for w in u["windows"]] == [
+        ("Next few hours", 73.0, 1797357600.0), ("This week", 20.0, None)]
+    assert not usage.parse_codex({"rateLimits": {}})["ok"]
+
+
+def test_github_addresses():
+    assert github.web_url("https://github.com/me/my-app.git\n") == "https://github.com/me/my-app"
+    assert github.web_url("git@github.com:me/my-app.git") == "https://github.com/me/my-app"
+    assert github.web_url("https://gitlab.com/me/x.git") == ""
+    assert github.repo_name(Path("C:/code/My Cool Project!")) == "My-Cool-Project"
+
+
+@pytest.mark.skipif(not shutil.which("git"), reason="needs git")
+def test_saving_a_connected_project(tmp_path):
+    remote = tmp_path / "remote.git"
+    subprocess.run(["git", "init", "--bare", "-q", str(remote)], check=True)
+    project = tmp_path / "proj"
+    project.mkdir()
+    (project / "app.py").write_text("print('hi')\n")
+    (project / ".env").write_text("SECRET=1\n")
+    subprocess.run(["git", "init", "-q", "-b", "main", str(project)], check=True)
+    for k, v in (("user.name", "Test"), ("user.email", "t@example.com"), ("remote.origin.url", str(remote))):
+        subprocess.run(["git", "-C", str(project), "config", k, v], check=True)
+    subprocess.run(["git", "-C", str(project), "config", "remote.origin.fetch", "+refs/heads/*:refs/remotes/origin/*"], check=True)
+
+    gh = github.GitHub()
+    gh._first_commit(project)                       # adds a .gitignore that keeps .env out
+    assert ".env" in (project / ".gitignore").read_text()
+    out = gh._save(project, "First save")
+    assert out["message"] in ("Saved to GitHub.", "Everything was already saved.")
+    files = subprocess.run(["git", "--git-dir", str(remote), "ls-tree", "-r", "--name-only", "main"],
+                           capture_output=True, text=True, check=True).stdout.split()
+    assert "app.py" in files and ".env" not in files
+
+    (project / "app.py").write_text("print('bye')\n")
+    st = gh.project_status(project)
+    assert st["is_repo"] and st["changes"] == 1
+    assert gh.save_now_blocking(str(project), "QoreBit: change greeting") == "Saved to GitHub."
+    log = subprocess.run(["git", "--git-dir", str(remote), "log", "-1", "--format=%s", "main"],
+                         capture_output=True, text=True, check=True).stdout.strip()
+    assert log == "QoreBit: change greeting"
+    assert gh.save_now_blocking(str(project), "nothing new") == ""   # nothing to save: stays quiet
+
+
+def test_new_hires_get_a_position_and_nobody_is_replaced(tmp_path):
+    assert cfg.position_for("Independent reviewer: catches what the others miss") == "Reviewer"
+    assert cfg.position_for("Writes features") == "Engineer"
+    assert cfg.default_look("X") == cfg.default_look("X")
+
+    home = tmp_path / "home"
+    home.mkdir()
+    (home / "team.toml").write_text('[[agents]]\nname = "Old"\nabout = "edits"\ncli = ["python3"]\nstdin = true\n')
+    from desktop.server import App
+    a = App(home)
+    a.check_hires(a.team())                         # first start: everyone here is already on the team
+    assert a.settings["hired"] == ["Old"] and not [e for e in a.feed.items if e["type"] == "hired"]
+
+    (home / "team.toml").write_text('[[agents]]\nname = "Old"\nabout = "edits"\ncli = ["python3"]\nstdin = true\n'
+                                    '[[agents]]\nname = "New"\nabout = "Reviews code"\ncli = ["python3"]\nstdin = true\n')
+    team = a.team()
+    assert sorted(e["name"] for e in team["employees"]) == ["New", "Old"]
+    a.check_hires(team)
+    hired = [e for e in a.feed.items if e["type"] == "hired"]
+    assert [(e["name"], e["title"]) for e in hired] == [("New", "Reviewer")]
+    a.check_hires(a.team())                         # announced once
+    assert len([e for e in a.feed.items if e["type"] == "hired"]) == 1
+    assert sorted(a.settings["hired"]) == ["New", "Old"]
+
+
+def test_mixteam_data_moves_to_qorebit(tmp_path):
+    old, new = tmp_path / "MixTeam", tmp_path / "QoreBit"
+    (old / "runs").mkdir(parents=True)
+    (old / "window").mkdir()
+    (old / "settings.json").write_text(json.dumps({"project": "C:/x"}))
+    paths.migrate(old, new)
+    assert json.loads((new / "settings.json").read_text())["project"] == "C:/x"
+    assert (new / "runs").is_dir() and not (new / "window").exists()
+    (new / "settings.json").write_text("{}")
+    paths.migrate(old, new)                         # only once
+    assert (new / "settings.json").read_text() == "{}"
+
+
+def test_every_ai_has_an_install_and_sign_in():
+    from desktop import apps
+    for name in apps.APPS:
+        assert apps.install_steps(name) if os.name == "nt" or shutil.which("npm") or name in ("claude", "muse") else True
+        assert apps.APPS[name]["title"] and apps.APPS[name]["who"]

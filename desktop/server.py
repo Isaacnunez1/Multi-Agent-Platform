@@ -17,7 +17,9 @@ from urllib.parse import parse_qs, urlparse
 from mixteam import config as cfg
 
 from . import apps
+from .github import GitHub
 from .manager import Feed, Manager
+from .usage import Usage
 from .updater import Updater, run_installer_after_exit
 from .paths import UI, WINDOWS, data_dir, team_file
 
@@ -35,7 +37,8 @@ class App:
         self.home = home or data_dir()
         self.home.mkdir(parents=True, exist_ok=True)
         self.settings_file = self.home / "settings.json"
-        self.settings = {"model": "claude-opus-5-5", "effort": "high", "project": "", "recent": [], "bench": []}
+        self.settings = {"model": "claude-opus-5-5", "effort": "high", "project": "", "recent": [], "bench": [],
+                         "autosave": True}
         if self.settings_file.exists():
             try:
                 self.settings.update(json.loads(self.settings_file.read_text(encoding="utf-8")))
@@ -45,11 +48,14 @@ class App:
         self.feed = Feed()
         self.manager = Manager(self.feed, self.settings, self.team_file, self.home / "runs")
         self.installer = apps.Installer()
+        self.github = GitHub()
+        self.usage = Usage()
+        self.manager.after_turn = self._after_turn
         self.apps_cache: dict | None = None
         self.token = secrets.token_urlsafe(24)
         self.last_ping = time.time()
-        self.quit_event = threading.Event()   # set when MixTeam should close (e.g. to update)
-        self.window = None                     # the window's process, when MixTeam opened one
+        self.quit_event = threading.Event()   # set when QoreBit should close (e.g. to update)
+        self.window = None                     # the window's process, when QoreBit opened one
         self.updater = Updater(self._install_and_quit)
 
     def start_update_checks(self) -> None:
@@ -59,6 +65,33 @@ class App:
                 self.updater.check()
                 self.quit_event.wait(6 * 3600)
         threading.Thread(target=loop, daemon=True).start()
+
+    def _after_turn(self, text: str, ok: bool) -> None:
+        self.usage.refresh(force=True)
+        project = self.settings.get("project")
+        if ok and project and self.settings.get("autosave", True):
+            words = " ".join(text.split())
+            said = self.github.save_now_blocking(project, "QoreBit: " + (words[:70] + ("…" if len(words) > 70 else "")))
+            if said:
+                self.feed.add("saved", text=said, url=self.github.snapshot().get("url", ""))
+
+    def check_hires(self, team: dict) -> None:
+        """Welcomes employees who just became available (their AI was installed). They join the
+        team in the position they're best at; nobody is replaced."""
+        here = [e["name"] for e in team.get("employees", [])]
+        if "hired" not in self.settings:     # first start: everyone already here is on the team
+            self.settings["hired"] = here
+            self.save()
+            return
+        new = [e for e in team.get("employees", []) if e["name"] not in self.settings["hired"]]
+        if not new:
+            return
+        boss = team.get("manager", {}).get("nickname", "Claude")
+        for e in new:
+            self.feed.add("hired", name=e["name"], nickname=e["nickname"], title=e["title"], look=e["look"],
+                          about=e["about"], by=boss)
+        self.settings["hired"] = sorted(set(self.settings["hired"]) | {e["name"] for e in new})
+        self.save()
 
     def _install_and_quit(self, installer: Path) -> None:
         run_installer_after_exit(installer)
@@ -87,13 +120,34 @@ class App:
                       "read_only": s.read_only, "on_break": s.name in bench} for s in conf.workers]
         employees.sort(key=lambda e: e["on_break"])  # keeps cheapest-first within each group
         return {"employees": employees, "skipped": conf.skipped, "file": str(self.team_file),
-                "manager": cfg.personas().get("manager", {})}
+                "manager": cfg.personas().get("manager", {}), "by_app": self.people_by_app()}
+
+    def people_by_app(self) -> dict:
+        """Who each AI app brings to the team (installed or not), for the Hire screen."""
+        import tomllib
+        try:
+            raw = tomllib.loads(self.team_file.read_text(encoding="utf-8"))
+        except Exception:
+            return {}
+        people, out = cfg.personas(), {}
+        for a in raw.get("agents", []):
+            if not a.get("cli"):
+                continue
+            p = {**people.get(a["name"], {}), **{k: a[k] for k in cfg.PERSONA_KEYS if k in a}}
+            out.setdefault(a["cli"][0], []).append({
+                "name": a["name"], "nickname": p.get("nickname") or a["name"],
+                "title": p.get("title") or cfg.position_for(a.get("about", "")),
+                "look": p.get("look") or cfg.default_look(a["name"]), "about": a.get("about", "")})
+        return out
 
     def state(self) -> dict:
         if self.apps_cache is None:
             self.apps_cache = apps.all_status()
+        team = self.team()
+        self.check_hires(team)
+        self.usage.refresh()
         return {"settings": self.settings, "efforts": EFFORTS, "busy": self.manager.busy,
-                "team": self.team(), "apps": self.apps_cache, "installs": self.installer.snapshot(),
+                "team": team, "apps": self.apps_cache, "usage": self.usage.snapshot(), "installs": self.installer.snapshot(),
                 "windows": WINDOWS, "data_dir": str(self.home), "update": self.updater.snapshot()}
 
     # -- actions ------------------------------------------------------------------
@@ -153,11 +207,39 @@ class App:
         if path == "/api/settings":
             if body.get("effort") in EFFORTS:
                 self.settings["effort"] = body["effort"]
+            if "autosave" in body:
+                self.settings["autosave"] = bool(body["autosave"])
             self.save()
             return {"settings": self.settings}
         if path == "/api/apps/refresh":
             self.apps_cache = apps.all_status()
-            return {"apps": self.apps_cache}
+            team = self.team()
+            self.check_hires(team)
+            return {"apps": self.apps_cache, "team": team}
+        if path == "/api/usage":
+            self.usage.refresh(force=bool(body.get("force")))
+            return {"usage": self.usage.snapshot()}
+        if path == "/api/github/status":
+            return {"github": self.github.status(self.settings.get("project"))}
+        if path == "/api/github/install":
+            self.github.install_tools()
+            return {"ok": True}
+        if path == "/api/github/signin":
+            return {"message": self.github.sign_in()}
+        if path == "/api/github/connect":
+            self.github.connect(self.settings.get("project", ""), str(body.get("name", "")),
+                                private=body.get("private", True) is not False)
+            return {"ok": True}
+        if path == "/api/github/save":
+            self.github.save(self.settings.get("project", ""), str(body.get("message", "")))
+            return {"ok": True}
+        if path == "/api/github/open":
+            url = str(body.get("url", ""))
+            if not url.startswith("https://github.com/"):
+                raise ValueError("Not a GitHub address.")
+            import webbrowser
+            webbrowser.open(url)
+            return {"ok": True}
         if path == "/api/apps/install":
             name = str(body.get("app"))
             if name not in apps.APPS:
@@ -219,6 +301,13 @@ def make_server(app: App, port: int = 0) -> ThreadingHTTPServer:
                 return self.send(200, (UI / "faces.js").read_bytes(), "text/javascript; charset=utf-8")
             if url.path == "/icon.svg":
                 return self.send(200, (UI / "icon.svg").read_bytes(), "image/svg+xml")
+            if url.path.startswith("/assets/"):
+                name = url.path.removeprefix("/assets/")
+                f = UI / "assets" / name
+                kinds = {".woff2": "font/woff2", ".jpg": "image/jpeg", ".svg": "image/svg+xml"}
+                if "/" not in name and "\\" not in name and f.suffix in kinds and f.is_file():
+                    return self.send(200, f.read_bytes(), kinds[f.suffix])
+                return self.json(404, {"error": "not found"})
             if not self.allowed():
                 return self.json(403, {"error": "forbidden"})
             app.last_ping = time.time()
@@ -229,7 +318,9 @@ def make_server(app: App, port: int = 0) -> ThreadingHTTPServer:
                     since = int(parse_qs(url.query).get("since", ["0"])[0])
                     return self.json(200, {"events": app.feed.since(since), "busy": app.manager.busy,
                                            "installs": app.installer.snapshot(),
-                                           "update": app.updater.snapshot()})
+                                           "update": app.updater.snapshot(),
+                                           "usage": app.usage.snapshot(),
+                                           "github_job": app.github.snapshot()})
             except Exception as e:
                 return self.json(500, {"error": f"{type(e).__name__}: {e}"})
             return self.json(404, {"error": "not found"})

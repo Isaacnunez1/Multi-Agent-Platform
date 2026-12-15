@@ -28,30 +28,33 @@ jobs:
         shell: pwsh
         run: |
           $v = if ($env:GITHUB_REF_TYPE -eq 'tag') { $env:GITHUB_REF_NAME.TrimStart('v') } else { "0.1.$env:GITHUB_RUN_NUMBER" }
-          "MIXTEAM_VERSION=$v" >> $env:GITHUB_ENV
+          "QOREBIT_VERSION=$v" >> $env:GITHUB_ENV
 
       - name: Build the app folder (embedded Python + app)
         run: python packaging/build.py
 
       - name: Self-test the built app
-        run: build\MixTeam\python\python.exe build\MixTeam\app\MixTeam.pyw --selftest
+        run: build\QoreBit\python\python.exe build\QoreBit\app\QoreBit.pyw --selftest
         env:
-          MIXTEAM_HOME: ${{ runner.temp }}\mixteam-home
+          QOREBIT_HOME: ${{ runner.temp }}\qorebit-home
 
       - name: Make the installer and the portable zip
         shell: pwsh
         run: |
-          $v = $env:MIXTEAM_VERSION
+          $v = $env:QOREBIT_VERSION
           $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
           if (-not (Test-Path $iscc)) { choco install innosetup -y --no-progress }
-          & $iscc packaging\MixTeam.iss
+          & $iscc packaging\QoreBit.iss
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          Compress-Archive -Path build\MixTeam\* -DestinationPath "dist\MixTeam-portable-$v.zip"
+          Compress-Archive -Path build\QoreBit\* -DestinationPath "dist\QoreBit-portable-$v.zip"
+          # MixTeam 0.1.4 and 0.1.5 update from an installer named MixTeam-Setup: give them a copy,
+          # so they update themselves straight into QoreBit.
+          Copy-Item "dist\QoreBit-Setup-$v.exe" "dist\MixTeam-Setup-$v.exe"
           Get-ChildItem dist
 
       - uses: actions/upload-artifact@v4
         with:
-          name: MixTeam-windows
+          name: QoreBit-windows
           path: dist/*
 
       # Every push (and every v* tag) becomes a release, so the newest installer is always at
@@ -62,10 +65,10 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          $tag = "v$env:MIXTEAM_VERSION"
-          $notes = "Download MixTeam-Setup-$env:MIXTEAM_VERSION.exe and run it. The first time, Windows may say it protected your PC: click More info, then Run anyway. Updating keeps your settings and team."
+          $tag = "v$env:QOREBIT_VERSION"
+          $notes = "Download QoreBit-Setup-$env:QOREBIT_VERSION.exe and run it (MixTeam-Setup is the same installer, for older versions updating themselves). The first time, Windows may say it protected your PC: click More info, then Run anyway. Updating keeps your settings and team."
           if ($env:GITHUB_REF_TYPE -eq 'tag') {
-            gh release create $tag (Get-ChildItem dist).FullName --title "MixTeam $env:MIXTEAM_VERSION" --notes $notes
+            gh release create $tag (Get-ChildItem dist).FullName --title "QoreBit $env:QOREBIT_VERSION" --notes $notes
           } else {
-            gh release create $tag (Get-ChildItem dist).FullName --target $env:GITHUB_SHA --latest --title "MixTeam $env:MIXTEAM_VERSION" --notes $notes
+            gh release create $tag (Get-ChildItem dist).FullName --target $env:GITHUB_SHA --latest --title "QoreBit $env:QOREBIT_VERSION" --notes $notes
           }

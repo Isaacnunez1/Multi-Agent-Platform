@@ -1,0 +1,237 @@
+"""Saving projects to GitHub, in plain steps: get the tools, sign in, connect, save.
+
+Uses Git and the GitHub app for the command line (gh). Signing in happens in the browser
+on github.com; QoreBit never sees a password or a key. Projects are created private.
+"""
+
+import re
+import shutil
+import subprocess
+import threading
+from pathlib import Path
+
+from .apps import NEW_CONSOLE, NO_WINDOW, run
+from .paths import WINDOWS, refresh_path
+
+GITIGNORE = """# Added by QoreBit so private or bulky files aren't saved to GitHub.
+.env
+.env.*
+*.key
+*.pem
+secrets*
+node_modules/
+__pycache__/
+*.pyc
+.venv/
+venv/
+dist/
+build/
+*.log
+.DS_Store
+Thumbs.db
+"""
+
+
+def _git(project: Path, *args: str, timeout: int = 120) -> subprocess.CompletedProcess:
+    return run([shutil.which("git") or "git", "-C", str(project), *args], timeout=timeout)
+
+
+def _gh(*args: str, cwd: Path | None = None, timeout: int = 120) -> subprocess.CompletedProcess:
+    return subprocess.run([shutil.which("gh") or "gh", *args], capture_output=True, text=True,
+                          encoding="utf-8", errors="replace", timeout=timeout, stdin=subprocess.DEVNULL,
+                          creationflags=NO_WINDOW, cwd=cwd)
+
+
+def web_url(remote: str) -> str:
+    """https://github.com/owner/repo from any GitHub remote address."""
+    m = re.search(r"github\.com[:/]+([^/\s]+)/([^/\s]+?)(?:\.git)?/?$", remote.strip())
+    return f"https://github.com/{m.group(1)}/{m.group(2)}" if m else ""
+
+
+def repo_name(folder: Path) -> str:
+    name = re.sub(r"[^A-Za-z0-9._-]+", "-", folder.name).strip("-.") or "my-project"
+    return name[:90]
+
+
+class GitHub:
+    def __init__(self):
+        self.lock = threading.Lock()
+        self.job = {"state": "idle", "log": "", "what": ""}
+        self.setup_done = False
+
+    # -- status ----------------------------------------------------------------------
+    def status(self, project: str | None) -> dict:
+        refresh_path()
+        info = {"git": bool(shutil.which("git")), "gh": bool(shutil.which("gh")), "signed_in": False,
+                "user": "", "project": None, "job": self.snapshot()}
+        if info["gh"]:
+            try:
+                out = _gh("auth", "status", "--hostname", "github.com", timeout=30)
+                text = (out.stdout or "") + (out.stderr or "")
+                info["signed_in"] = out.returncode == 0
+                m = re.search(r"account (\S+)", text) or re.search(r"as (\S+)", text)
+                info["user"] = m.group(1).strip("()") if (m and info["signed_in"]) else ""
+            except Exception:
+                pass
+        if info["signed_in"] and info["git"] and not self.setup_done:
+            try:  # lets plain `git push` use the GitHub sign-in
+                _gh("auth", "setup-git", "--hostname", "github.com", timeout=30)
+                self.setup_done = True
+            except Exception:
+                pass
+        if project and info["git"] and Path(project).is_dir():
+            info["project"] = self.project_status(Path(project))
+        return info
+
+    def project_status(self, project: Path) -> dict:
+        st = {"folder": project.name, "suggested": repo_name(project), "is_repo": False, "url": "",
+              "changes": 0, "last_saved": "", "ahead": 0}
+        if _git(project, "rev-parse", "--is-inside-work-tree").stdout.strip() != "true":
+            return st
+        st["is_repo"] = True
+        st["url"] = web_url(_git(project, "remote", "get-url", "origin").stdout)
+        st["changes"] = len([l for l in _git(project, "status", "--porcelain").stdout.splitlines() if l.strip()])
+        st["last_saved"] = _git(project, "log", "-1", "--format=%cr").stdout.strip()
+        ahead = _git(project, "rev-list", "--count", "@{u}..HEAD")
+        st["ahead"] = int(ahead.stdout.strip()) if ahead.returncode == 0 and ahead.stdout.strip().isdigit() else 0
+        return st
+
+    def snapshot(self) -> dict:
+        with self.lock:
+            return dict(self.job)
+
+    # -- actions (each runs in the background; the screen polls the job) ------------
+    def _start(self, what: str, fn, *args) -> None:
+        with self.lock:
+            if self.job["state"] == "running":
+                raise ValueError("GitHub is still busy with the last step. One moment.")
+            self.job = {"state": "running", "log": "", "what": what, "url": ""}
+        threading.Thread(target=self._wrap, args=(fn, args), daemon=True).start()
+
+    def _wrap(self, fn, args) -> None:
+        try:
+            result = fn(*args) or {}
+            with self.lock:
+                self.job.update(state="done", **result)
+        except Exception as e:
+            with self.lock:
+                self.job.update(state="failed", message=str(e)[:600])
+
+    def _log(self, text: str) -> None:
+        with self.lock:
+            self.job["log"] = (self.job["log"] + text + "\n")[-4000:]
+
+    def _step(self, proc: subprocess.CompletedProcess, what: str) -> str:
+        out = ((proc.stdout or "") + (proc.stderr or "")).strip()
+        self._log(out)
+        if proc.returncode != 0:
+            raise RuntimeError(f"{what} didn't work: {out[-400:] or 'no details'}")
+        return out
+
+    def install_tools(self) -> None:
+        if not WINDOWS:
+            raise ValueError("Install git and gh (https://cli.github.com) from your package manager.")
+        self._start("install", self._install)
+
+    def _install(self) -> dict:
+        for tool, pkg in (("git", "Git.Git"), ("gh", "GitHub.cli")):
+            refresh_path()
+            if shutil.which(tool):
+                continue
+            if not shutil.which("winget"):
+                raise RuntimeError("Windows' app installer (winget) is missing. Install 'App Installer' "
+                                   "from the Microsoft Store, then try again.")
+            self._log(f"Installing {pkg}…")
+            self._step(run(["winget", "install", "-e", "--id", pkg, "--accept-source-agreements",
+                            "--accept-package-agreements", "--silent"], timeout=900), f"Installing {tool}")
+        refresh_path()
+        return {"message": "GitHub tools are installed."}
+
+    def sign_in(self) -> str:
+        refresh_path()
+        gh = shutil.which("gh")
+        if not gh:
+            raise ValueError("Install the GitHub tools first (step 1).")
+        args = [gh, "auth", "login", "--hostname", "github.com", "--git-protocol", "https", "--web"]
+        if WINDOWS:
+            subprocess.Popen(args, creationflags=NEW_CONSOLE)
+            return ("A small window opened with a one-time code. Press Enter there, then paste the code "
+                    "on the GitHub page in your browser and approve. Come back here when it says done.")
+        return "Open a terminal and run: gh auth login --web"
+
+    def connect(self, project: str, name: str, private: bool = True) -> None:
+        folder = Path(project or "")
+        if not folder.is_dir():
+            raise ValueError("Choose a project folder first.")
+        name = repo_name(Path(name.strip() or folder.name))
+        self._start("connect", self._connect, folder, name, private)
+
+    def _ensure_identity(self, folder: Path) -> None:
+        """Commits need a name and email: use the GitHub account's private noreply address."""
+        if _git(folder, "config", "user.email").stdout.strip():
+            return
+        out = _gh("api", "user", "--jq", '.login + " " + (.id|tostring)', timeout=30)
+        parts = out.stdout.split()
+        if out.returncode != 0 or len(parts) != 2:
+            raise RuntimeError("Couldn't read your GitHub account name. Sign in again (step 2).")
+        login, uid = parts
+        _git(folder, "config", "user.name", login)
+        _git(folder, "config", "user.email", f"{uid}+{login}@users.noreply.github.com")
+
+    def _first_commit(self, folder: Path) -> None:
+        if _git(folder, "rev-parse", "--is-inside-work-tree").stdout.strip() != "true":
+            self._step(_git(folder, "init", "-b", "main"), "Preparing the folder")
+        ignore = folder / ".gitignore"
+        if not ignore.exists():
+            ignore.write_text(GITIGNORE, encoding="utf-8")
+        self._ensure_identity(folder)
+        _git(folder, "add", "-A")
+        if _git(folder, "rev-parse", "--verify", "HEAD").returncode != 0 or _git(folder, "status", "--porcelain").stdout.strip():
+            self._step(_git(folder, "commit", "--allow-empty", "-m", "First save from QoreBit"), "Saving")
+
+    def _connect(self, folder: Path, name: str, private: bool) -> dict:
+        self._first_commit(folder)
+        remote = _git(folder, "remote", "get-url", "origin").stdout.strip()
+        if remote:
+            self._step(_git(folder, "push", "-u", "origin", "HEAD", timeout=600), "Uploading")
+            return {"url": web_url(remote), "message": "Saved to GitHub."}
+        self._step(_gh("repo", "create", name, "--private" if private else "--public", "--source", ".",
+                       "--remote", "origin", "--push", cwd=folder, timeout=600), "Creating the GitHub home")
+        url = web_url(_git(folder, "remote", "get-url", "origin").stdout)
+        return {"url": url, "message": f"Your project now has a {'private ' if private else ''}home on GitHub."}
+
+    def save(self, project: str, message: str = "") -> None:
+        folder = Path(project or "")
+        if not folder.is_dir():
+            raise ValueError("Choose a project folder first.")
+        self._start("save", self._save, folder, message)
+
+    def _save(self, folder: Path, message: str) -> dict:
+        if not _git(folder, "remote", "get-url", "origin").stdout.strip():
+            raise RuntimeError("This project isn't connected to GitHub yet.")
+        self._ensure_identity(folder)
+        _git(folder, "add", "-A")
+        changed = bool(_git(folder, "status", "--porcelain").stdout.strip())
+        if changed:
+            msg = (message.strip() or "Saved from QoreBit")[:200]
+            self._step(_git(folder, "commit", "-m", msg), "Saving")
+        self._step(_git(folder, "push", "-u", "origin", "HEAD", timeout=600), "Uploading")
+        url = web_url(_git(folder, "remote", "get-url", "origin").stdout)
+        return {"url": url, "message": "Saved to GitHub." if changed else "Everything was already saved."}
+
+    def save_now_blocking(self, project: str, message: str) -> str:
+        """Auto-save after a task: runs right away, quietly. Returns what happened."""
+        folder = Path(project)
+        if not (shutil.which("git") and folder.is_dir()):
+            return ""
+        if not _git(folder, "remote", "get-url", "origin").stdout.strip():
+            return ""
+        if not _git(folder, "status", "--porcelain").stdout.strip():
+            return ""
+        with self.lock:
+            if self.job["state"] == "running":
+                return ""
+            self.job = {"state": "running", "log": "", "what": "autosave", "url": ""}
+        self._wrap(self._save, (folder, message))
+        job = self.snapshot()
+        return job.get("message", "") if job["state"] == "done" else "Auto-save to GitHub didn't work: " + job.get("message", "")

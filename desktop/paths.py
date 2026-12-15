@@ -11,16 +11,35 @@ UI = Path(__file__).resolve().parent / "ui"
 WINDOWS = os.name == "nt"
 
 
+APP_NAME = "QoreBit"
+
+
 def data_dir() -> Path:
-    """Per-user data: settings, the user's team.toml, conversation logs."""
-    if os.environ.get("MIXTEAM_HOME"):
-        d = Path(os.environ["MIXTEAM_HOME"])
+    """Per-user data: settings, the user's team.toml, conversation logs. The app was called
+    MixTeam before: its data moves over the first time QoreBit starts."""
+    custom = os.environ.get("QOREBIT_HOME") or os.environ.get("MIXTEAM_HOME")
+    if custom:
+        d = Path(custom)
     elif WINDOWS:
-        d = Path(os.environ.get("APPDATA", Path.home())) / "MixTeam"
+        base = Path(os.environ.get("APPDATA", Path.home()))
+        d = base / "QoreBit"
+        migrate(base / "MixTeam", d)
     else:
-        d = Path(os.environ.get("XDG_CONFIG_HOME", Path.home() / ".config")) / "mixteam"
+        base = Path(os.environ.get("XDG_CONFIG_HOME", Path.home() / ".config"))
+        d = base / "qorebit"
+        migrate(base / "mixteam", d)
     d.mkdir(parents=True, exist_ok=True)
     return d
+
+
+def migrate(old: Path, new: Path) -> None:
+    """Copies the old MixTeam settings, team and logs into the new folder (once)."""
+    if new.exists() or not old.is_dir():
+        return
+    try:
+        shutil.copytree(old, new, ignore=shutil.ignore_patterns("window", "running.json", "crash.log"))
+    except OSError:
+        pass
 
 
 def team_file(home: Path | None = None) -> Path:
@@ -63,8 +82,12 @@ def refresh_path() -> None:
     """Pick up apps installed after this app started (installers change PATH for new
     processes only), plus the usual install folders of Claude Code, Node.js and npm."""
     home = Path.home()
-    extra = [str(home / ".local" / "bin")]
+    extra = [str(home / ".local" / "bin"), str(home / ".grok" / "bin"), str(home / ".muse" / "bin")]
     if WINDOWS:
+        local = Path(os.environ.get("LOCALAPPDATA", home / "AppData" / "Local"))
+        extra += [str(Path(os.environ.get("ProgramFiles", r"C:\Program Files")) / "Git" / "cmd"),
+                  str(Path(os.environ.get("ProgramFiles", r"C:\Program Files")) / "GitHub CLI"),
+                  str(local / "Programs" / "Git" / "cmd"), str(local / "Programs" / "muse" / "bin")]
         extra += _registry_path()
         extra += [str(Path(os.environ.get("APPDATA", home)) / "npm"),
                   str(Path(os.environ.get("ProgramFiles", r"C:\Program Files")) / "nodejs")]

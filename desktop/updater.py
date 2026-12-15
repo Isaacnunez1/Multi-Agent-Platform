@@ -2,7 +2,7 @@
 
 The installed app knows its version from app/VERSION (written when the installer is built).
 A newer release's installer is downloaded, checked against the SHA-256 that GitHub publishes
-for it, then run silently after MixTeam closes; the installer reopens MixTeam when it's done.
+for it, then run silently after QoreBit closes; the installer reopens QoreBit when it's done.
 """
 
 import hashlib
@@ -23,7 +23,7 @@ RELEASES_PAGE = f"https://github.com/{REPO}/releases/latest"
 
 
 def latest_url() -> str:
-    return os.environ.get("MIXTEAM_UPDATE_URL") or f"https://api.github.com/repos/{REPO}/releases/latest"
+    return os.environ.get("QOREBIT_UPDATE_URL") or f"https://api.github.com/repos/{REPO}/releases/latest"
 
 
 def current_version() -> str:
@@ -36,7 +36,7 @@ def parse(version: str) -> tuple[int, ...]:
 
 
 def fetch(url: str, timeout: int = 20):
-    req = urllib.request.Request(url, headers={"User-Agent": "MixTeam-updater",
+    req = urllib.request.Request(url, headers={"User-Agent": "QoreBit-updater",
                                                "Accept": "application/vnd.github+json"})
     return urllib.request.urlopen(req, timeout=timeout)
 
@@ -70,7 +70,7 @@ class Updater:
                 release = json.loads(r.read())
             tag = str(release.get("tag_name", ""))
             asset = next((a for a in release.get("assets", [])
-                          if a.get("name", "").startswith("MixTeam-Setup") and a["name"].endswith(".exe")), None)
+                          if a.get("name", "").startswith("QoreBit-Setup") and a["name"].endswith(".exe")), None)
             newer = bool(tag) and parse(tag) > parse(self.info["current"])
             self.asset = asset
             self._set(state="idle", latest=tag.lstrip("v"), available=bool(newer and asset),
@@ -95,7 +95,7 @@ class Updater:
     def _install(self) -> None:
         asset = self.asset
         try:
-            folder = Path(tempfile.mkdtemp(prefix="mixteam-update-"))
+            folder = Path(tempfile.mkdtemp(prefix="qorebit-update-"))
             target = folder / asset["name"]
             digest = hashlib.sha256()
             total, done = int(asset.get("size") or 0), 0
@@ -121,9 +121,9 @@ class Updater:
 
 
 def run_installer_after_exit(installer: Path) -> None:
-    """Starts the installer a few seconds from now, from a process outside MixTeam's folder,
-    so MixTeam can close first and its files can be replaced. The installer runs silently
-    and reopens MixTeam when it finishes."""
+    """Starts the installer a few seconds from now, from a process outside QoreBit's folder,
+    so QoreBit can close first and its files can be replaced. The installer runs silently
+    and reopens QoreBit when it finishes."""
     path = str(installer).replace("'", "''")
     script = (f"Start-Sleep -Seconds 3; Start-Process -FilePath '{path}' "
               "-ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART','/CLOSEAPPLICATIONS'")
