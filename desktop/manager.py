@@ -104,6 +104,7 @@ class Manager:
         self.proc: subprocess.Popen | None = None
         self.thread: threading.Thread | None = None
         self.session_id: str | None = None
+        self.recap = ""       # a chat continued from another computer: what was said there, for Atlas's first turn
         self.chat_start = 0   # where this chat starts in the feed
         self.log_dir: Path | None = None
         self.stopping = False
@@ -150,7 +151,7 @@ class Manager:
         self.stop()
         if self.thread:
             self.thread.join(timeout=10)
-        self.session_id, self.log_dir = None, None
+        self.session_id, self.log_dir, self.recap = None, None, ""
         self.chat_start = self.feed.add("new_chat")["id"] + 1
 
     # -- who runs the team this turn ---------------------------------------------------
@@ -250,6 +251,9 @@ class Manager:
             except Exception:
                 pass
         ok = False
+        shown_text = text
+        if self.recap and not self.session_id and not self.room:
+            text = self.recap + text
         if self.leader() == "claude":
             ok, detail = self._run_claude(text, project)
             if not ok and not self.stopping and is_out_of_usage(detail) and shutil.which("codex"):
@@ -267,6 +271,9 @@ class Manager:
             ok, detail = self._run_codex(text, project)
         if not ok and not self.stopping and self.leader() == "codex":
             self._report(detail, backup=True)
+        if ok and self.session_id and not self.room:
+            self.recap = ""
+        text = shown_text
         self.feed.add("turn_done", seconds=round(time.time() - started), ok=ok)
         if self.after_turn:
             try:

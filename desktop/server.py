@@ -32,6 +32,7 @@ from .inbox import Inbox
 from .meetings import Meetings
 from .decisions import Decisions, from_text
 from .handbook import Handbook
+from . import sync as sync_mod
 from .manager import Feed, Manager
 from .usage import Usage
 from .updater import Updater, run_installer_after_exit
@@ -102,6 +103,7 @@ class App:
         self.manager.reset_hint = self._claude_resets
         self.manager.save_settings = self.save
         self.chats = Chats(self.home / "chats.json")
+        self.chats.machine = sync_mod.machine(self.home)["id"]
         self.history = History(self.home)
         self.preview = Preview()
         self.checkpoints = Checkpoints(self.home)
@@ -129,6 +131,7 @@ class App:
         self.quit_event = threading.Event()   # set when QoreBit should close (e.g. to update)
         self.window = None                     # the window's process, when QoreBit opened one
         self.updater = Updater(self._install_and_quit, self.home)
+        self.sync = sync_mod.Sync(self)
         try:
             autostart.apply(bool(self.settings.get("autostart", True)))
         except OSError:
@@ -141,6 +144,27 @@ class App:
                 self.updater.check()
                 self.quit_event.wait(6 * 3600)
         threading.Thread(target=loop, daemon=True).start()
+
+    def start_sync(self) -> None:
+        """Keeps this computer's QoreBit and your other computers' in step (when sync is on)."""
+        self.sync.start()
+
+    def after_sync(self, changed: set[str]) -> None:
+        """Another computer's work came in: show the newest copy of the open chat, and the
+        project's newest files."""
+        project = self.settings.get("project", "")
+        if self.manager.busy:
+            return
+        reopen = self.chats.current(project) in changed
+        if reopen:
+            self.manager.new_chat()
+            self.chats.restore(project, self.manager)
+        if changed:
+            self.feed.add("synced", reopened=reopen)
+        self.github.update_quietly(project)
+
+    def team_changed(self) -> None:
+        self.reload_team()
 
     def start_schedules(self) -> None:
         """Runs scheduled jobs when they come due (checked every 30 seconds, when the team is free)."""
@@ -279,6 +303,7 @@ class App:
                           safe=safe, message=message)
         if ok and not (safe and files):
             self._autosave(project, message)
+        self.sync.soon()
         for m in self.history.new_milestones():
             self.feed.add("milestone", **m)
         job, self.running_job = self.running_job, None
@@ -397,6 +422,10 @@ class App:
         self.manager.stop()
         self.preview.stop()
         self.chats.stash(self.settings.get("project", ""), self.manager)
+        if self.sync.account:      # what you did here is on your other computers too (give it a few seconds)
+            t = threading.Thread(target=self.sync.run_once, daemon=True)
+            t.start()
+            t.join(timeout=25)
         for name in list(self.signins.procs):
             self.signins.cancel(name)
         if self.window is not None and self.window.poll() is None:
@@ -473,7 +502,7 @@ class App:
         self.usage.refresh()
         return {"settings": self.settings, "efforts": EFFORTS, "busy": self.manager.busy,
                 "team": team, "apps": self.apps_cache, "usage": self.usage.snapshot(), "installs": self.installer.snapshot(),
-                "projects": self.projects(), "report": self.history.daily_report(), "chats": self.chat_list(), **self.meeting_state(), "run": self.run, "published": self.publisher.info(self.settings.get("project", "")), "inbox": str(self.inbox.inbox), "templates": {k: {"title": v["title"], "about": v["about"]} for k, v in starters.TEMPLATES.items()}, "windows": WINDOWS, "autostart_supported": autostart.supported(), "data_dir": str(self.home), "update": self.updater.snapshot()}
+                "projects": self.projects(), "report": self.history.daily_report(), "chats": self.chat_list(), **self.meeting_state(), "run": self.run, "published": self.publisher.info(self.settings.get("project", "")), "inbox": str(self.inbox.inbox), "templates": {k: {"title": v["title"], "about": v["about"]} for k, v in starters.TEMPLATES.items()}, "windows": WINDOWS, "autostart_supported": autostart.supported(), "data_dir": str(self.home), "update": self.updater.snapshot(), "sync": self.sync.snapshot()}
 
     # -- actions ------------------------------------------------------------------
     def set_project(self, path: str) -> dict:
@@ -491,6 +520,12 @@ class App:
         self.settings["project"] = str(folder)
         self.settings["recent"] = [str(folder)] + [r for r in self.settings.get("recent", []) if r != str(folder)][:11]
         self.save()
+        key = next((k for p, k in self.sync.places.away.items() if Path(p).resolve() == folder), "")
+        if key:        # a project from another computer just arrived here: its chats follow
+            self.chats.relink(key, str(folder))
+            if not self.manager.session_id and not self.chats.current(str(folder)):
+                self.chats.restore(str(folder), self.manager)
+        threading.Thread(target=self.github.update_quietly, args=(str(folder),), daemon=True).start()
         return {"project": str(folder), "projects": self.projects()}
 
     def _save_download(self, title: str, text: str, suffix: str = "") -> Path:
@@ -621,7 +656,19 @@ class App:
                              "then switch.")
         project = chat["project"]
         if not Path(project).is_dir():
-            raise ValueError(f"That chat's project folder ({project}) isn't on this PC anymore.")
+            key = chat.get("key") or self.sync.places.key(project)
+            found = self.sync.places.path(key, fresh=True) if key else ""
+            if found and Path(found).is_dir():
+                self.chats.relink(key, found)
+                project = found
+            elif key.startswith("gh:"):
+                return {"need_repo": key[3:], "name": key[3:].split("/")[-1], "chats": self.chat_list()}
+            else:
+                where = self.sync.snapshot()["others"].get(sync_mod.Places.computer(key), {}).get("name")
+                raise ValueError(f"This chat's project ({Path(project).name}) is on " +
+                                 (f"your other computer ({where})" if where else "another computer") +
+                                 " and isn't saved to GitHub yet. On that computer, open it and press Save to GitHub; "
+                                 "then it can come here.")
         self.chats.stash(current, self.manager)
         self.manager.new_chat()
         if project != current:
@@ -728,6 +775,17 @@ class App:
         if path == "/api/usage":
             self.usage.refresh(force=bool(body.get("force")))
             return {"usage": self.usage.snapshot()}
+        if path == "/api/sync":
+            return {"sync": self.sync.snapshot(), "github": self.github.status(None)}
+        if path == "/api/sync/on":
+            return {"sync": self.sync.turn_on(str(body.get("account", "")))}
+        if path == "/api/sync/off":
+            return {"sync": self.sync.turn_off()}
+        if path == "/api/sync/now":
+            if not self.sync.account:
+                raise ValueError("Turn on sync first.")
+            self.sync.soon()
+            return {"sync": self.sync.snapshot()}
         if path == "/api/github/status":
             return {"github": self.github.status(self.settings.get("project"))}
         if path == "/api/github/install":

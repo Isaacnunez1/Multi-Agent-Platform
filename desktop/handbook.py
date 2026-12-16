@@ -30,13 +30,15 @@ class Handbook:
         self.file = home / "handbook.json"
         self.lock = threading.Lock()
         try:
-            self.rules: list[dict] = json.loads(self.file.read_text(encoding="utf-8")).get("rules", [])
+            data = json.loads(self.file.read_text(encoding="utf-8"))
         except (OSError, ValueError):
-            self.rules = []
+            data = {}
+        self.rules: list[dict] = data.get("rules", [])
+        self.gone: dict = data.get("gone", {})      # deleted rules: id -> when (so sync doesn't bring them back)
 
     def _save(self) -> None:
         tmp = self.file.with_suffix(".tmp")
-        tmp.write_text(json.dumps({"rules": self.rules}, indent=1), encoding="utf-8")
+        tmp.write_text(json.dumps({"rules": self.rules, "gone": self.gone}, indent=1), encoding="utf-8")
         tmp.replace(self.file)
 
     def for_project(self, project: str) -> list[dict]:
@@ -60,6 +62,8 @@ class Handbook:
         with self.lock:
             gone = next((r for r in self.rules if r["id"] == rid), None)
             self.rules = [r for r in self.rules if r["id"] != rid]
+            if gone:
+                self.gone[rid] = time.time()
             self._save()
         return gone
 
@@ -70,6 +74,7 @@ class Handbook:
         with self.lock:
             if any(r["id"] == rule["id"] for r in self.rules):
                 return
+            self.gone.pop(str(rule["id"]), None)
             self.rules.append({"id": str(rule["id"]), "t": float(rule.get("t") or time.time()),
                                "text": clean(rule["text"]), "project": str(rule.get("project") or "")})
             self.rules.sort(key=lambda r: r["t"])
@@ -120,3 +125,28 @@ class Handbook:
             except OSError:
                 pass
         return changed
+
+    # -- sync ------------------------------------------------------------------------------
+    def export(self, key) -> dict:
+        with self.lock:
+            return {"rules": [{**r, "project": key(r["project"]) if r.get("project") else ""} for r in self.rules],
+                    "gone": self.gone}
+
+    def merge(self, theirs: dict, path) -> None:
+        if not isinstance(theirs, dict):
+            return
+        with self.lock:
+            for rid, t in (theirs.get("gone") or {}).items():
+                if float(t or 0) >= float(self.gone.get(rid) or 0):
+                    self.gone[rid] = float(t or 0)
+            known = {r["id"] for r in self.rules}
+            for r in theirs.get("rules") or []:
+                if isinstance(r, dict) and r.get("id") and r["id"] not in known and clean(r.get("text")):
+                    rt, gt = float(r.get("t") or 0), float(self.gone.get(r["id"]) or 0)
+                    if gt and gt >= rt:
+                        continue
+                    self.rules.append({"id": str(r["id"]), "t": rt, "text": clean(r["text"]),
+                                       "project": path(r["project"]) if r.get("project") else ""})
+                    known.add(r["id"])
+            self.rules = sorted((r for r in self.rules if r["id"] not in self.gone), key=lambda r: r["t"])
+            self._save()

@@ -37,6 +37,9 @@ def from_text(text: str) -> list[tuple[str, str]]:
     return out
 
 
+GONE = "_deleted"
+
+
 class Decisions:
     def __init__(self, home: Path):
         self.file = home / "decisions.json"
@@ -45,10 +48,11 @@ class Decisions:
             self.data = json.loads(self.file.read_text(encoding="utf-8"))
         except (OSError, ValueError):
             self.data = {}
+        self.gone: dict = self.data.pop(GONE, {})   # deleted decisions: id -> when (so sync doesn't bring them back)
 
     def _save(self) -> None:
         tmp = self.file.with_suffix(".tmp")
-        tmp.write_text(json.dumps(self.data, indent=1), encoding="utf-8")
+        tmp.write_text(json.dumps({**self.data, GONE: self.gone}, indent=1), encoding="utf-8")
         tmp.replace(self.file)
 
     def listing(self, project: str) -> list[dict]:
@@ -71,6 +75,7 @@ class Decisions:
     def delete(self, project: str, did: str) -> None:
         with self.lock:
             self.data[project] = [d for d in self.data.get(project, []) if d["id"] != did]
+            self.gone[did] = time.time()
             self._save()
 
     def reminder(self, project: str) -> str:
@@ -80,3 +85,28 @@ class Decisions:
         lines = "\n".join(f"- {d['decision']}" + (f" (why: {d['why']})" if d.get("why") else "") for d in items)
         return ("\n\nDECISIONS ALREADY MADE IN THIS PROJECT (newest first). Keep to them. If a request goes against one, "
                 "say so and ask before changing course:\n" + lines)
+
+    # -- sync ------------------------------------------------------------------------------
+    def export(self, key) -> dict:
+        with self.lock:
+            out: dict = {}
+            for project, items in self.data.items():
+                out.setdefault(key(project), []).extend(items)
+            return {"projects": out, "gone": self.gone}
+
+    def merge(self, theirs: dict, path) -> None:
+        if not isinstance(theirs, dict):
+            return
+        with self.lock:
+            for did, t in (theirs.get("gone") or {}).items():
+                self.gone[did] = max(float(t or 0), float(self.gone.get(did) or 0))
+            known = {d["id"] for items in self.data.values() for d in items}
+            for k, items in (theirs.get("projects") or {}).items():
+                for d in items if isinstance(items, list) else []:
+                    if isinstance(d, dict) and d.get("id") and d["id"] not in known and d["id"] not in self.gone:
+                        self.data.setdefault(path(k), []).append(d)
+                        known.add(d["id"])
+            for project in list(self.data):
+                self.data[project] = sorted((d for d in self.data[project] if d["id"] not in self.gone),
+                                            key=lambda d: d.get("t", 0))[-200:]
+            self._save()

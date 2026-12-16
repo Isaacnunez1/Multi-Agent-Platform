@@ -48,7 +48,18 @@ class Chats:
                                           "title": title_of(chat["messages"])}
                     data["current"][project] = cid
         data.setdefault("folders", [])   # Pinned: [{id, name}], in order
+        data.setdefault("gone", {})      # deleted chats and folders: id -> when (so sync doesn't bring them back)
+        data.setdefault("folders_u", 0)  # when Pinned's folders last changed
         self.data = data
+        self.machine = ""                # this computer's id: Atlas's memory of a chat lives on one computer
+        self.recap_for = None            # set by restore(): a chat from another computer, to recap for Atlas
+
+    @staticmethod
+    def _touch(chat: dict) -> None:
+        chat["u"] = time.time()
+
+    def _folders_changed(self) -> None:
+        self.data["folders_u"] = time.time()
 
     @property
     def chats(self) -> dict:
@@ -81,13 +92,19 @@ class Chats:
                 self.chats[cid] = {"id": cid, "project": project, "title": "", "created": time.time()}
                 self.data["current"][project] = cid
             chat = self.chats[cid]
-            chat.update(session_id=manager.session_id, messages=said[-300:], t=time.time())
+            said = said[-300:]
+            if chat.get("messages") == said and chat.get("session_id") == manager.session_id and chat.get("u"):
+                return                                  # nothing new: keep its time, so a newer copy elsewhere wins
+            chat.update(session_id=manager.session_id, messages=said, t=time.time(),
+                        machine=self.machine if manager.session_id else chat.get("machine", ""))
+            self._touch(chat)
             if not chat.get("renamed"):
                 chat["title"] = title_of(said)
             if len(self.chats) > MAX_CHATS:     # forget the oldest
                 loose = [c for c in self.chats.values() if c.get("pin") is None]   # pinned chats are kept
                 for old in sorted(loose, key=lambda c: c.get("t", 0))[:max(0, len(self.chats) - MAX_CHATS)]:
                     self.chats.pop(old["id"], None)
+                    self.data["gone"][old["id"]] = time.time()
             self._save()
 
     def restore(self, project: str, manager, chat_id: str | None = None) -> None:
@@ -99,7 +116,9 @@ class Chats:
         chat = self.chats.get(self.current(project) or "")
         if not chat:
             return
-        manager.session_id = chat.get("session_id")
+        here = not chat.get("machine") or not self.machine or chat.get("machine") == self.machine
+        manager.session_id = chat.get("session_id") if here else None
+        manager.recap = "" if here else recap(chat.get("messages", []))
         for m in chat.get("messages", []):
             manager.feed.add(m["type"], text=m.get("text", ""), restored=True)
 
@@ -111,6 +130,8 @@ class Chats:
     def delete(self, chat_id: str) -> dict | None:
         with self.lock:
             chat = self.chats.pop(chat_id, None)
+            if chat:
+                self.data["gone"][chat_id] = time.time()
             for p, cid in list(self.data["current"].items()):
                 if cid == chat_id:
                     self.data["current"].pop(p)
@@ -122,11 +143,17 @@ class Chats:
         with self.lock:
             if chat_id in self.chats and title:
                 self.chats[chat_id].update(title=title, renamed=True)
+                self._touch(self.chats[chat_id])
                 self._save()
 
     def listing(self) -> list[dict]:
         """Every chat, newest first, for the Recents list."""
+        here: dict[str, bool] = {}
+        for c in self.chats.values():
+            if c["project"] not in here:
+                here[c["project"]] = Path(c["project"]).is_dir()
         out = [{"id": c["id"], "project": c["project"], "project_name": Path(c["project"]).name or c["project"],
+                "away": not here[c["project"]],
                 "title": c.get("title") or "New chat", "t": c.get("t", 0),
                 "pin": c.get("pin"), "pin_order": c.get("pin_order", 0),
                 "count": sum(1 for m in c.get("messages", []) if m.get("type") == "you")}
@@ -156,6 +183,9 @@ class Chats:
                 mates.insert(at, chat)
                 for i, c in enumerate(mates):
                     c["pin_order"] = i
+                    self._touch(c)
+            if folder is None:
+                self._touch(chat)
             self._save()
 
     def new_folder(self, name: str) -> dict:
@@ -163,6 +193,7 @@ class Chats:
         with self.lock:
             f = {"id": secrets.token_hex(4), "name": name}
             self.folders.append(f)
+            self._folders_changed()
             self._save()
         return f
 
@@ -172,6 +203,7 @@ class Chats:
             for f in self.folders:
                 if f["id"] == folder_id and name:
                     f["name"] = name
+            self._folders_changed()
             self._save()
 
     def move_folder(self, folder_id: str, before: str | None) -> None:
@@ -182,6 +214,7 @@ class Chats:
             self.folders.remove(f)
             at = next((i for i, x in enumerate(self.folders) if x["id"] == before), len(self.folders))
             self.folders.insert(at, f)
+            self._folders_changed()
             self._save()
 
     def delete_folder(self, folder_id: str) -> None:
@@ -191,6 +224,8 @@ class Chats:
             for c in self.chats.values():
                 if c.get("pin") == folder_id:
                     c["pin"] = ""
+                    self._touch(c)
+            self._folders_changed()
             self._save()
 
     def has_chat(self, project: str) -> bool:
@@ -201,3 +236,80 @@ class Chats:
 
     def last_used(self, project: str) -> float:
         return max([c.get("t", 0) for c in self.chats.values() if c["project"] == project] or [0])
+
+    # -- sync: the same chats on every computer ------------------------------------------------
+    def export(self, key) -> dict:
+        """Every chat with its project as a name all computers understand (see sync.Places)."""
+        with self.lock:
+            chats = {}
+            for cid, c in self.chats.items():
+                c = dict(c)
+                c["project"] = c.get("key") if c.get("key") and not Path(c["project"]).is_dir() else key(c["project"])
+                c.pop("key", None)
+                c.setdefault("u", c.get("t", 0))
+                chats[cid] = c
+            return {"chats": chats, "folders": self.folders, "folders_u": self.data.get("folders_u", 0),
+                    "gone": self.data["gone"]}
+
+    def merge(self, theirs: dict, path, machine: str = "") -> set[str]:
+        """Takes in another computer's chats: the newer copy of each chat wins, deletions stick.
+        Returns the ids of chats that changed here."""
+        if not isinstance(theirs, dict):
+            return set()
+        changed: set[str] = set()
+        with self.lock:
+            gone = self.data["gone"]
+            for cid, t in (theirs.get("gone") or {}).items():
+                gone[cid] = max(float(t or 0), float(gone.get(cid) or 0))
+            for cid, c in (theirs.get("chats") or {}).items():
+                if not (isinstance(c, dict) and isinstance(c.get("messages", []), list)):
+                    continue
+                u = float(c.get("u") or c.get("t") or 0)
+                if float(gone.get(cid) or 0) >= u:
+                    continue
+                mine = self.chats.get(cid)
+                if mine and float(mine.get("u") or mine.get("t") or 0) >= u:
+                    continue
+                c = dict(c, id=cid, u=u, key=c.get("project", ""))
+                c["project"] = path(c["key"])
+                self.chats[cid] = c
+                changed.add(cid)
+            for cid, t in gone.items():
+                c = self.chats.get(cid)
+                if c and float(c.get("u") or c.get("t") or 0) <= float(t):
+                    self.chats.pop(cid)
+                    changed.add(cid)
+            if float(theirs.get("folders_u") or 0) > float(self.data.get("folders_u") or 0) \
+                    and isinstance(theirs.get("folders"), list):
+                self.data["folders"] = [{"id": str(f["id"]), "name": str(f.get("name", ""))[:40]}
+                                        for f in theirs["folders"] if isinstance(f, dict) and f.get("id")]
+                self.data["folders_u"] = float(theirs["folders_u"])
+            for p, cid in list(self.data["current"].items()):
+                if cid not in self.chats:
+                    self.data["current"].pop(p)
+            if changed or theirs.get("folders_u"):
+                self._save()
+        return changed
+
+    def relink(self, key: str, folder: str) -> None:
+        """A project from another computer is here now (downloaded from GitHub): its chats follow."""
+        with self.lock:
+            for c in self.chats.values():
+                if c.get("key") == key:
+                    c["project"] = folder
+            self._save()
+
+
+def recap(messages: list[dict]) -> str:
+    """What was said in a chat, for Atlas when it's continued on another computer."""
+    lines = []
+    for m in messages[-40:]:
+        who = "Me" if m.get("type") == "you" else "You (Atlas)"
+        text = " ".join(str(m.get("text", "")).split())
+        lines.append(f"{who}: {text[:1500]}")
+    body = "\n".join(lines)[-12000:]
+    if not body:
+        return ""
+    return ("(We're continuing a conversation we had on my other computer. Here's what was said there, so you "
+            "remember it. Carry on from it; don't repeat it back to me.)\n" + body + "\n(End of the earlier "
+            "conversation. My new message follows.)\n\n")

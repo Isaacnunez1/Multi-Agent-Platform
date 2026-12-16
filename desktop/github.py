@@ -314,6 +314,21 @@ class GitHub:
         url = web_url(_git(folder, "remote", "get-url", "origin").stdout)
         return {"url": url, "message": "Saved to GitHub." if changed else "Everything was already saved."}
 
+    def update_quietly(self, project: str) -> bool:
+        """Gets the newest version of a project from GitHub (what you saved on another computer),
+        only when nothing here is unsaved, so nothing of yours is ever overwritten."""
+        folder = Path(project) if project else None
+        if not (folder and (folder / ".git").exists() and shutil.which("git")):
+            return False
+        try:
+            if _git(folder, "status", "--porcelain", timeout=30).stdout.strip():
+                return False
+            if _git(folder, "rev-parse", "--abbrev-ref", "@{u}", timeout=30).returncode != 0:
+                return False
+            return _git(folder, "pull", "--ff-only", "--quiet", timeout=120).returncode == 0
+        except Exception:
+            return False
+
     def save_now_blocking(self, project: str, message: str) -> str:
         """Auto-save after a task: runs right away, quietly. Returns what happened."""
         folder = Path(project)

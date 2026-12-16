@@ -133,6 +133,7 @@ def main() -> None:
     app = App()
     app.start_update_checks()
     app.start_schedules()
+    app.start_sync()
     server, url = serve_in_background(app, args.port)
     lock.write_text(json.dumps({"url": url, "pid": os.getpid()}), encoding="utf-8")
     try:

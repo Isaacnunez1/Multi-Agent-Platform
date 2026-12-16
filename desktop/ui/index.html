@@ -121,6 +121,14 @@
   .chatrow.on { background: rgba(200, 180, 138, .09); border-color: rgba(200, 180, 138, .28); }
   .chatrow .w { flex: 1; min-width: 0; }
   .chatrow .t { color: var(--bright); font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .syncbox { border: 1px solid var(--line); border-radius: 4px; padding: 14px 16px; margin: 14px 2px 0; background: rgba(255,255,255,.012); }
+  .syncbox .t1 { font-family: var(--serif); font-size: 17px; color: var(--bright); }
+  .syncbox .t2 { color: var(--muted); font-size: 12.5px; margin: 4px 0 10px; line-height: 1.5; }
+  .syncbox .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .syncbox .err { color: var(--rose); font-size: 12.5px; margin-top: 8px; }
+  .chatrow .away { color: var(--gold); }
+  .fromother { margin-top: 10px; font-size: 12px; color: var(--muted); }
+  .fromother button { margin: 6px 6px 0 0; }
   .chatrow .s { color: var(--muted); font-size: 10.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .chatrow .live { width: 7px; height: 7px; border-radius: 50%; background: var(--amber); box-shadow: 0 0 0 0 rgba(224,168,80,.6); animation: livepulse 1.4s infinite; flex: none; }
   @keyframes livepulse { 0% { box-shadow: 0 0 0 0 rgba(224,168,80,.55); } 100% { box-shadow: 0 0 0 8px rgba(224,168,80,0); } }
@@ -849,11 +857,13 @@
           <button id="useProject">Use this folder</button>
         </div>
         <div class="recent" id="recent"></div>
+        <div class="fromother" id="fromOther"></div>
       </div>
     </div>
     <div class="step" style="cursor:pointer" id="setupHire">
       <div class="head"><div class="num">+</div><div class="title">Want more AIs? <span>Gemini, Grok, Muse</span></div><button id="openHireFromSetup">Hire</button></div>
     </div>
+    <div class="syncbox" id="syncBox"></div>
     <label class="switch" id="autostartRow" style="margin:14px 2px 0;display:none"><input type="checkbox" id="autostart"><span class="track"></span>
       <span>Open QoreBit when my computer starts</span></label>
     <label class="switch" style="margin:10px 2px 0;display:flex"><input type="checkbox" id="askFirst"><span class="track"></span>
@@ -1459,6 +1469,7 @@ function handleOne(ev) {
       loadChats();
       loadStats();
       refreshPanels(); break;
+    case "synced": loadChats(); if (ev.reopened) add(`<div class="notice">Brought in what you did on your other computer.</div>`); break;
     case "new_chat": jobs.clear(); bossSay = null; liveClear(); welcome(); refreshPanels(); break;
   }
 }
@@ -1931,6 +1942,11 @@ function renderSetup() {
   $("askFirst").checked = state.settings.ask_first !== false; $("qualityCheck").checked = state.settings.quality_check !== false; $("safeMode").checked = !!state.settings.safe_mode;
   $("autostart").checked = state.settings.autostart !== false;
   $("recent").innerHTML = (state.settings.recent || []).filter(r => r !== p).slice(0, 5).map(r => `<button data-recent="${esc(r)}">${esc(r)}</button>`).join("");
+  const away = (state.sync && state.sync.away_projects) || [];
+  $("fromOther").innerHTML = away.length ? `From your other computers: ${away.map(a => a.repo
+      ? `<button data-get-repo="${esc(a.repo)}" title="Download it from GitHub to this computer">${esc(a.name)} ↓</button>`
+      : `<button disabled title="It's only on ${esc(a.computer)}. Save it to GitHub there to bring it here.">${esc(a.name)}</button>`).join("")}` : "";
+  renderSync();
   renderHire();
 }
 function renderHire() {
@@ -1960,7 +1976,7 @@ function renderHire() {
   }).join("");
 }
 function needsSetup() { return !appReady(state.apps.claude) || !state.settings.project; }
-function openSetup() { renderSetup(); $("setup").classList.add("open"); }
+function openSetup() { renderSetup(); $("setup").classList.add("open"); loadSync(); }
 function openHire() { renderHire(); $("hire").classList.add("open"); refreshApps().catch(() => {}); }
 
 // -- signing in (the app runs hidden; this shows the code and what to do) --------
@@ -2059,6 +2075,70 @@ async function openRepo(repo) {
     }
   } catch (e) { $("repoList").innerHTML = `<div class="oops"><div class="bubble">${esc(e.message)}</div></div>`; }
 }
+
+async function fetchRepo(repo) {   // downloads one of your GitHub projects; returns its folder here
+  await api("/api/github/clone", { repo });
+  for (let i = 0; i < 400; i++) {
+    await new Promise(r => setTimeout(r, 1500));
+    const j = (await api("/api/github/status", {})).github.job;
+    if (j.state === "running") continue;
+    if (j.state === "done" && j.path) return j.path;
+    throw new Error(j.message || "Couldn't get that project.");
+  }
+  throw new Error("Downloading took too long. Try again.");
+}
+
+// -- Sync: the same QoreBit on every computer ----------------------------------------
+let syncGh = null;
+async function loadSync() {
+  try { const r = await api("/api/sync", {}); state.sync = r.sync; syncGh = r.github; renderSync(); } catch (e) { }
+}
+function renderSync() {
+  const box = $("syncBox"), sy = state && state.sync; if (!box || !sy) return;
+  const head = `<div class="t1">Your QoreBit on every computer</div>`;
+  if (!sy.account) {
+    const accts = (syncGh && syncGh.accounts) || [], ready = syncGh && syncGh.git && syncGh.gh && syncGh.signed_in;
+    box.innerHTML = head + `<div class="t2">Keep your chats, Pinned, meetings, handbook, decisions and the employees you made in a private project on your GitHub, so your work and personal computers both have them. Your projects come along through Save to GitHub. Turn it on with the same account on each computer.</div>` +
+      (!syncGh ? `<div class="row"><button data-sync="load">Set up sync</button></div>`
+       : !ready ? `<div class="row"><button class="primary" data-sync="github">Connect GitHub first</button></div>`
+       : `<div class="row"><span>Keep it in</span><select id="syncAccount">${accts.map(a => `<option ${a.active ? "selected" : ""}>${esc(a.user)}</option>`).join("")}</select>
+          <button class="primary" data-sync="on">Turn on sync</button><a data-sync="github">Use another account</a></div>`);
+    return;
+  }
+  const others = Object.values(sy.others || {});
+  const when = sy.state === "syncing" ? "Syncing now…" : sy.last ? `Last synced ${ago(sy.last)}.` : "Not synced yet.";
+  box.innerHTML = head + `<div class="t2">On, in <b style="color:var(--bright)">${esc(sy.repo)}</b> (private). ${when}` +
+    (others.length ? ` Also on: ${others.map(o => `${esc(o.name)}${o.seen ? ` (${ago(o.seen)})` : ""}`).join(", ")}.` : " Turn it on with the same account on your other computer too.") +
+    `<br>Projects come along when they're saved to GitHub.${state.settings.autosave === false ? " <b>Auto-save is off</b>, so press Save now before you switch computers." : ""}</div>` +
+    `<div class="row"><button data-sync="now" ${sy.state === "syncing" ? "disabled" : ""}>Sync now</button><button class="ghost" data-sync="off">Turn off</button></div>` +
+    (sy.state === "error" && sy.message ? `<div class="err">${esc(sy.message)}</div>` : "");
+}
+document.addEventListener("click", async (e) => {
+  const b = e.target.closest("[data-sync]"), g = e.target.closest("[data-get-repo]");
+  if (g) {
+    const repo = g.dataset.getRepo; g.disabled = true; g.textContent = "Downloading…";
+    try { renderSetup.changing = false; await useProject(await fetchRepo(repo)); } catch (err) { toast(err.message); g.disabled = false; }
+    return;
+  }
+  if (!b) return;
+  const what = b.dataset.sync;
+  try {
+    if (what === "load") return loadSync();
+    if (what === "github") { openGithub(); return; }
+    if (what === "on") {
+      const account = $("syncAccount").value;
+      if (!(await ask({ title: "Turn on sync?", text: `QoreBit makes a private project called qorebit-sync on ${account}'s GitHub and keeps your chats there. Use the same account on your other computer. Your chats will be on GitHub: if your work has rules about that, check them first.`, ok: "Turn on sync" }))) return;
+      state.sync = (await api("/api/sync/on", { account })).sync;
+      toast("Sync is on. Your chats are being saved to GitHub.");
+    }
+    if (what === "now") { state.sync = (await api("/api/sync/now", {})).sync; state.sync.state = "syncing"; }
+    if (what === "off") {
+      if (!(await ask({ title: "Turn off sync?", text: "This computer stops sharing. Nothing is deleted, here or on GitHub.", ok: "Turn off" }))) return;
+      state.sync = (await api("/api/sync/off", {})).sync;
+    }
+    renderSync();
+  } catch (err) { toast(err.message); }
+});
 
 // -- GitHub ---------------------------------------------------------------------
 function renderGithubChip() {
@@ -2439,10 +2519,10 @@ async function send() {
   try { await api("/api/chat", { text }); $("input").value = ""; pics = []; renderPics(); autosize(); setBusy(true); } catch (e) { toast(e.message); }
 }
 function autosize() { const t = $("input"); t.style.height = "auto"; t.style.height = Math.min(t.scrollHeight, 200) + "px"; }
-async function useProject(path) {
+async function useProject(path, quiet) {
   try { const pr = await api("/api/project", { path }); state = await api("/api/state"); $("projectInput").value = state.settings.project; renderAll(); refreshGithub(); if (view === "preview") loadPreview(true);
         const pname = state.settings.project.split(/[\\/]/).filter(Boolean).pop(), had = (pr.projects || []).find(x => x.path === pr.project);
-        toast(had && had.chat ? `Back in ${pname}. Its chat is just as you left it.` : `Your team is now working in ${pname}.`); }
+        if (!quiet) toast(had && had.chat ? `Back in ${pname}. Its chat is just as you left it.` : `Your team is now working in ${pname}.`); }
   catch (e) { toast(e.message); }
 }
 
@@ -2883,7 +2963,7 @@ let shutFolders = new Set(JSON.parse(localStorage.getItem("shutFolders") || "[]"
 function chatRow(x, c, pinned) {
   const on = x.id === c.current;
   return `<div class="chatrow ${on ? "on" : ""}" data-chat="${x.id}" draggable="true" title="${esc(x.title)}">
-    <div class="w"><div class="t">${esc(x.title)}</div><div class="s">${esc(x.project_name)} · ${ago(x.t)}</div></div>
+    <div class="w"><div class="t">${esc(x.title)}</div><div class="s">${x.away ? `<span class="away" title="Its project isn't on this computer yet">☁ </span>` : ""}${esc(x.project_name)} · ${ago(x.t)}</div></div>
     ${on && busy ? `<span class="live" title="The team is working in this chat"></span>` : ""}
     <div class="acts"><button data-chat-pin="${x.id}" class="${pinned ? "pinon" : ""}" title="${pinned ? "Unpin" : "Pin"}">${PIN_ICON}</button><button data-chat-rename="${x.id}" title="Rename">✎</button><button data-chat-delete="${x.id}" title="Delete">✕</button></div></div>`;
 }
@@ -3023,7 +3103,13 @@ async function chatClick(e) {
   }
   if (row && !row.classList.contains("on")) {
     try {
-      const r = await api("/api/chat/open", { id: row.dataset.chat });
+      let r = await api("/api/chat/open", { id: row.dataset.chat });
+      if (r.need_repo) {
+        if (!(await ask({ title: `Get ${r.name} on this computer?`, text: `This chat's project is on your GitHub. QoreBit downloads it to this computer (Documents\\QoreBit Projects), then opens the chat.`, ok: "Download it" }))) return;
+        toast(`Downloading ${r.name}…`);
+        await useProject(await fetchRepo(r.need_repo), true);
+        r = await api("/api/chat/open", { id: row.dataset.chat });
+      }
       state.chats = r.chats;
       if (r.project !== state.settings.project) { state = await api("/api/state"); renderAll(); } else renderChats();
     } catch (err) { toast(err.message); }

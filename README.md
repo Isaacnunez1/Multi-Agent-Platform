@@ -31,6 +31,13 @@ chat with the position it's best at (Reviewer, Engineer, Idea person…). Nobody
 After that, **Save now** saves on demand, and QoreBit saves automatically after each finished
 task (you can turn that off). A `.gitignore` keeps files like `.env` off GitHub.
 
+**On every computer:** in Settings, turn on **Your QoreBit on every computer** with the same GitHub
+account on each computer. Your chats (with Pinned), meetings, handbook, decisions and the employees
+you made are kept in a private `qorebit-sync` project on that account and brought in when QoreBit
+starts, every two minutes, after each task and when it closes. Projects come along through Save to
+GitHub: a chat whose project isn't on this computer yet offers to download it. Atlas gets a recap of
+a chat that was continued on another computer.
+
 **Plan usage:** the right side shows how much of your Claude and ChatGPT plans you've used,
 for the next few hours and for the week, and when each resets. It's read from the Claude and
 Codex apps themselves and costs nothing.
