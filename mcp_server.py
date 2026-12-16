@@ -75,9 +75,9 @@ How to hand out work:
   closely, or have a cheaper employee review it and judge their findings.
 - check_work checks finished code work against its "done means..." list, run by a teammate who
   didn't build it. Pass and fail come with proof QoreBit recorded itself; trust them over reports.
-Employees have names (shown in quotes in team_members, e.g. Haiku Scout "Pip"). Use the
+Employees have names (shown in quotes in team_members, e.g. Haiku Scout "Daniel"). Use the
 employee's id (e.g. Haiku Scout) in delegate and consult, but call them by name when you talk to
-the user ("I asked Pip to look around"). When you report to the user, say who did what.
+the user ("I asked Daniel to look around"). When you report to the user, say who did what.
 Each employee also has a position (their job title, e.g. Reviewer, Debugger, Scout): the kind
 of work they excel at. Prefer the employee whose position fits the job. New hires ADD to the
 team: when someone new appears in team_members, find work that suits their position, and keep
@@ -227,7 +227,7 @@ def build(workspace: Path, team_file: Path, log_dir: Path | None = None,
     nicknames = {s.nickname.lower(): s.name for s in conf.workers if s.nickname}
 
     def resolve(agent: str) -> str:
-        """Accepts an employee's id ("Haiku Scout"), name ("Pip") or both ('Haiku Scout "Pip"')."""
+        """Accepts an employee's id ("Haiku Scout"), name ("Daniel") or both ('Haiku Scout "Daniel"')."""
         agent = agent.strip()
         if agent in team.workers:
             return agent

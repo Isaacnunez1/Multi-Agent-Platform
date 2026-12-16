@@ -115,7 +115,7 @@ stdin = true
 # ----------------------------------------------------------------- other AIs (optional)
 # They join when you install their app in QoreBit (Team > Hire). Gemini and Grok install from
 # npm and read the assignment on input. Muse Code's headless flags are unverified (check):
-# run `muse --help` and adjust if Mia's assignments fail.
+# run `muse --help` and adjust if Catherine's assignments fail.
 
 [[agents]]
 name = "Gemini"

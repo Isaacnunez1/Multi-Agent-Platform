@@ -1057,7 +1057,7 @@ function md(src) {  // small, safe markdown: everything is escaped first
 }
 
 // -- people ---------------------------------------------------------------------
-function person(id) {  // by id ("Haiku Scout"), name ("Pip") or both ('Haiku Scout "Pip"')
+function person(id) {  // by id ("Haiku Scout"), name ("Daniel") or both ('Haiku Scout "Daniel"')
   id = String(id || "");
   const base = id.split('"')[0].split("(")[0].split(",")[0].trim(), nick = id.replace(/^[^"]*"|".*$/g, "").trim().toLowerCase();
   return people[id] || people[base] || Object.values(people).find(e => e.nickname.toLowerCase() === (nick || id.toLowerCase()))
