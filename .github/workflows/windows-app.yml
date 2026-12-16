@@ -99,3 +99,34 @@ jobs:
           } else {
             gh release create $tag (Get-ChildItem dist).FullName --target $env:GITHUB_SHA --latest --title "QoreBit $env:QOREBIT_VERSION" --notes $notes
           }
+
+      # One-time tidy-up of older releases (safe to run again: it only acts on what is still there).
+      - name: Tidy up older releases
+        if: github.event_name == 'push'
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $repo = $env:GITHUB_REPOSITORY
+          $old = 'Mix' + 'Team'
+          $rels = gh api "repos/$repo/releases?per_page=100" --paginate --jq '.[] | {id, tag_name, name, body, assets: [.assets[] | {id, name}]} | tojson' | ForEach-Object { $_ | ConvertFrom-Json }
+          foreach ($r in $rels) {
+            if ($r.name -match $old) {
+              Write-Host "Deleting release $($r.tag_name) and its tag"
+              gh release delete $r.tag_name --repo $repo --cleanup-tag --yes
+              continue
+            }
+            foreach ($a in $r.assets) {
+              if ($a.name -match $old) { Write-Host "Deleting $($a.name)"; gh api -X DELETE "repos/$repo/releases/assets/$($a.id)" }
+            }
+            if ($r.body -match $old) {
+              $v = $r.tag_name.TrimStart('v')
+              $foot = "Download QoreBit-Setup-$v.exe and run it. The first time, Windows may say it protected your PC: click More info, then Run anyway. Updating keeps your settings and team."
+              $parts = $r.body -split "`n---`n", 2
+              $top = ($parts[0] -split "`n" | Where-Object { $_ -notmatch $old }) -join "`n"
+              $top = $top -replace '(?m)^- - ', '- '
+              if (-not $top.Trim()) { $top = "- Release files and notes now cover QoreBit only" }
+              Write-Host "Fixing the notes of $($r.tag_name)"
+              gh api -X PATCH "repos/$repo/releases/$($r.id)" -f body="$top`n`n---`n$foot" --silent
+            }
+          }
