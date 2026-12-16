@@ -2806,16 +2806,19 @@ $("notifyPhone").onchange = async e => {
 
 // -- create your own employee ---------------------------------------------------------------
 const SKINS = ["#fde0c5", "#f2c6a0", "#e0a97e", "#c68a5c", "#a86b42", "#7d4a2b", "#5a3420"];
-const HAIRS = ["short", "long", "wavy", "curly", "spiky", "mohawk", "ponytail", "bun", "twinbuns", "bald"];
-const HAIR_COLORS = ["#1f1a17", "#4a2f1d", "#7a4b2a", "#b5793e", "#e2c072", "#d9d4cc", "#b8452f", "#6a4ccf", "#2f8f8a", "#d9668f"];
-const SHIRTS = ["#3b4f7a", "#2f5d50", "#7a3b4f", "#5a4a7a", "#8a6a2e", "#2b2b30", "#c8b48a", "#a33b3b"];
-const EXTRAS = ["glasses", "roundglasses", "goggles", "headphones", "cap", "beanie", "beret", "beard", "freckles", "earring", "tie", "bowtie", "pencil", "star"];
+const HAIRS = ["side_part", "slick", "short", "bob", "bun", "ponytail", "long", "wavy", "bald"];
+const OUTFITS = { suit: "Suit and tie", suit_open: "Suit, no tie", blazer: "Blazer and blouse", dress: "Dress" };
+const HAIR_COLORS = ["#1f1a17", "#4a2f1d", "#7a4b2a", "#b5793e", "#d9b36a", "#9a9894", "#d8d6d2", "#8a3f24"];
+const SHIRTS = ["#2a2d35", "#1f2a44", "#3a3c42", "#5b5e66", "#18181b", "#2e3b33", "#5a2030", "#8a6a4a", "#8c8f96"];
+const TIES = ["#6e2a35", "#23324f", "#7a6a3a", "#2e3b33", "#4a4d55"];
+const EXTRAS = ["glasses", "roundglasses", "pocket_square", "lapel_pin", "pearls", "studs", "beard", "stubble"];
+const EXTRA_NAMES = { roundglasses: "round glasses", pocket_square: "pocket square", lapel_pin: "lapel pin", studs: "earrings" };
 let mk = null;
 async function openMaker() {
   let r; try { r = await api("/api/employee/brains", {}); } catch (e) { return toast(e.message); }
   if (!r.brains.length) return toast("Set up at least one AI app first.");
   mk = { brains: r.brains, brain: (r.brains.find(b => /sonnet/i.test(b.name)) || r.brains[0]).name, nickname: "", title: "", about: "", personality: "",
-         look: { skin: SKINS[1], hair: "short", hair_color: HAIR_COLORS[1], shirt: SHIRTS[0], extras: [] } };
+         look: { skin: SKINS[1], hair: "side_part", hair_color: HAIR_COLORS[1], outfit: "suit", suit: SHIRTS[0], tie: TIES[0], extras: [] } };
   renderMaker(); $("hire").classList.remove("open"); $("maker").classList.add("open");
 }
 function makerFace() { return { nickname: mk.nickname || "New hire", look: mk.look, name: mk.nickname || "New hire" }; }
@@ -2832,10 +2835,12 @@ function renderMaker() {
       <label class="full">Personality<input type="text" id="mkPers" maxlength="300" placeholder="Like: calm, a little paranoid, explains things with analogies" value="${esc(mk.personality)}"></label>
       <label class="full">Thinks with<select id="mkBrain">${mk.brains.map(b => `<option value="${esc(b.name)}" ${b.name === mk.brain ? "selected" : ""}>${esc(b.name)} · ${esc(b.plan)} · ${costWords(b.cost)}</option>`).join("")}</select></label>
       <label class="full">Skin${sw("skin", SKINS)}</label>
-      <label class="full">Hair<div class="chips">${HAIRS.map(h => `<button data-mk="hair" data-v="${h}" class="${mk.look.hair === h ? "on" : ""}">${h === "twinbuns" ? "two buns" : h}</button>`).join("")}</div></label>
+      <label class="full">Hair<div class="chips">${HAIRS.map(h => `<button data-mk="hair" data-v="${h}" class="${mk.look.hair === h ? "on" : ""}">${h.replace("_", " ")}</button>`).join("")}</div></label>
       <label>Hair colour${sw("hair_color", HAIR_COLORS)}</label>
-      <label>Shirt${sw("shirt", SHIRTS)}</label>
-      <label class="full">Extras (up to 4)<div class="chips">${EXTRAS.map(x => `<button data-mk="extras" data-v="${x}" class="${mk.look.extras.includes(x) ? "on" : ""}">${x === "roundglasses" ? "round glasses" : x}</button>`).join("")}</div></label>
+      <label class="full">Wears<div class="chips">${Object.entries(OUTFITS).map(([k, v]) => `<button data-mk="outfit" data-v="${k}" class="${(mk.look.outfit || "suit") === k ? "on" : ""}">${v}</button>`).join("")}</div></label>
+      <label>${mk.look.outfit === "dress" ? "Dress" : "Jacket"}${sw("suit", SHIRTS)}</label>
+      ${mk.look.outfit === "suit" ? `<label>Tie${sw("tie", TIES)}</label>` : ""}
+      <label class="full">Extras (up to 4)<div class="chips">${EXTRAS.map(x => `<button data-mk="extras" data-v="${x}" class="${mk.look.extras.includes(x) ? "on" : ""}">${EXTRA_NAMES[x] || x}</button>`).join("")}</div></label>
     </div></div></div>
     <div class="foot"><button id="mkCancel">Cancel</button><button class="primary" id="mkGo">Hire them</button></div>`;
   const sync = () => { mk.nickname = $("mkNick").value; mk.title = $("mkPos").value; mk.about = $("mkAbout").value; mk.personality = $("mkPers").value; mk.brain = $("mkBrain").value;

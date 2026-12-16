@@ -107,9 +107,10 @@ POSITIONS = [("Reviewer", ("review", "second pair", "catches", "audit")),
              ("Writer", ("docs", "documentation", "writing")),
              ("Engineer", ())]
 LOOK_SKIN = ["#f2c6a0", "#e8b48c", "#c98e62", "#8d5a3b", "#ffd9b8"]
-LOOK_HAIR = ["short", "curly", "bun", "long", "spiky", "ponytail", "wavy"]
-LOOK_HAIR_COLOR = ["#2b1b14", "#6b3e26", "#a0522d", "#e0a33a", "#8a8a8a", "#3d3d5c"]
-LOOK_SHIRT = ["#b9c4b0", "#c8b48a", "#9fb4c7", "#c79f9f", "#a7a0c4", "#d9b77e"]
+LOOK_HAIR = ["side_part", "bob", "bun", "long", "slick", "ponytail", "short", "wavy"]
+LOOK_HAIR_COLOR = ["#2b1b14", "#4a2f1d", "#7a4b2a", "#b88a4a", "#9a9894", "#1f1a17"]
+LOOK_SUIT = ["#2a2d35", "#1f2a44", "#3a3c42", "#5b5e66", "#2e3b33", "#5a2030"]
+LOOK_BG = ["#b9c4b0", "#c8b48a", "#9fb4c7", "#c79f9f", "#a7a0c4", "#d9b77e"]
 
 
 def position_for(about: str) -> str:
@@ -120,8 +121,10 @@ def position_for(about: str) -> str:
 def default_look(name: str) -> dict:
     h = int(hashlib.sha256(name.encode()).hexdigest(), 16)
     pick = lambda options, shift: options[(h >> shift) % len(options)]  # noqa: E731
-    return {"skin": pick(LOOK_SKIN, 0), "hair": pick(LOOK_HAIR, 8), "hair_color": pick(LOOK_HAIR_COLOR, 16),
-            "shirt": pick(LOOK_SHIRT, 24), "extras": []}
+    hair = pick(LOOK_HAIR, 8)
+    outfit = "blazer" if hair in ("bob", "bun", "long", "ponytail", "wavy") else ("suit", "suit_open")[(h >> 40) % 2]
+    return {"skin": pick(LOOK_SKIN, 0), "hair": hair, "hair_color": pick(LOOK_HAIR_COLOR, 16), "outfit": outfit,
+            "suit": pick(LOOK_SUIT, 24), "bg": pick(LOOK_BG, 32), "extras": []}
 
 
 def load(path: str | Path = "team.toml", bench: list[str] | tuple = ()) -> TeamConfig:

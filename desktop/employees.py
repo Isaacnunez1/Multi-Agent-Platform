@@ -5,7 +5,7 @@ import re
 import tomllib
 from pathlib import Path
 
-LOOK_KEYS = ("skin", "hair", "hair_color", "shirt", "bg", "extras")
+LOOK_KEYS = ("skin", "hair", "hair_color", "shirt", "bg", "extras", "outfit", "suit", "inner", "tie")
 
 
 def _toml_value(v) -> str:
