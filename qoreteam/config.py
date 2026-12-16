@@ -50,7 +50,7 @@ class Seat:
     # How the manager chooses
     cost: int = 5                # relative cost per assignment, 1 = cheapest
     plan: str = ""               # which subscription/account it draws from
-    # Who they are (mixteam/personas.toml, or the same keys in team.toml)
+    # Who they are (qoreteam/personas.toml, or the same keys in team.toml)
     nickname: str = ""
     title: str = ""
     personality: str = ""

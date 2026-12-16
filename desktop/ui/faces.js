@@ -1,6 +1,6 @@
 // Cartoon faces for the team. face(look, mood) returns an SVG string.
 // mood: "idle" (blinks), "working" (looks around at a laptop, bobs), "happy" (just finished),
-// "worried" (something went wrong). The look comes from mixteam/personas.toml.
+// "worried" (something went wrong). The look comes from qoreteam/personas.toml.
 let faceCount = 0;
 
 function face(look = {}, mood = "idle") {

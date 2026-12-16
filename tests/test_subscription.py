@@ -11,8 +11,8 @@ import pytest
 from mcp import ClientSession
 from mcp.client.stdio import StdioServerParameters, stdio_client
 
-from mixteam import config as cfg
-from mixteam.cli import CliAgent
+from qoreteam import config as cfg
+from qoreteam.cli import CliAgent
 
 ROOT = Path(__file__).parent.parent
 pytestmark = pytest.mark.skipif(os.name == "nt", reason="uses a POSIX shell wrapper for the fake app")
@@ -116,7 +116,7 @@ def test_real_team_file_lists_cheapest_first(fake_app, monkeypatch):
     costs = [s.cost for s in conf.workers]
     assert costs == sorted(costs) and conf.workers[0].name.startswith("Haiku")
     assert {s.plan for s in conf.workers} >= {"Claude plan", "ChatGPT plan"}
-    from mixteam.team import roster_lines
+    from qoreteam.team import roster_lines
     assert roster_lines(conf.workers)[0].startswith('Haiku Clerk "Dot", position: Clerk (cost 1; uses Claude plan; claude app')
     # Everyone has a name, a face and a personality, and benched employees sit out.
     assert all(s.nickname and s.personality and s.look.get("skin") for s in conf.workers)

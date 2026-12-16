@@ -14,7 +14,6 @@ each plan's limits.
    brings its own Python, so there is nothing else to install first.
    The first time, Windows may say "Windows protected your PC": click **More info**, then
    **Run anyway**. The app isn't signed with a paid certificate, so Windows doesn't know it yet.
-   (QoreBit used to be called MixTeam. Installing it replaces MixTeam and keeps your settings.)
 2. QoreBit opens on **Settings**:
    - **Claude** (needed): press **Install**, then **Sign in** and finish in your browser.
    - **ChatGPT** (optional, for the GPT employees): press **Install**, then **Sign in** and choose
@@ -153,8 +152,8 @@ product, each customer signs in with their own accounts or uses their own API ke
 
 If you ever buy API credits, seats can call each AI's API directly, and `python run.py task`
 runs a lead on the API with its own shared tools. See the bottom of `team.toml`. That mode uses
-`mixteam/models.py` (adapters for Anthropic, OpenAI Responses and Chat Completions) and
-`mixteam/tools.py` (shared tools confined to the project folder).
+`qoreteam/models.py` (adapters for Anthropic, OpenAI Responses and Chat Completions) and
+`qoreteam/tools.py` (shared tools confined to the project folder).
 
 ## Tests
 
@@ -169,8 +168,8 @@ python -m pytest tests -q
 
 - `team.toml`: the teammates.
 - `mcp_server.py`: the team tools the lead app uses.
-- `mixteam/cli.py`: runs a teammate's app.
-- `mixteam/team.py`, `mixteam/models.py`, `mixteam/tools.py`: team logic and API mode.
+- `qoreteam/cli.py`: runs a teammate's app.
+- `qoreteam/team.py`, `qoreteam/models.py`, `qoreteam/tools.py`: team logic and API mode.
 - `run.py`: `check`, `link`, and the API-mode commands.
 - `QoreBit.pyw`: starts the desktop app (a window over a local server only it can talk to).
 - `desktop/`: the app: setup checks and installs (`apps.py`), the manager runner (`manager.py`),

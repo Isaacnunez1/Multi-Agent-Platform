@@ -18,7 +18,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "build" / "QoreBit"
-APP_FILES = ["QoreBit.pyw", "mcp_server.py", "run.py", "team.toml", "README.md", "mixteam", "desktop"]
+APP_FILES = ["QoreBit.pyw", "mcp_server.py", "run.py", "team.toml", "README.md", "qoreteam", "desktop"]
 
 
 def main() -> None:

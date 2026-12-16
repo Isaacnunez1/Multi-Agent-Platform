@@ -16,7 +16,7 @@ import tomllib
 from pathlib import Path
 
 from .apps import NO_WINDOW
-from mixteam.config import personas
+from qoreteam.config import personas
 
 from .paths import ROOT, WINDOWS, python_console, refresh_path
 

@@ -47,9 +47,6 @@ jobs:
           & $iscc packaging\QoreBit.iss
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           Compress-Archive -Path build\QoreBit\* -DestinationPath "dist\QoreBit-portable-$v.zip"
-          # MixTeam 0.1.4 and 0.1.5 update from an installer named MixTeam-Setup: give them a copy,
-          # so they update themselves straight into QoreBit.
-          Copy-Item "dist\QoreBit-Setup-$v.exe" "dist\MixTeam-Setup-$v.exe"
           Get-ChildItem dist
 
       # The way the app updates itself: install, let QoreBit open, run the installer again while
@@ -96,7 +93,7 @@ jobs:
         run: |
           $tag = "v$env:QOREBIT_VERSION"
           $news = (git log -1 --pretty=%B) | Where-Object { $_ -and $_ -notmatch '^(Co-Authored-By|Claude-Session):' }
-          $notes = (($news | ForEach-Object { "- $_" }) -join "`n") + "`n`n---`n" + "Download QoreBit-Setup-$env:QOREBIT_VERSION.exe and run it (MixTeam-Setup is the same installer, for older versions updating themselves). The first time, Windows may say it protected your PC: click More info, then Run anyway. Updating keeps your settings and team."
+          $notes = (($news | ForEach-Object { "- $_" }) -join "`n") + "`n`n---`n" + "Download QoreBit-Setup-$env:QOREBIT_VERSION.exe and run it. The first time, Windows may say it protected your PC: click More info, then Run anyway. Updating keeps your settings and team."
           if ($env:GITHUB_REF_TYPE -eq 'tag') {
             gh release create $tag (Get-ChildItem dist).FullName --title "QoreBit $env:QOREBIT_VERSION" --notes $notes
           } else {

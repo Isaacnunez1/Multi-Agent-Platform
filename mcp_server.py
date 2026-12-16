@@ -26,9 +26,9 @@ from pathlib import Path
 
 from mcp.server.mcpserver import MCPServer
 
-from mixteam import config as cfg
-from mixteam import checker as checker_mod
-from mixteam.team import Team
+from qoreteam import config as cfg
+from qoreteam import checker as checker_mod
+from qoreteam.team import Team
 
 HERE = Path(__file__).parent
 

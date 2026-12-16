@@ -81,7 +81,7 @@ def open_window(url: str, home: Path) -> subprocess.Popen | None:
 
 def selftest() -> int:
     from desktop.server import App, serve_in_background
-    home = Path(os.environ.get("QOREBIT_HOME") or os.environ.get("MIXTEAM_HOME") or data_dir())
+    home = Path(os.environ.get("QOREBIT_HOME") or data_dir())
     app = App(home)
     _, url = serve_in_background(app)
     token = url.split("#", 1)[1]

@@ -15,31 +15,19 @@ APP_NAME = "QoreBit"
 
 
 def data_dir() -> Path:
-    """Per-user data: settings, the user's team.toml, conversation logs. The app was called
-    MixTeam before: its data moves over the first time QoreBit starts."""
-    custom = os.environ.get("QOREBIT_HOME") or os.environ.get("MIXTEAM_HOME")
+    """Per-user data: settings, the user's team.toml, conversation logs."""
+    custom = os.environ.get("QOREBIT_HOME")
     if custom:
         d = Path(custom)
     elif WINDOWS:
         base = Path(os.environ.get("APPDATA", Path.home()))
         d = base / "QoreBit"
-        migrate(base / "MixTeam", d)
     else:
         base = Path(os.environ.get("XDG_CONFIG_HOME", Path.home() / ".config"))
         d = base / "qorebit"
-        migrate(base / "mixteam", d)
     d.mkdir(parents=True, exist_ok=True)
     return d
 
-
-def migrate(old: Path, new: Path) -> None:
-    """Copies the old MixTeam settings, team and logs into the new folder (once)."""
-    if new.exists() or not old.is_dir():
-        return
-    try:
-        shutil.copytree(old, new, ignore=shutil.ignore_patterns("window", "running.json", "crash.log"))
-    except OSError:
-        pass
 
 
 def team_file(home: Path | None = None) -> Path:

@@ -16,7 +16,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
-from mixteam import config as cfg
+from qoreteam import config as cfg
 
 from . import apps, autostart
 from .github import GitHub, projects_dir

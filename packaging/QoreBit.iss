@@ -1,7 +1,5 @@
 ; Inno Setup script for the QoreBit installer. CI runs: ISCC packaging\QoreBit.iss
 ; Installs for the current user only (no admin prompt) into %LOCALAPPDATA%\Programs\QoreBit.
-; QoreBit was called MixTeam before: it keeps the same AppId, so installing QoreBit replaces
-; MixTeam (its program folder and shortcuts are removed; settings move over on first start).
 
 #define AppVersion GetEnv("QOREBIT_VERSION")
 #if AppVersion == ""
@@ -41,10 +39,6 @@ Name: "desktopicon"; Description: "Create a desktop shortcut"; GroupDescription:
 ; An update replaces the program files. Your settings and team live in %APPDATA%\QoreBit and stay.
 Type: filesandordirs; Name: "{app}\app"
 Type: filesandordirs; Name: "{app}\python"
-; The old MixTeam program and its shortcuts.
-Type: filesandordirs; Name: "{localappdata}\Programs\MixTeam"
-Type: files; Name: "{autoprograms}\MixTeam.lnk"
-Type: files; Name: "{autodesktop}\MixTeam.lnk"
 
 [Registry]
 ; QoreBit adds itself to "open when I sign in" (a setting in the app). Uninstalling removes it.

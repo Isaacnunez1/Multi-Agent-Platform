@@ -1,4 +1,4 @@
-"""QoreBit's newer parts: plan usage, saving to GitHub, hiring, and moving MixTeam's data."""
+"""QoreBit's newer parts: plan usage, saving to GitHub, hiring."""
 
 import json
 import os
@@ -9,7 +9,7 @@ from pathlib import Path
 import pytest
 
 from desktop import github, paths, usage
-from mixteam import config as cfg
+from qoreteam import config as cfg
 
 
 def test_claude_usage_is_read_from_the_get_usage_answer():
@@ -96,19 +96,6 @@ def test_new_hires_get_a_position_and_nobody_is_replaced(tmp_path):
     a.check_hires(a.team())                         # announced once
     assert len([e for e in a.feed.items if e["type"] == "hired"]) == 1
     assert sorted(a.settings["hired"]) == ["New", "Old"]
-
-
-def test_mixteam_data_moves_to_qorebit(tmp_path):
-    old, new = tmp_path / "MixTeam", tmp_path / "QoreBit"
-    (old / "runs").mkdir(parents=True)
-    (old / "window").mkdir()
-    (old / "settings.json").write_text(json.dumps({"project": "C:/x"}))
-    paths.migrate(old, new)
-    assert json.loads((new / "settings.json").read_text())["project"] == "C:/x"
-    assert (new / "runs").is_dir() and not (new / "window").exists()
-    (new / "settings.json").write_text("{}")
-    paths.migrate(old, new)                         # only once
-    assert (new / "settings.json").read_text() == "{}"
 
 
 def test_every_ai_has_an_install_and_sign_in():
@@ -495,7 +482,7 @@ def test_gpt_employees_use_codex_default_model(tmp_path, monkeypatch):
 def test_fable_is_a_reserve_specialist(tmp_path):
     import tomllib
     from desktop import paths
-    from mixteam import config as cfg
+    from qoreteam import config as cfg
     agents = {a["name"]: a for a in tomllib.loads((paths.ROOT / "team.toml").read_text(encoding="utf-8"))["agents"]}
     fable = agents["Fable"]
     assert "claude-fable-5-2" in fable["cli"] and fable["cost"] > max(a["cost"] for n, a in agents.items() if n != "Fable")
@@ -688,7 +675,7 @@ def test_pinned_chats_and_folders(tmp_path):
 def test_handoff_notes_are_saved_and_passed_on(tmp_path):
     """Every finished assignment ends with a handoff note; the next employee in the project is handed the latest ones."""
     import mcp_server
-    from mixteam import cli
+    from qoreteam import cli
     assert "Handoff:" in cli.HANDOFF and "{handoff}" in cli.WORKER_RULES
     report = "Summary: Built the login page.\nFiles: login.py\n\n**Handoff:**\n- Done: login form\n- Left: password reset\n- Watch out: tests need the DB"
     note = mcp_server.parse_handoff(report)
@@ -770,7 +757,7 @@ def test_checker_needs_real_proof(tmp_path):
     """A line passes only when QoreBit itself ran a real command; the checker's word isn't enough."""
     import json as _json
     import sys as _sys
-    from mixteam import checker
+    from qoreteam import checker
     py = f'"{_sys.executable}"'
     plan = [{"line": 1, "command": f"{py} -c \"print('12 passed')\""},
             {"line": 2, "command": f"{py} -c \"import sys; print('1 failed'); sys.exit(1)\""},

@@ -17,10 +17,10 @@ import anthropic
 import httpx2 as httpx
 import openai
 
-from mixteam import config as cfg
-from mixteam import team as team_mod
-from mixteam.models import Call, ChatModel, ClaudeModel, ResponsesModel, ToolSpec, Turn
-from mixteam.tools import WORKSPACE_TOOLS
+from qoreteam import config as cfg
+from qoreteam import team as team_mod
+from qoreteam.models import Call, ChatModel, ClaudeModel, ResponsesModel, ToolSpec, Turn
+from qoreteam.tools import WORKSPACE_TOOLS
 
 READ = ToolSpec("read_file", WORKSPACE_TOOLS["read_file"]["description"], WORKSPACE_TOOLS["read_file"]["schema"])
 PROVIDER = cfg.Provider("fake", "responses", "FAKE_KEY", "https://fake.example/v1")

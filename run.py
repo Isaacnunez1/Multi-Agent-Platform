@@ -18,7 +18,7 @@ import sys
 import time
 from pathlib import Path
 
-from mixteam import config as cfg
+from qoreteam import config as cfg
 
 HERE = Path(__file__).parent.resolve()
 
@@ -42,7 +42,7 @@ def cmd_check(team_file: str) -> None:
 
     api_seats = [s for s in seats if not s.cli]
     if api_seats:
-        from mixteam.models import list_models
+        from qoreteam.models import list_models
         for provider in {s.provider.name: s.provider for s in api_seats}.values():
             try:
                 names = set(list_models(provider))
@@ -82,7 +82,7 @@ def cmd_link(team_file: str, workspace: str) -> None:
 
 
 def cmd_models(team_file: str, provider_name: str) -> None:
-    from mixteam.models import list_models
+    from qoreteam.models import list_models
     conf = cfg.load(team_file)
     provider = conf.providers.get(provider_name)
     if not provider:
@@ -91,7 +91,7 @@ def cmd_models(team_file: str, provider_name: str) -> None:
 
 
 def cmd_task(team_file: str, workspace: str, task: str | None) -> None:
-    from mixteam.team import Team
+    from qoreteam.team import Team
     folder = Path(workspace)
     if not folder.is_dir():
         sys.exit(f"{folder} is not a folder")
