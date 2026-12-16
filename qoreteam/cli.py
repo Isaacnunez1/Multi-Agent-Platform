@@ -32,6 +32,18 @@ Handoff:
 ANSWER = "Answer the question below from what it tells you and what you can read in the folder. Change nothing.\n\nQUESTION:\n{question}"
 
 
+def with_web(cmd: list[str]) -> list[str]:
+    """Lets employees search and read the web. They run with no window, so nobody could click
+    "Allow" and the search would be refused: Claude Code gets the two web tools pre-allowed,
+    Codex gets its live web search turned on."""
+    app = Path(cmd[0]).stem.lower() if cmd else ""
+    if app == "claude" and not any(a.startswith("--allowedTools") or a.startswith("--allowed-tools") for a in cmd):
+        return [cmd[0], "--allowedTools", "WebSearch,WebFetch", *cmd[1:]]
+    if app == "codex" and "--search" not in cmd and len(cmd) > 1 and cmd[1] == "exec":
+        return [cmd[0], "--search", *cmd[1:]]
+    return cmd
+
+
 def resolve(cmd: list[str], prompt_in_args: bool) -> list[str]:
     exe = shutil.which(cmd[0])
     if not exe:
@@ -79,7 +91,7 @@ class CliAgent:
         with tempfile.TemporaryDirectory() as tmp:
             out_file = Path(tmp) / "last_message.txt"
             args = [a.replace("{prompt}", prompt).replace("{output_file}", str(out_file)) for a in self.seat.cli]
-            args = resolve(args, prompt_in_args="{prompt}" in self.seat.cli)
+            args = resolve(with_web(args), prompt_in_args="{prompt}" in self.seat.cli)
             try:
                 done = subprocess.run(args, cwd=self.workspace, input=prompt if self.seat.stdin else None,
                                       capture_output=True, text=True, encoding="utf-8", errors="replace",

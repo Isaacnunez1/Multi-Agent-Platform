@@ -259,3 +259,14 @@ def test_no_key_never_falls_back_to_openai_key(monkeypatch):
         assert "FAKE_KEY" in str(e)
     else:
         raise AssertionError("a provider without its own key must not get a client")
+
+
+def test_employees_can_search_the_web():
+    from qoreteam.cli import with_web
+    assert with_web(["claude", "-p", "--model", "x"])[:3] == ["claude", "--allowedTools", "WebSearch,WebFetch"]
+    assert with_web(["C:/bin/claude.cmd", "-p"])[1:3] == ["--allowedTools", "WebSearch,WebFetch"]
+    own = ["claude", "-p", "--allowedTools", "Read"]
+    assert with_web(own) == own                     # an employee's own list is left as it is
+    assert with_web(["codex", "exec", "-"]) == ["codex", "--search", "exec", "-"]
+    assert with_web(["codex", "--search", "exec", "-"]) == ["codex", "--search", "exec", "-"]
+    assert with_web(["grok", "-p"]) == ["grok", "-p"]

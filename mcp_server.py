@@ -43,6 +43,8 @@ Choosing who does a job:
 - Give each job to the CHEAPEST employee who can do it well:
   * reading and searching the codebase, summarising, finding where things are, docs,
     formatting, simple or mechanical edits -> the cheapest tier
+  * looking things up online (rules, docs, prices, news): Claude and ChatGPT employees can
+    search and read the web -> the cheapest tier; ask them to give the links they used
   * everyday features, bug fixes, tests, ordinary reviews -> a middle tier
   * hard design, tricky debugging, security-sensitive or subtle code -> a top tier
 - If a cheap employee's work comes back weak, send it back once with clearer
