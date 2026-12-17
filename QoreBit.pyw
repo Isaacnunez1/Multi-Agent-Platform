@@ -21,6 +21,19 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from desktop.paths import WINDOWS, data_dir, python_console, refresh_path  # noqa: E402
 
 
+WINDOW_GRACE = 180   # seconds without a word from the window before QoreBit closes
+
+
+def log_error(where: str) -> None:
+    """Adds an error to crash.log (newest last) without stopping QoreBit."""
+    try:
+        log = data_dir() / "crash.log"
+        old = log.read_text(encoding="utf-8")[-20000:] if log.exists() else ""
+        log.write_text(old + f"\n--- {time.strftime('%Y-%m-%d %H:%M:%S')} · {where}\n" + traceback.format_exc(), encoding="utf-8")
+    except Exception:
+        pass
+
+
 def message_box(text: str) -> None:
     if WINDOWS:
         import ctypes
@@ -129,6 +142,9 @@ def main() -> None:
         open_window(url, home)
         return
 
+    import threading
+    threading.excepthook = lambda a: log_error(f"In the background ({a.thread.name if a.thread else '?'})") \
+        if a.exc_type is not SystemExit else None
     from desktop.server import App, serve_in_background
     app = App()
     app.start_update_checks()
@@ -141,27 +157,31 @@ def main() -> None:
             print(url, flush=True)
             app.quit_event.wait()
             return
-        started = time.time()
         window = app.window = open_window(url, home)
-        if window is not None:
-            while window.poll() is None and not app.quit_event.is_set():
+        app.last_ping = time.time()
+        while not app.quit_event.is_set():
+            if window is not None and window.poll() is None:
                 time.sleep(0.5)
-        if not app.quit_event.is_set() and (window is None or time.time() - started < 5):
-            # The window handed off to a browser that was already open: stay up while the
-            # page keeps checking in (it pings every few seconds while open).
-            while time.time() - app.last_ping < 180 and not app.quit_event.is_set():
-                time.sleep(2)
+                continue
+            # The Edge we started is gone, but Edge often hands its window to another Edge process
+            # and lets the first one end: the window is still open. Keep going while the page
+            # checks in (every 20 seconds; once a minute or so when minimized), and only close
+            # once it has stopped for three minutes.
+            if time.time() - app.last_ping > WINDOW_GRACE:
+                break
+            time.sleep(2)
+    except Exception as e:
+        log_error("QoreBit stopped")
+        message_box(f"QoreBit stopped because of an error ({type(e).__name__}: {str(e)[:200]}).\n\n"
+                    f"Details were saved to:\n{home / 'crash.log'}")
     finally:
-        app.quit()
-        server.shutdown()
-        try:
-            lock.unlink()
-        except OSError:
-            pass
-        if app.quit_event.is_set():
-            # Closing (for an update, say): don't wait on background threads.
-            sys.stdout.flush()
-            os._exit(0)
+        for step in (app.quit, server.shutdown, lock.unlink):
+            try:
+                step()
+            except Exception:
+                log_error("While closing")
+        # Closing: don't wait on background threads. (No stdout to flush: pythonw has none.)
+        os._exit(0)
 
 
 if __name__ == "__main__":
@@ -169,8 +189,8 @@ if __name__ == "__main__":
         main()
     except SystemExit:
         raise
-    except BaseException:
-        crash = data_dir() / "crash.log"
-        crash.write_text(traceback.format_exc(), encoding="utf-8")
-        message_box(f"QoreBit stopped because of an error. Details were saved to:\n{crash}")
+    except BaseException as e:
+        log_error("QoreBit stopped")
+        message_box(f"QoreBit stopped because of an error ({type(e).__name__}: {str(e)[:200]}).\n\n"
+                    f"Details were saved to:\n{data_dir() / 'crash.log'}")
         raise
