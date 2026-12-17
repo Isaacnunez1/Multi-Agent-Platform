@@ -48,8 +48,8 @@ Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: 
 Source: "..\build\QoreBit\*"; DestDir: "{app}"; Flags: recursesubdirs createallsubdirs ignoreversion
 
 [Icons]
-Name: "{autoprograms}\QoreBit"; Filename: "{app}\python\pythonw.exe"; Parameters: """{app}\app\QoreBit.pyw"""; WorkingDir: "{app}\app"; IconFilename: "{app}\qorebit.ico"; Comment: "QoreBit by Noctera: your AI team, on your own plans"
-Name: "{autodesktop}\QoreBit"; Filename: "{app}\python\pythonw.exe"; Parameters: """{app}\app\QoreBit.pyw"""; WorkingDir: "{app}\app"; IconFilename: "{app}\qorebit.ico"; Tasks: desktopicon
+Name: "{autoprograms}\QoreBit"; Filename: "{app}\python\pythonw.exe"; Parameters: """{app}\app\QoreBit.pyw"""; WorkingDir: "{app}\app"; IconFilename: "{app}\qorebit.ico"; AppUserModelID: "Noctera.QoreBit"; Comment: "QoreBit by Noctera: your AI team, on your own plans"
+Name: "{autodesktop}\QoreBit"; Filename: "{app}\python\pythonw.exe"; Parameters: """{app}\app\QoreBit.pyw"""; WorkingDir: "{app}\app"; IconFilename: "{app}\qorebit.ico"; AppUserModelID: "Noctera.QoreBit"; Tasks: desktopicon
 
 [Run]
 Filename: "{app}\python\pythonw.exe"; Parameters: """{app}\app\QoreBit.pyw"""; WorkingDir: "{app}\app"; Description: "Open QoreBit now"; Flags: nowait postinstall skipifsilent

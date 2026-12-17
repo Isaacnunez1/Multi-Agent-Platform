@@ -140,6 +140,10 @@ def main() -> None:
     url = already_running(lock)
     if url:
         open_window(url, home)
+        from desktop import taskbar
+        t = taskbar.keep_tagged(seconds=20)
+        if t:
+            t.join()
         return
 
     import threading
@@ -158,6 +162,8 @@ def main() -> None:
             app.quit_event.wait()
             return
         window = app.window = open_window(url, home)
+        from desktop import taskbar
+        taskbar.keep_tagged(app.quit_event)
         app.last_ping = time.time()
         while not app.quit_event.is_set():
             if window is not None and window.poll() is None:
