@@ -16,6 +16,7 @@ import tomllib
 from pathlib import Path
 
 from .apps import NO_WINDOW
+from qoreteam import apart
 from qoreteam.config import personas
 
 from .paths import ROOT, WINDOWS, python_console, refresh_path
@@ -189,8 +190,9 @@ class Manager:
             self.log_dir.mkdir(parents=True, exist_ok=True)
         benched = [*self.settings.get("bench", []), *self.settings.get("fired", []), *extra_bench, *self.plan_bench()]
         notes = ["--meeting-notes", str(self.room["notes"])] if self.room and self.room.get("notes") else []
+        own = ["--apart", str(apart.home())] if apart.home() else []
         return [str(ROOT / "mcp_server.py"), "--workspace", str(project), "--team", str(self.team_file),
-                "--log-dir", str(self.log_dir), *[a for name in dict.fromkeys(benched) for a in ("--bench", name)], *notes]
+                "--log-dir", str(self.log_dir), *[a for name in dict.fromkeys(benched) for a in ("--bench", name)], *own, *notes]
 
     def codex_command(self, codex: str, project: Path) -> list[str]:
         """GPT as the stand-in manager: same team tools, read-only, no shell of its own."""
@@ -378,7 +380,7 @@ class Manager:
                "--append-system-prompt", self.manager_prompt() + self.extra_rules()]
         if self.session_id:
             cmd += ["--resume", self.session_id]
-        return cmd
+        return apart.claude(cmd)
 
     def extra_rules(self) -> str:
         """Rules that follow the user's settings."""

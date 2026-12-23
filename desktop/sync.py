@@ -149,6 +149,8 @@ class Sync:
     def turn_on(self, account: str) -> dict:
         if not re.fullmatch(r"[A-Za-z0-9-]{1,39}", account or ""):
             raise ValueError("Pick the GitHub account to keep your QoreBit in.")
+        if self.app.github.stays_out(account):
+            raise ValueError(f"{account} is kept out of QoreBit. Pick another GitHub account.")
         self.app.settings["sync_account"] = account
         self.app.save()
         self.state.update(state="syncing", message="Getting started…")

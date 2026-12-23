@@ -249,7 +249,8 @@ class SignIns:
             return {k: {kk: vv for kk, vv in v.items() if kk != "log"} | {"log": v["log"][-1500:]}
                     for k, v in self.jobs.items()}
 
-    def start(self, name: str, args: list[str], title: str, cwd: Path | None = None) -> None:
+    def start(self, name: str, args: list[str], title: str, cwd: Path | None = None, after=None) -> None:
+        """after: called once the sign-in worked; returns what's wrong with it, or "" when all is well."""
         self.cancel(name)
         with self.lock:
             self.jobs[name] = {"state": "running", "title": title, "code": "", "url": "", "log": "",
@@ -258,7 +259,7 @@ class SignIns:
                                 creationflags=NO_WINDOW, cwd=str(cwd) if cwd else None,
                                 env=dict(os.environ, NO_COLOR="1", FORCE_COLOR="0"))
         self.procs[name] = proc
-        threading.Thread(target=self._read, args=(name, proc), daemon=True).start()
+        threading.Thread(target=self._read, args=(name, proc, after), daemon=True).start()
 
     def send(self, name: str, text: str) -> None:
         proc = self.procs.get(name)
@@ -284,7 +285,7 @@ class SignIns:
         except OSError:
             pass
 
-    def _read(self, name: str, proc: subprocess.Popen) -> None:
+    def _read(self, name: str, proc: subprocess.Popen, after=None) -> None:
         text, answered = "", 0
         deadline = time.time() + 900
         while True:
@@ -316,13 +317,19 @@ class SignIns:
             if time.time() > deadline:
                 proc.kill()
                 break
-        code = proc.wait()
+        code, problem = proc.wait(), ""
+        if code == 0 and after:
+            try:
+                problem = after() or ""
+            except Exception as e:
+                problem = str(e)[:300] or type(e).__name__
+        ok = code == 0 and not problem
         with self.lock:
             job = self.jobs[name]
             if job["state"] == "running":
-                job["state"] = "done" if code == 0 else "failed"
-                job["exit"] = code
-        if code == 0:
+                job["state"] = "done" if ok else "failed"
+                job["exit"], job["message"] = code, problem
+        if ok:
             self.remember(name)
 
 

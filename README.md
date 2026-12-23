@@ -31,6 +31,14 @@ chat with the position it's best at (Reviewer, Engineer, Idea person…). Nobody
 After that, **Save now** saves on demand, and QoreBit saves automatically after each finished
 task (you can turn that off). A `.gitignore` keeps files like `.env` off GitHub.
 
+**Its own GitHub sign-in:** QoreBit keeps its GitHub account apart from the one the computer uses.
+On a work computer, your work account never shows up in QoreBit, nothing QoreBit creates, saves or
+publishes can land on it, and signing in or out in QoreBit doesn't change the computer's account. To
+rule an account out for good, even if the browser picks it by mistake, add its name to `settings.json`
+in `%APPDATA%\QoreBit`: `"github_keep_out": ["my-work-account"]`. The Claude employees also leave out
+the computer's personal Claude setup (`~/.claude`: instructions, hooks, skills, connectors and notes).
+Give them rules in QoreBit's handbook or in the project's own `CLAUDE.md` instead.
+
 **On every computer:** in Settings, turn on **Your QoreBit on every computer** with the same GitHub
 account on each computer. Your chats (with Pinned), meetings, handbook, decisions and the employees
 you made are kept in a private `qorebit-sync` project on that account and brought in when QoreBit

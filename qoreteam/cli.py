@@ -11,6 +11,7 @@ import subprocess
 import tempfile
 from pathlib import Path
 
+from . import apart
 from .config import Seat
 
 WORKER_RULES = """You are {name}, one member of a software team of different AIs working in the same project folder. The lead gave you the assignment below. Teammates share the files, not your conversation.
@@ -91,7 +92,7 @@ class CliAgent:
         with tempfile.TemporaryDirectory() as tmp:
             out_file = Path(tmp) / "last_message.txt"
             args = [a.replace("{prompt}", prompt).replace("{output_file}", str(out_file)) for a in self.seat.cli]
-            args = resolve(with_web(args), prompt_in_args="{prompt}" in self.seat.cli)
+            args = resolve(apart.claude(with_web(args)), prompt_in_args="{prompt}" in self.seat.cli)
             try:
                 done = subprocess.run(args, cwd=self.workspace, input=prompt if self.seat.stdin else None,
                                       capture_output=True, text=True, encoding="utf-8", errors="replace",

@@ -13,6 +13,8 @@ import threading
 import time
 from datetime import datetime, timezone
 
+from qoreteam import apart
+
 from .apps import NO_WINDOW
 from .paths import refresh_path
 
@@ -82,7 +84,7 @@ def claude_usage(timeout: float = 25) -> dict:
     exe = shutil.which("claude")
     if not exe:
         return {"ok": False, "why": "not_installed"}
-    proc = _Proc([exe, "-p", "--input-format", "stream-json", "--output-format", "stream-json", "--verbose"])
+    proc = _Proc(apart.claude([exe, "-p", "--input-format", "stream-json", "--output-format", "stream-json", "--verbose"]))
     try:
         proc.send({"type": "control_request", "request_id": "usage",
                    "request": {"subtype": "get_usage", "skip_behaviors": True}})

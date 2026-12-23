@@ -16,6 +16,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
+from qoreteam import apart
 from qoreteam import config as cfg
 
 from . import apps, autostart
@@ -97,7 +98,7 @@ class App:
         self.manager = Manager(self.feed, self.settings, self.team_file, self.home / "runs")
         self.installer = apps.Installer()
         self.signins = apps.SignIns(self.home)
-        self.github = GitHub()
+        self.github = GitHub(self.home, self.settings)     # sets QoreBit apart from the computer's own accounts
         self.usage = Usage()
         self.manager.after_turn = self._after_turn
         self.manager.reset_hint = self._claude_resets
@@ -253,6 +254,10 @@ class App:
         return ""
 
     def _before_turn(self, text: str) -> None:
+        try:
+            apart.check()     # the team can use GitHub on its own: as QoreBit's account or not at all
+        except Exception:
+            pass
         self.handbook.sync(self.settings.get("project", ""))   # before the snapshot, so it isn't the team's change
         self.chats.stash(self.settings.get("project", ""), self.manager)   # shows up in Recents right away
         self.turn_before = self.checkpoints.snapshot(self.settings.get("project", ""), "Before: " + text[:150])

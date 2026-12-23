@@ -118,11 +118,7 @@ class Publisher:
         log = self.github._log
         site = site_folder(folder, log)
         files = web_files(site)
-        who = _gh("api", "user", "--jq", '.login + " " + (.id|tostring)', timeout=30)
-        parts = who.stdout.split()
-        if who.returncode != 0 or len(parts) != 2:
-            raise RuntimeError("Sign in to GitHub first (the GitHub button at the top).")
-        owner, uid = parts
+        owner, uid = self.github.me()
         name = repo_name(folder) + "-site"
         repo = f"{owner}/{name}"
         if _gh("repo", "view", repo, "--json", "name", timeout=60).returncode != 0:

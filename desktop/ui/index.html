@@ -1990,8 +1990,8 @@ function renderSignin() {
     html += `<div class="center-note" style="font-size:15px;color:var(--sage);margin:22px 0">✓ You're signed in to ${esc(title)}.</div>
       <div class="foot"><button class="primary" data-close-signin>Done</button></div>`;
   } else if (j.state === "failed" || j.state === "cancelled") {
-    html += `<p>${j.state === "cancelled" ? "Sign-in was cancelled." : "The sign-in didn't finish. Try again; if it keeps happening, send Claude the details below."}</p>
-      ${j.log ? `<details><summary style="cursor:pointer;color:var(--soft);font-size:12px">Details</summary><pre style="white-space:pre-wrap;font-size:11.5px;color:var(--soft);max-height:180px;overflow:auto">${esc(j.log)}</pre></details>` : ""}
+    html += `<p>${j.state === "cancelled" ? "Sign-in was cancelled." : j.message ? esc(j.message) : "The sign-in didn't finish. Try again; if it keeps happening, send Claude the details below."}</p>
+      ${j.log && !j.message ? `<details><summary style="cursor:pointer;color:var(--soft);font-size:12px">Details</summary><pre style="white-space:pre-wrap;font-size:11.5px;color:var(--soft);max-height:180px;overflow:auto">${esc(j.log)}</pre></details>` : ""}
       <div class="foot"><button data-close-signin>Close</button><button class="primary" data-retry-signin>Try again</button></div>`;
   } else {
     if (j.code) {
@@ -2164,7 +2164,7 @@ function renderGithub() {
   html += step("i", tools, false, "Get the GitHub tools", tools ? "" : "Two small free apps from GitHub (Git and the GitHub app). QoreBit installs them for you.",
     tools ? "" : working && job.what === "install" ? `<span class="tag warn">Installing… this can take a few minutes</span>` : `<button class="primary" data-gh="install">Install</button>`);
   html += step("ii", signed, !tools, signed ? `Signed in to GitHub <span>as ${esc(gh.user)}</span>` : "Sign in to GitHub",
-    signed ? "" : `Opens GitHub in your browser. No GitHub account yet? You can make a free one there. QoreBit never sees your password.`,
+    signed ? "" : `Opens GitHub in your browser. This is QoreBit's own sign-in: the account this computer uses for anything else stays as it is. No GitHub account yet? You can make a free one there. QoreBit never sees your password.`,
     signed ? "" : `<button class="primary" data-gh="signin">Sign in</button>`, signed ? accountsBlock() : "");
   if (!project) html += step("iii", false, true, "Choose a project first", "Pick a project folder in Settings, then come back here.", "");
   else if (!connected) {
@@ -2189,7 +2189,7 @@ function renderGithub() {
 }
 function accountsBlock() {
   const others = (gh.accounts || []).filter(a => !a.active);
-  return `<div class="desc" style="margin-top:8px">Your projects, saves and the GitHub list come from <b>${esc(gh.user)}</b>.${others.length ? "" : " Wrong account (say, your work one)? Add your other account and QoreBit switches to it."}</div>
+  return `<div class="desc" style="margin-top:8px">Your projects, saves and the GitHub list come from <b>${esc(gh.user)}</b>. This sign-in is QoreBit's own, so changing it here changes nothing else on this computer.${others.length ? "" : " Wrong account? Add your other one and QoreBit switches to it."}</div>
     <div class="actions">${others.map(a => `<button class="primary" data-gh-switch="${esc(a.user)}">Switch to ${esc(a.user)}</button>`).join("")}
       <button data-gh="signin">${others.length ? "Add another account" : "Use a different account"}</button>
       <button class="ghost" data-gh-signout="${esc(gh.user)}">Sign out of ${esc(gh.user)}</button></div>`;

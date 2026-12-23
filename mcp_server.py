@@ -26,6 +26,7 @@ from pathlib import Path
 
 from mcp.server.mcpserver import MCPServer
 
+from qoreteam import apart
 from qoreteam import config as cfg
 from qoreteam import checker as checker_mod
 from qoreteam.team import Team
@@ -324,7 +325,10 @@ def main() -> None:
     parser.add_argument("--log-dir", help="Where to write log.jsonl (default: runs/<time> next to this file)")
     parser.add_argument("--bench", action="append", default=[], help="An employee on a break (repeatable)")
     parser.add_argument("--meeting-notes", help="In a team meeting: the meeting's memory, given to every teammate")
+    parser.add_argument("--apart", help="Set by the QoreBit app: its data folder, with its own GitHub sign-in")
     args = parser.parse_args()
+    if args.apart:
+        apart.use(Path(args.apart), refresh=False)
     server, _ = build(Path(args.workspace).resolve(), Path(args.team), Path(args.log_dir) if args.log_dir else None,
                       args.bench, Path(args.meeting_notes) if args.meeting_notes else None)
     server.run("stdio")
